@@ -5,7 +5,9 @@ import { sendError } from './api-response';
 export function validateRequest(req: Request, res: Response, next: NextFunction): void {
   const result = validationResult(req);
   if (!result.isEmpty()) {
-    sendError(res, 422, 'داده‌های ارسالی معتبر نیستند.', result.array());
+    const errors = result.array();
+    const firstMsg = errors[0]?.msg || 'داده‌های ارسالی معتبر نیستند.';
+    sendError(res, 422, firstMsg, errors);
     return;
   }
 

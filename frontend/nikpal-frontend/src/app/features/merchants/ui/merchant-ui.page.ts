@@ -555,7 +555,10 @@ export class MerchantUIPage {
           this.snack.open('پذیرنده با موفقیت ایجاد شد.', undefined, { duration: 3000 });
           this.load();
         },
-        error: () => this.snack.open('خطا در ایجاد پذیرنده.', undefined, { duration: 3000 }),
+        error: (err) => {
+          const msg = err?.error?.message || err?.error?.errors?.[0]?.msg || err?.message || 'خطا در ایجاد پذیرنده.';
+          this.snack.open(msg, undefined, { duration: 5000 });
+        },
       });
     });
   };
@@ -625,7 +628,10 @@ export class MerchantUIPage {
         this.snack.open('وضعیت پذیرنده بروزرسانی شد.', undefined, { duration: 3000 });
         this.load();
       },
-      error: () => this.snack.open('خطا در تغییر وضعیت.', undefined, { duration: 3000 }),
+      error: (err) => {
+        const msg = err?.error?.message || 'خطا در تغییر وضعیت.';
+        this.snack.open(msg, undefined, { duration: 5000 });
+      },
     });
   }
 
@@ -635,7 +641,10 @@ export class MerchantUIPage {
         this.snack.open('پذیرنده حذف شد.', undefined, { duration: 3000 });
         this.load();
       },
-      error: () => this.snack.open('خطا در حذف پذیرنده.', undefined, { duration: 3000 }),
+      error: (err) => {
+        const msg = err?.error?.message || 'خطا در حذف پذیرنده.';
+        this.snack.open(msg, undefined, { duration: 5000 });
+      },
     });
   }
 
@@ -657,11 +666,12 @@ export class MerchantUIPage {
         this.total.set(res.data.total);
         this.loading = false;
       },
-      error: () => {
+      error: (err) => {
         this.items.set([]);
         this.total.set(0);
         this.loading = false;
-        this.snack.open('خطا در دریافت اطلاعات.', undefined, { duration: 3000 });
+        const msg = err?.error?.message || 'خطا در دریافت اطلاعات.';
+        this.snack.open(msg, undefined, { duration: 5000 });
       },
     });
   }

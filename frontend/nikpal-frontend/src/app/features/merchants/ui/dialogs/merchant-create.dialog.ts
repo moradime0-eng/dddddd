@@ -58,8 +58,13 @@ export class MerchantCreateDialog {
 
   close(){
     const v = this.form.value as any;
-    const tags = (v.tagsCsv as string).split(',').map(s => s.trim()).filter(Boolean);
+    const tags = (v.tagsCsv as string).split(',').map((s: string) => s.trim()).filter(Boolean);
     delete v.tagsCsv;
-    this.ref.close({ ...v, tags });
+    // Remove empty optional fields to avoid backend validation issues
+    const payload: any = { ...v, tags };
+    if (!payload.website) delete payload.website;
+    if (!payload.economicCode) delete payload.economicCode;
+    if (!payload.description) delete payload.description;
+    this.ref.close(payload);
   }
 }

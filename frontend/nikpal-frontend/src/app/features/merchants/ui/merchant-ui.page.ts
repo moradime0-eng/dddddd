@@ -643,7 +643,7 @@ export class MerchantUIPage {
     this.loading = true;
     this.api.list({
       page: 1,
-      pageSize: 1000,
+      pageSize: 100,
       q: this.filters.q || undefined,
       code: this.filters.code || undefined,
       status: this.filters.status || undefined,

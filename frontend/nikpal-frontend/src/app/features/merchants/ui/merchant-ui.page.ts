@@ -14,6 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { FormsModule } from '@angular/forms';
 
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { StatCard } from '../../../shared/components/stat-card/stat-card';
@@ -66,7 +67,7 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
 @Component({
   selector: 'app-merchant-ui',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatTableModule, MatCheckboxModule, MatPaginatorModule, MatChipsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatDividerModule, MatSidenavModule, MatDialogModule, PageHeader, StatCard, EmptyState, StatusBadge, SectionTitle],
+  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatTableModule, MatCheckboxModule, MatPaginatorModule, MatChipsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatDividerModule, MatSidenavModule, MatDialogModule, PageHeader, StatCard, EmptyState, StatusBadge, SectionTitle],
   template: `
   <section class="container">
     <!-- Page Header -->
@@ -179,7 +180,7 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="displayed"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayed;" (mouseenter)="$event.target.classList.add('hover')" (mouseleave)="$event.target.classList.remove('hover')"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayed;" class="data-row"></tr>
       </table>
 
       <mat-paginator [length]="filtered().length" [pageSize]="pageSize()" [pageIndex]="pageIndex()" (page)="onPage($event)"></mat-paginator>
@@ -234,7 +235,7 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
     `.filter-card footer{display:flex;gap:8px;justify-content:flex-end}`,
     `.table-wrap{background:#fff;border:1px solid #e5e7eb;border-radius:16px;overflow:auto}`,
     `table.table{width:100%}`,
-    `tr.hover{background:#fafafa}`,
+    `tr.data-row:hover{background:#fafafa}`,
     `.drawer-container{position:relative;z-index:2}`,
     `.detail-drawer{width:420px;padding:8px;border-radius:16px 0 0 16px}`,
     `.detail-drawer header{display:flex;align-items:center;justify-content:space-between}`,
@@ -287,4 +288,7 @@ export class MerchantUIPage {
 
   openDrawer(row: MerchantVM){ this.selected.set(row); this.drawerOpen.set(true); }
   closeDrawer(){ this.drawerOpen.set(false); this.selected.set(null); }
+
+  applyFilters(){ /* design only: keep values but re-evaluate signals */ this.pageIndex.set(0); }
+  resetFilters(){ this.filters = { q: '', code: '', status: '', risk: '', from: '', to: '', tags: '' }; this.pageIndex.set(0); }
 }

@@ -4,6 +4,7 @@ import { UserModel } from '../users/user.model';
 import { tokenService } from './token.service';
 import { AuthenticatedRequest } from './auth.types';
 import { securityLog } from '../../platform/logging/logger';
+import '../permissions/permission.model'; // ensure Permission model is registered for populate
 
 export async function authGuard(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;

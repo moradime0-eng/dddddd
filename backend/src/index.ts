@@ -1,0 +1,100 @@
+import 'dotenv/config';
+import express, { NextFunction, Request, Response } from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import morgan from 'morgan';
+import cookieParser from 'cookie-parser';
+import mongoSanitize from 'express-mongo-sanitize';
+import xss from 'xss-clean';
+import { connectDatabase } from './config/database';
+// Legacy env stays for backward compatibility in a few places; new code should use getConfig()
+import { getConfig } from './platform/config/config';
+import { appLog } from './platform/logging/logger';
+import { authRouter } from './modules/auth/auth.routes';
+import { settingsRouter } from './modules/settings/settings.routes';
+import { featureFlagsRouter } from './modules/feature-flags/feature-flags.routes';
+import { AuthError } from './modules/auth/auth.service';
+import { sendError } from './shared/api-response';
+import { cacheService } from './platform/redis/cache';
+import { storageProvider } from './platform/storage/storage';
+import { scheduler } from './platform/scheduler/scheduler';
+
+const app = express();
+const cfg = getConfig();
+const port = cfg.server.port;
+
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({ origin: cfg.server.corsOrigin, credentials: true }));
+app.use(
+  rateLimit({
+    windowMs: cfg.security.rateLimitWindowMs,
+    max: cfg.security.rateLimitMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
+);
+app.use(morgan('combined'));
+app.use(express.json());
+app.use(cookieParser());
+app.use(mongoSanitize());
+app.use(xss());
+
+app.get('/health', (_req: Request, res: Response) => {
+  res.json({ status: 'ok', service: 'nikpal-backend' });
+});
+
+app.get('/health/database', async (_req: Request, res: Response) => {
+  // 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
+  const states = ['disconnected', 'connected', 'connecting', 'disconnecting'] as const;
+  const state = mongoose.connection.readyState;
+  const status = state === 1 ? 'ok' : state === 2 ? 'degraded' : 'down';
+  res.json({ status, state: states[state] ?? 'unknown' });
+});
+
+app.get('/health/redis', async (_req: Request, res: Response) => {
+  res.json({ status: cacheService.available() ? 'ok' : 'degraded' });
+});
+
+app.get('/health/storage', async (_req: Request, res: Response) => {
+  // For local storage, assume ok if provider is constructed
+  res.json({ status: storageProvider ? 'ok' : 'degraded' });
+});
+
+app.get('/health/queue', async (_req: Request, res: Response) => {
+  // BullMQ has no cheap ping without redis; mirror redis availability
+  res.json({ status: cacheService.available() ? 'ok' : 'degraded' });
+});
+
+app.use('/api/auth', authRouter);
+app.use('/api/settings', settingsRouter);
+app.use('/api/feature-flags', featureFlagsRouter);
+
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  appLog.error(err.message, { stack: err.stack });
+  if (err instanceof AuthError) {
+    sendError(res, err.statusCode, err.message);
+    return;
+  }
+
+  sendError(res, 500, 'خطای داخلی سرور.');
+});
+
+if (require.main === module) {
+  connectDatabase()
+    .then(() => {
+      app.listen(port, () => {
+        appLog.info(`NikPal backend listening on port ${port}`);
+        // start scheduler after server is up
+        scheduler.start();
+      });
+    })
+    .catch((error) => {
+      appLog.error('Failed to start backend', { error });
+      process.exit(1);
+    });
+}
+
+export { app };

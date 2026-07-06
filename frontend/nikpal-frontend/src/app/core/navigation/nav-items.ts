@@ -1,0 +1,31 @@
+export interface NavItem {
+  labelKey: string;
+  route?: string;
+  icon: string;
+  children?: NavItem[];
+  permission?: string;
+}
+
+export const NAV_ITEMS: NavItem[] = [
+  { labelKey: 'navigation.dashboard', route: '/dashboard', icon: 'space_dashboard' },
+  { labelKey: 'navigation.merchants', route: '/merchants', icon: 'storefront' },
+  { labelKey: 'navigation.gateways', route: '/settings', icon: 'lan' },
+  { labelKey: 'navigation.transactions', route: '/transactions', icon: 'payments' },
+  { labelKey: 'navigation.settlements', route: '/settlements', icon: 'account_balance' },
+  { labelKey: 'navigation.settlementRequests', route: '/reports', icon: 'request_quote' },
+  { labelKey: 'navigation.reports', route: '/reports', icon: 'monitoring' },
+  { labelKey: 'navigation.notifications', route: '/support', icon: 'notifications_active' },
+  { labelKey: 'navigation.users', route: '/support', icon: 'group' },
+  { labelKey: 'navigation.roles', route: '/support', icon: 'admin_panel_settings' },
+  { labelKey: 'navigation.apiKeys', route: '/support', icon: 'vpn_key' },
+  { labelKey: 'navigation.webhooks', route: '/support', icon: 'webhook' },
+  {
+    labelKey: 'navigation.settings',
+    icon: 'tune',
+    children: [
+      { labelKey: 'navigation.generalSettings', route: '/settings', icon: 'settings' },
+      { labelKey: 'navigation.security', route: '/support', icon: 'shield' },
+      { labelKey: 'navigation.systemLogs', route: '/support', icon: 'description' }
+    ]
+  }
+];

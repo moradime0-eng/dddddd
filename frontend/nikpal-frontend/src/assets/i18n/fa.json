@@ -1,0 +1,92 @@
+{
+  "common": {
+    "appName": "نیک‌پال",
+    "loading": "در حال بارگذاری...",
+    "save": "ذخیره",
+    "cancel": "لغو",
+    "close": "بستن",
+    "back": "بازگشت",
+    "preview": "پیش‌نمایش",
+    "comingSoon": "در حال آماده‌سازی"
+  },
+  "navigation": {
+    "dashboard": "داشبورد",
+    "merchants": "پذیرندگان",
+    "gateways": "درگاه‌ها",
+    "transactions": "تراکنش‌ها",
+    "settlements": "تسویه‌ها",
+    "settlementRequests": "درخواست‌های تسویه",
+    "reports": "گزارش‌ها",
+    "settings": "تنظیمات",
+    "support": "پشتیبانی",
+    "notifications": "اعلان‌ها",
+    "users": "کاربران",
+    "roles": "نقش‌ها",
+    "apiKeys": "کلیدهای API",
+    "webhooks": "وب‌هوک‌ها",
+    "generalSettings": "تنظیمات کلی",
+    "security": "امنیت",
+    "systemLogs": "لاگ سیستم"
+  },
+  "shell": {
+    "tagline": "پنل مدیریت پرداخت",
+    "platform": "NikPal Admin",
+    "searchPlaceholder": "جستجو در پذیرندگان، تراکنش‌ها و گزارش‌ها...",
+    "operator": "اپراتور پیش‌نمایش",
+    "demoOperatorName": "مدیر نیک‌پال",
+    "home": "خانه",
+    "footer": "طراحی شده برای فاز رابط کاربری نیک‌پال",
+    "version": "نسخه ۰.۲.۷",
+    "systemStatus": "سیستم آماده است",
+    "previewOnly": "فقط داده نمایشی",
+    "toggleNavigation": "باز و بسته کردن منو",
+    "navigation": "ناوبری اصلی",
+    "themeToggle": "تغییر حالت نمایش"
+  },
+  "dashboard": {
+    "title": "داشبورد مدیریتی",
+    "description": "نمای یکپارچه وضعیت عملیاتی نیک‌پال در حالت پیش‌نمایش"
+  },
+  "pages": {
+    "merchants": {
+      "title": "مدیریت پذیرندگان",
+      "description": "فضای آماده برای بررسی، دسته‌بندی و پایش پذیرندگان آینده"
+    },
+    "transactions": {
+      "title": "پایش تراکنش‌ها",
+      "description": "نمای ساختاریافته برای فیلتر، جستجو و مشاهده وضعیت تراکنش‌ها"
+    },
+    "settlements": {
+      "title": "تسویه‌ها",
+      "description": "مرکز کنترل تسویه‌های دوره‌ای، دستی و زمان‌بندی‌شده"
+    },
+    "reports": {
+      "title": "گزارش‌ها و تحلیل‌ها",
+      "description": "پایه طراحی برای داشبوردهای تحلیلی و خروجی‌های مدیریتی"
+    },
+    "settings": {
+      "title": "تنظیمات سامانه",
+      "description": "محل تنظیمات عمومی، امنیتی و پیکربندی‌های مدیریتی"
+    },
+    "support": {
+      "title": "پشتیبانی و عملیات",
+      "description": "نمای آماده برای اعلان‌ها، کاربران، نقش‌ها و لاگ‌های عملیاتی"
+    },
+    "emptyTitle": "این صفحه برای فاز بعد آماده است",
+    "emptyDescription": "در این فاز فقط ساختار بصری و تجربه کاربری طراحی شده و منطق کسب‌وکار اضافه نشده است.",
+    "uiReadyTitle": "سیستم طراحی آماده است",
+    "uiReadyDescription": "جهت، فاصله‌گذاری، کارت‌ها، نشان‌ها و ناوبری برای ادامه توسعه آماده شده‌اند.",
+    "logicPendingTitle": "بدون منطق بک‌اند",
+    "logicPendingDescription": "این صفحه فقط برای اعتبارسنجی بصری قبل از فاز بعد آماده شده است."
+  },
+  "messages": {
+    "welcome": "به فضای کار نیک‌پال خوش آمدید"
+  },
+  "buttons": {
+    "previewMode": "حالت پیش‌نمایش"
+  },
+  "languages": {
+    "persian": "فارسی",
+    "english": "انگلیسی"
+  }
+}

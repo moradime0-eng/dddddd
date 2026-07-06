@@ -1,0 +1,92 @@
+{
+  "common": {
+    "appName": "NikPal",
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "back": "Back",
+    "preview": "Preview",
+    "comingSoon": "Coming soon"
+  },
+  "navigation": {
+    "dashboard": "Dashboard",
+    "merchants": "Merchants",
+    "gateways": "Gateways",
+    "transactions": "Transactions",
+    "settlements": "Settlements",
+    "settlementRequests": "Settlement requests",
+    "reports": "Reports",
+    "settings": "Settings",
+    "support": "Support",
+    "notifications": "Notifications",
+    "users": "Users",
+    "roles": "Roles",
+    "apiKeys": "API keys",
+    "webhooks": "Webhooks",
+    "generalSettings": "General settings",
+    "security": "Security",
+    "systemLogs": "System logs"
+  },
+  "shell": {
+    "tagline": "Payment admin console",
+    "platform": "NikPal Admin",
+    "searchPlaceholder": "Search merchants, transactions and reports...",
+    "operator": "Preview operator",
+    "demoOperatorName": "NikPal Admin",
+    "home": "Home",
+    "footer": "Designed for the NikPal UI phase",
+    "version": "Version 0.2.7",
+    "systemStatus": "System is ready",
+    "previewOnly": "Demo data only",
+    "toggleNavigation": "Toggle navigation",
+    "navigation": "Main navigation",
+    "themeToggle": "Toggle theme"
+  },
+  "dashboard": {
+    "title": "Admin dashboard",
+    "description": "Unified operational overview for NikPal in preview mode"
+  },
+  "pages": {
+    "merchants": {
+      "title": "Merchant management",
+      "description": "Prepared workspace for reviewing, grouping and monitoring future merchants"
+    },
+    "transactions": {
+      "title": "Transaction monitoring",
+      "description": "Structured view for filtering, searching and reviewing transaction status"
+    },
+    "settlements": {
+      "title": "Settlements",
+      "description": "Control center for periodic, manual and scheduled settlements"
+    },
+    "reports": {
+      "title": "Reports and analytics",
+      "description": "Design base for analytical dashboards and management exports"
+    },
+    "settings": {
+      "title": "System settings",
+      "description": "Workspace for general, security and admin configurations"
+    },
+    "support": {
+      "title": "Support and operations",
+      "description": "Prepared view for notifications, users, roles and operational logs"
+    },
+    "emptyTitle": "This page is ready for the next phase",
+    "emptyDescription": "This phase only defines the visual structure and user experience; business logic has not been added.",
+    "uiReadyTitle": "Design system ready",
+    "uiReadyDescription": "Direction, spacing, cards, badges and navigation are ready for further development.",
+    "logicPendingTitle": "No backend logic",
+    "logicPendingDescription": "This page is prepared only for visual validation before the next phase."
+  },
+  "messages": {
+    "welcome": "Welcome to the NikPal workspace"
+  },
+  "buttons": {
+    "previewMode": "Preview mode"
+  },
+  "languages": {
+    "persian": "Persian",
+    "english": "English"
+  }
+}

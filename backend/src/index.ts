@@ -15,6 +15,7 @@ import { appLog } from './platform/logging/logger';
 import { authRouter } from './modules/auth/auth.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
 import { featureFlagsRouter } from './modules/feature-flags/feature-flags.routes';
+import { merchantsRouter } from './modules/merchants/merchant.routes';
 import { AuthError } from './modules/auth/auth.service';
 import { sendError } from './shared/api-response';
 import { cacheService } from './platform/redis/cache';
@@ -48,10 +49,16 @@ app.get('/health', (_req: Request, res: Response) => {
 
 app.get('/health/database', async (_req: Request, res: Response) => {
   // 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
-  const states = ['disconnected', 'connected', 'connecting', 'disconnecting'] as const;
-  const state = mongoose.connection.readyState;
-  const status = state === 1 ? 'ok' : state === 2 ? 'degraded' : 'down';
-  res.json({ status, state: states[state] ?? 'unknown' });
+  const stateNum = mongoose.connection.readyState;
+  let stateName: 'disconnected' | 'connected' | 'connecting' | 'disconnecting' | 'unknown' = 'unknown';
+  switch (stateNum) {
+    case 0: stateName = 'disconnected'; break;
+    case 1: stateName = 'connected'; break;
+    case 2: stateName = 'connecting'; break;
+    case 3: stateName = 'disconnecting'; break;
+  }
+  const status = stateName === 'connected' ? 'ok' : stateName === 'connecting' ? 'degraded' : 'down';
+  res.json({ status, state: stateName });
 });
 
 app.get('/health/redis', async (_req: Request, res: Response) => {
@@ -71,6 +78,7 @@ app.get('/health/queue', async (_req: Request, res: Response) => {
 app.use('/api/auth', authRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/feature-flags', featureFlagsRouter);
+app.use('/api/merchants', merchantsRouter);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   appLog.error(err.message, { stack: err.stack });

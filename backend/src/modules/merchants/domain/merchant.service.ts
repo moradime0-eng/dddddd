@@ -52,11 +52,23 @@ export class MerchantDomainService {
   async update(id: string, changes: Partial<MerchantSnapshot>): Promise<MerchantSnapshot> {
     const current = await this.repo.findById(id);
     if (!current) throw new BusinessRuleViolation('Merchant not found');
-    const entity = MerchantEntity.createNew(current.id, { ...current });
     if (current.deletedAt) throw new BusinessRuleViolation('Deleted merchants cannot be edited');
+
+    const entity = MerchantEntity.createNew(current.id, { ...current });
     if (changes.businessName !== undefined) entity.changeBusinessName(changes.businessName);
-    // other editable fields would be validated similarly
-    const saved = await this.repo.update(id, { ...entity.snapshot(), ...changes, updatedAt: new Date() });
+
+    // Apply other allowed field changes directly to the snapshot
+    const snapshot = entity.snapshot();
+    const allowedFields: (keyof MerchantSnapshot)[] = [
+      'legalName', 'ownerFullName', 'nationalId', 'registrationNumber', 'economicCode',
+      'contactPerson', 'mobile', 'email', 'website', 'description', 'riskLevel', 'tags', 'metadata',
+    ];
+    for (const field of allowedFields) {
+      if (changes[field] !== undefined) (snapshot as any)[field] = changes[field];
+    }
+    snapshot.updatedAt = new Date();
+
+    const saved = await this.repo.update(id, snapshot);
     if (!saved) throw new BusinessRuleViolation('Update failed');
     await eventBus.emit('MerchantUpdated', { merchantId: id });
     return saved;
@@ -72,7 +84,7 @@ export class MerchantDomainService {
       case 'archived': entity.archive(); break;
       case 'rejected': entity.reject(); break;
       case 'kyc_pending': entity.markKycPending(); break;
-      case 'pending': /* allowed from kyc_pending or initial */ entity.markKycPending(); break;
+      case 'pending': entity.setPending(); break;
       default: throw new BusinessRuleViolation('Invalid status');
     }
     const saved = await this.repo.update(id, entity.snapshot());

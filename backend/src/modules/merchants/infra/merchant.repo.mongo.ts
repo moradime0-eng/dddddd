@@ -14,6 +14,7 @@ const schema = new Schema<MerchantDoc>({
   economicCode: { type: String },
   email: { type: String, required: true, index: true },
   mobile: { type: String, required: true, index: true },
+  contactPerson: { type: String, required: true },
   website: { type: String },
   description: { type: String },
   logo: { key: String, url: String, size: Number, contentType: String, width: Number, height: Number },

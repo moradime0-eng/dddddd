@@ -11,6 +11,7 @@ export interface MerchantProps {
   economicCode?: string;
   email: string;
   mobile: string;
+  contactPerson: string;
   website?: string;
   description?: string;
   logo?: { key: string; url: string; size: number; contentType?: string; width?: number; height?: number };

@@ -129,10 +129,23 @@ export class MerchantService {
   }
 
   async getTimeline(id: string) {
-    return [
-      { type: 'merchant_created', title: 'ایجاد پذیرنده', at: new Date(), actor: 'system' },
-      { type: 'merchant_updated', title: 'بروزرسانی اطلاعات', at: new Date(), actor: 'system' },
-    ];
+    const logs = await auditService.query({ target: new Types.ObjectId(id), limit: 50 });
+    const eventLabels: Record<string, string> = {
+      merchant_created: 'ایجاد پذیرنده',
+      merchant_updated: 'بروزرسانی اطلاعات',
+      merchant_status_changed: 'تغییر وضعیت',
+      merchant_deleted: 'حذف پذیرنده',
+      merchant_note_added: 'افزودن یادداشت',
+      merchant_note_updated: 'بروزرسانی یادداشت',
+      merchant_note_deleted: 'حذف یادداشت',
+    };
+    return logs.map((log) => ({
+      type: (log.metadata as any)?.event ?? log.action,
+      title: eventLabels[(log.metadata as any)?.event] ?? log.action,
+      at: (log as any).createdAt,
+      actor: String(log.actor ?? 'system'),
+      metadata: log.metadata,
+    }));
   }
 
   private async ensureUnique(data: any, excludeId?: string): Promise<void> {

@@ -77,6 +77,12 @@ export class MerchantEntity {
     this.touch();
   }
 
+  setPending() {
+    if (this.isDeleted) throw new BusinessRuleViolation('Deleted merchants cannot be edited');
+    this.props.status = 'pending';
+    this.touch();
+  }
+
   enableSandbox() { this.props.isSandboxEnabled = true; this.touch(); }
   disableSandbox() {
     if (this.props.isSandboxEnabled && !this.props.isActive) return; // allowed to disable when inactive

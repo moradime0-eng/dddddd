@@ -2,6 +2,11 @@ type EventHandler<T> = (payload: T) => void | Promise<void>;
 
 export type AppEventMap = {
   MerchantCreated: { merchantId: string };
+  MerchantUpdated: { merchantId: string };
+  MerchantDeleted: { merchantId: string };
+  MerchantActivated: { merchantId: string };
+  MerchantSuspended: { merchantId: string };
+  MerchantArchived: { merchantId: string };
   PaymentSucceeded: { paymentId: string };
   PaymentFailed: { paymentId: string; reason: string };
   SettlementCreated: { settlementId: string };

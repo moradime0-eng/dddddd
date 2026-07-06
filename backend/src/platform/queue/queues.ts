@@ -1,37 +1,36 @@
-import { Queue, QueueEvents, Worker, JobsOptions, Processor } from 'bullmq';
-import IORedis from 'ioredis';
+import { Queue, QueueEvents, Worker, JobsOptions, Processor, ConnectionOptions } from 'bullmq';
 import { getConfig } from '../config/config';
 
 export type QueueName = 'notifications' | 'settlement' | 'webhook' | 'reports' | 'dlq';
 
-export interface QueueHandles<T = any> {
-  queue: Queue<T, any, string>;
+export interface QueueHandles {
+  queue: Queue;
   events: QueueEvents;
-  worker?: Worker<T, any, string>;
+  worker?: Worker;
 }
 
 export class QueueManager {
-  private readonly connection: IORedis;
+  private readonly connection: ConnectionOptions;
   private readonly prefix: string;
 
   constructor() {
     const cfg = getConfig();
-    this.connection = new IORedis({
+    this.connection = {
       host: cfg.redis.host,
       port: cfg.redis.port,
       db: cfg.redis.db,
-      password: cfg.redis.password,
+      password: cfg.redis.password ?? undefined,
       maxRetriesPerRequest: 1,
-    });
+    } as ConnectionOptions;
     this.prefix = cfg.queue.prefix;
   }
 
-  create<T>(name: QueueName, processor?: Processor<T, any, string>, defaultJobOpts?: JobsOptions): QueueHandles<T> {
-    const queue = new Queue<T, any, string>(name, { connection: this.connection, prefix: this.prefix, defaultJobOptions: defaultJobOpts });
+  create(name: QueueName, processor?: Processor, defaultJobOpts?: JobsOptions): QueueHandles {
+    const queue = new Queue(name, { connection: this.connection, prefix: this.prefix, defaultJobOptions: defaultJobOpts });
     const events = new QueueEvents(name, { connection: this.connection, prefix: this.prefix });
-    const handles: QueueHandles<T> = { queue, events };
+    const handles: QueueHandles = { queue, events };
     if (processor) {
-      handles.worker = new Worker<T, any, string>(name, processor, { connection: this.connection, prefix: this.prefix });
+      handles.worker = new Worker(name, processor, { connection: this.connection, prefix: this.prefix });
     }
     return handles;
   }

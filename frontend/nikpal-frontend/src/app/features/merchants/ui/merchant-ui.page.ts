@@ -21,6 +21,8 @@ import { StatCard } from '../../../shared/components/stat-card/stat-card';
 import { EmptyState } from '../../../shared/components/empty-state/empty-state';
 import { StatusBadge } from '../../../shared/components/status-badge/status-badge';
 import { SectionTitle } from '../../../shared/components/section-title/section-title';
+import { Skeleton } from '../../../shared/components/skeleton/skeleton';
+import { MerchantCreateDialog } from './dialogs/merchant-create.dialog';
 
 interface MerchantVM {
   id: string;
@@ -67,7 +69,7 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
 @Component({
   selector: 'app-merchant-ui',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatTableModule, MatCheckboxModule, MatPaginatorModule, MatChipsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatDividerModule, MatSidenavModule, MatDialogModule, PageHeader, StatCard, EmptyState, StatusBadge, SectionTitle],
+  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatTableModule, MatCheckboxModule, MatPaginatorModule, MatChipsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatDividerModule, MatSidenavModule, MatDialogModule, PageHeader, StatCard, EmptyState, StatusBadge, SectionTitle, Skeleton],
   template: `
   <section class="container">
     <!-- Page Header -->
@@ -112,8 +114,29 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
       </section>
     </article>
 
+    <!-- Loading Skeletons (design only) -->
+    <ng-container *ngIf="loading">
+      <div class="stats">
+        <app-skeleton height="104px"></app-skeleton>
+        <app-skeleton height="104px"></app-skeleton>
+        <app-skeleton height="104px"></app-skeleton>
+        <app-skeleton height="104px"></app-skeleton>
+      </div>
+      <article class="filter-card mat-elevation-z1" style="padding:16px;">
+        <app-skeleton height="24px" width="30%"></app-skeleton>
+        <div style="height:12px"></div>
+        <app-skeleton height="48px"></app-skeleton>
+      </article>
+      <div class="table-wrap" style="padding:12px;display:grid;gap:10px">
+        <app-skeleton height="40px"></app-skeleton>
+        <app-skeleton height="40px"></app-skeleton>
+        <app-skeleton height="40px"></app-skeleton>
+        <app-skeleton height="40px"></app-skeleton>
+      </div>
+    </ng-container>
+
     <!-- Table -->
-    <div class="table-wrap">
+    <div class="table-wrap" *ngIf="!loading">
       <table mat-table [dataSource]="pagedItems()" class="table" matSort>
         <ng-container matColumnDef="select">
           <th mat-header-cell *matHeaderCellDef><mat-checkbox (change)="toggleAll($event)"></mat-checkbox></th>
@@ -254,8 +277,10 @@ export class MerchantUIPage {
   pageSize = signal(10);
   drawerOpen = signal(false);
   selected = signal<MerchantVM | null>(null);
+  loading = false;
 
-  onCreate = () => {};
+  private dialog = inject(MatDialog);
+  onCreate = () => { this.dialog.open(MerchantCreateDialog, { width: '720px' }); };
   onExport = () => {};
   onRefresh = () => { /* reset to mock */ this.items.set(MOCK_MERCHANTS); };
 

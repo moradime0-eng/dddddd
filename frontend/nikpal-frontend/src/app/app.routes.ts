@@ -22,7 +22,7 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard) },
-      { path: 'merchants', loadComponent: () => import('./features/merchants/list/merchants-list').then((m) => m.MerchantsList) },
+      { path: 'merchants', loadComponent: () => import('./features/merchants/ui/merchant-ui.page').then((m) => m.MerchantUIPage) },
       { path: 'merchants/new', loadComponent: () => import('./features/merchants/upsert/merchant-upsert').then((m) => m.MerchantUpsert) },
       { path: 'merchants/:id', loadComponent: () => import('./features/merchants/details/merchant-details').then((m) => m.MerchantDetails) },
       { path: 'merchants/:id/edit', loadComponent: () => import('./features/merchants/upsert/merchant-upsert').then((m) => m.MerchantUpsert) },

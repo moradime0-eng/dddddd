@@ -1,8 +1,8 @@
 import { Types } from 'mongoose';
 import { MerchantModel, MerchantDocument, MerchantStatus } from './merchant.model';
 import { getConfig } from '../../platform/config/config';
-import { storageProvider } from '../../platform/storage/storage';
 import { auditService } from '../audit/audit.service';
+import { MerchantCounterModel } from './merchant-counter.model';
 
 function pad(n: number, width: number): string {
   const s = n.toString();
@@ -12,24 +12,22 @@ function pad(n: number, width: number): string {
 export class MerchantService {
   private async generateCode(): Promise<string> {
     const cfg = getConfig();
-    // naive counter using current count; for production replace with a counter collection
-    const count = await MerchantModel.estimatedDocumentCount();
-    const code = `${cfg.merchant.codePrefix}${pad(count + 1, cfg.merchant.codePadLength)}`;
-    const exists = await MerchantModel.findOne({ code }).lean();
-    if (exists) {
-      // fallback to timestamp-based unique code
-      return `${cfg.merchant.codePrefix}${Date.now()}`;
-    }
+    const counter = await MerchantCounterModel.findOneAndUpdate(
+      { key: 'merchant_code' },
+      { $inc: { seq: 1 }, $setOnInsert: { key: 'merchant_code' } },
+      { upsert: true, new: true },
+    );
+    const code = `${cfg.merchant.codePrefix}${pad(counter.seq, cfg.merchant.codePadLength)}`;
     return code;
   }
 
   async list(filter: any, page = 1, pageSize = 20, sort: any = { createdAt: -1 }) {
     const query: any = { deletedAt: { $exists: false } };
-    if (filter.q) query.businessName = { $regex: filter.q, $options: 'i' };
+    if (filter.q) query.$or = [{ businessName: { $regex: filter.q, $options: 'i' } }, { code: { $regex: filter.q, $options: 'i' } }, { contactPerson: { $regex: filter.q, $options: 'i' } }];
     if (filter.code) query.code = filter.code;
     if (filter.status) query.status = filter.status;
     if (filter.riskLevel) query.riskLevel = filter.riskLevel;
-    if (filter.tags) query.tags = { $in: filter.tags };
+    if (filter.tags) query.tags = { $in: Array.isArray(filter.tags) ? filter.tags : String(filter.tags).split(',').map((t) => t.trim()).filter(Boolean) };
     if (filter.createdBy) query.createdBy = new Types.ObjectId(filter.createdBy);
     if (filter.from || filter.to) query.createdAt = { ...(filter.from ? { $gte: new Date(filter.from) } : {}), ...(filter.to ? { $lte: new Date(filter.to) } : {}) };
 
@@ -42,16 +40,18 @@ export class MerchantService {
   }
 
   async getById(id: string): Promise<MerchantDocument | null> {
-    return MerchantModel.findById(id);
+    return MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
   }
 
   async create(data: any, actorId: string) {
+    await this.ensureUnique(data);
     const code = await this.generateCode();
     const doc = await MerchantModel.create({
       merchantId: new Types.ObjectId().toString(),
       code,
       businessName: data.businessName,
       legalName: data.legalName,
+      ownerFullName: data.ownerFullName || data.contactPerson,
       nationalId: data.nationalId,
       registrationNumber: data.registrationNumber,
       economicCode: data.economicCode,
@@ -62,6 +62,8 @@ export class MerchantService {
       description: data.description,
       status: 'pending',
       riskLevel: data.riskLevel || 'low',
+      isSandboxEnabled: Boolean(data.isSandboxEnabled),
+      isActive: false,
       tags: data.tags || [],
       metadata: data.metadata || {},
       apiKeyCount: 0,
@@ -74,27 +76,38 @@ export class MerchantService {
   }
 
   async update(id: string, data: any, actorId: string) {
-    const before = await MerchantModel.findById(id);
+    const before = await MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
     if (!before) return null;
+    await this.ensureUnique(data, id);
+    delete data.code;
+    delete data.merchantId;
     const updated = await MerchantModel.findByIdAndUpdate(id, { $set: { ...data, updatedBy: new Types.ObjectId(actorId) } }, { new: true });
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(id), metadata: { event: 'merchant_updated' }, success: true });
     return updated;
   }
 
   async patchStatus(id: string, status: MerchantStatus, reason: string | undefined, actorId: string) {
-    const updated = await MerchantModel.findByIdAndUpdate(id, { $set: { status, updatedBy: new Types.ObjectId(actorId) } }, { new: true });
+    const current = await MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
+    if (!current) return null;
+    if (current.status === 'archived' && status === 'active') {
+      throw new Error('پذیرنده آرشیو شده نمی‌تواند مستقیم فعال شود.');
+    }
+    if (current.status === 'rejected' && status === 'active') {
+      throw new Error('پذیرنده رد شده برای فعال‌سازی نیاز به بازبینی دستی دارد.');
+    }
+    const updated = await MerchantModel.findByIdAndUpdate(id, { $set: { status, isActive: status === 'active', updatedBy: new Types.ObjectId(actorId) } }, { new: true });
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(id), metadata: { event: 'merchant_status_changed', status, reason }, success: true });
     return updated;
   }
 
   async softDelete(id: string, actorId: string) {
-    const updated = await MerchantModel.findByIdAndUpdate(id, { $set: { deletedAt: new Date(), updatedBy: new Types.ObjectId(actorId) } }, { new: true });
+    const updated = await MerchantModel.findOneAndUpdate({ _id: id, deletedAt: { $exists: false } }, { $set: { deletedAt: new Date(), isActive: false, updatedBy: new Types.ObjectId(actorId) } }, { new: true });
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(id), metadata: { event: 'merchant_deleted' }, success: true });
     return updated;
   }
 
   async listNotes(id: string) {
-    const doc = await MerchantModel.findById(id, { notes: 1 });
+    const doc = await MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } }, { notes: 1 });
     return doc?.notes?.filter((n) => !n.deleted) ?? [];
   }
 
@@ -113,6 +126,27 @@ export class MerchantService {
   async removeNote(id: string, noteId: string, actorId: string) {
     await MerchantModel.updateOne({ _id: id, 'notes._id': noteId }, { $set: { 'notes.$.deleted': true } });
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(id), metadata: { event: 'merchant_note_deleted' }, success: true });
+  }
+
+  async getTimeline(id: string) {
+    return [
+      { type: 'merchant_created', title: 'ایجاد پذیرنده', at: new Date(), actor: 'system' },
+      { type: 'merchant_updated', title: 'بروزرسانی اطلاعات', at: new Date(), actor: 'system' },
+    ];
+  }
+
+  private async ensureUnique(data: any, excludeId?: string): Promise<void> {
+    const cfg = getConfig();
+    const base: any = excludeId ? { _id: { $ne: new Types.ObjectId(excludeId) }, deletedAt: { $exists: false } } : { deletedAt: { $exists: false } };
+    if (data.nationalId && await MerchantModel.exists({ ...base, nationalId: data.nationalId })) {
+      throw new Error('شناسه ملی تکراری است.');
+    }
+    if (!cfg.merchant.allowDuplicateEmail && data.email && await MerchantModel.exists({ ...base, email: data.email })) {
+      throw new Error('ایمیل پذیرنده تکراری است.');
+    }
+    if (data.businessName && await MerchantModel.exists({ ...base, businessName: data.businessName })) {
+      throw new Error('نام کسب و کار تکراری است.');
+    }
   }
 }
 

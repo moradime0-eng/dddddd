@@ -24,24 +24,36 @@ export class MerchantsController {
   async create(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
-    const doc = await merchantService.create(req.body, actorId);
-    return sendSuccess(res, 201, 'پذیرنده ایجاد شد.', { merchant: doc });
+    try {
+      const doc = await merchantService.create(req.body, actorId);
+      return sendSuccess(res, 201, 'پذیرنده ایجاد شد.', { merchant: doc });
+    } catch (error) {
+      return sendError(res, 409, error instanceof Error ? error.message : 'خطای ایجاد پذیرنده.');
+    }
   }
 
   async update(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
-    const doc = await merchantService.update(String(req.params.id), req.body, actorId);
-    if (!doc) return sendError(res, 404, 'پذیرنده یافت نشد.');
-    return sendSuccess(res, 200, 'پذیرنده بروزرسانی شد.', { merchant: doc });
+    try {
+      const doc = await merchantService.update(String(req.params.id), req.body, actorId);
+      if (!doc) return sendError(res, 404, 'پذیرنده یافت نشد.');
+      return sendSuccess(res, 200, 'پذیرنده بروزرسانی شد.', { merchant: doc });
+    } catch (error) {
+      return sendError(res, 409, error instanceof Error ? error.message : 'خطای بروزرسانی پذیرنده.');
+    }
   }
 
   async patchStatus(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
-    const doc = await merchantService.patchStatus(String(req.params.id), req.body.status, req.body.reason, actorId);
-    if (!doc) return sendError(res, 404, 'پذیرنده یافت نشد.');
-    return sendSuccess(res, 200, 'وضعیت پذیرنده بروزرسانی شد.', { merchant: doc });
+    try {
+      const doc = await merchantService.patchStatus(String(req.params.id), req.body.status, req.body.reason, actorId);
+      if (!doc) return sendError(res, 404, 'پذیرنده یافت نشد.');
+      return sendSuccess(res, 200, 'وضعیت پذیرنده بروزرسانی شد.', { merchant: doc });
+    } catch (error) {
+      return sendError(res, 409, error instanceof Error ? error.message : 'خطای تغییر وضعیت پذیرنده.');
+    }
   }
 
   async remove(req: Request, res: Response): Promise<Response> {
@@ -76,6 +88,11 @@ export class MerchantsController {
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
     await merchantService.removeNote(String(req.params.id), String(req.params.noteId), actorId);
     return sendSuccess(res, 200, 'یادداشت حذف شد.');
+  }
+
+  async timeline(req: Request, res: Response): Promise<Response> {
+    const list = await merchantService.getTimeline(String(req.params.id));
+    return sendSuccess(res, 200, 'خط زمانی پذیرنده دریافت شد.', { timeline: list });
   }
 }
 

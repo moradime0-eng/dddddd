@@ -13,6 +13,7 @@ merchantsRouter.put('/:id', authGuard, permissionGuard(['merchant.update']), upd
 merchantsRouter.patch('/:id/status', authGuard, permissionGuard(['merchant.activate','merchant.suspend']), statusPatchValidator, validateRequest, (req: Request, res: Response) => merchantsController.patchStatus(req, res));
 merchantsRouter.delete('/:id', authGuard, permissionGuard(['merchant.delete']), (req: Request, res: Response) => merchantsController.remove(req, res));
 
+merchantsRouter.get('/:id/timeline', authGuard, permissionGuard(['merchant.view']), (req: Request, res: Response) => merchantsController.timeline(req, res));
 merchantsRouter.get('/:id/notes', authGuard, permissionGuard(['merchant.note']), notesValidators.list, validateRequest, (req: Request, res: Response) => merchantsController.listNotes(req, res));
 merchantsRouter.post('/:id/notes', authGuard, permissionGuard(['merchant.note']), notesValidators.create, validateRequest, (req: Request, res: Response) => merchantsController.addNote(req, res));
 merchantsRouter.put('/:id/notes/:noteId', authGuard, permissionGuard(['merchant.note']), notesValidators.update, validateRequest, (req: Request, res: Response) => merchantsController.updateNote(req, res));

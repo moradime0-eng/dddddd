@@ -57,8 +57,12 @@ export function permissionGuard(_permissions: string[]) {
       sendError(res, 401, 'احراز هویت لازم است.');
       return;
     }
-    const hasAll = _permissions.every((p) => req.user!.permissions.includes(p));
-    if (hasAll) {
+    if (req.user.role === 'super_admin' || req.user.permissions.includes('*')) {
+      next();
+      return;
+    }
+    const hasPermission = _permissions.length === 0 || _permissions.some((p) => req.user!.permissions.includes(p));
+    if (hasPermission) {
       next();
       return;
     }

@@ -1,6 +1,6 @@
 import { Schema, model, HydratedDocument, Types } from 'mongoose';
 
-export type MerchantStatus = 'pending' | 'active' | 'suspended' | 'rejected' | 'archived';
+export type MerchantStatus = 'pending' | 'kyc_pending' | 'active' | 'suspended' | 'rejected' | 'archived';
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
 
 export interface MerchantNote {
@@ -18,6 +18,7 @@ export interface MerchantAttrs {
   code: string; // NKP-00000001 (public ID)
   businessName: string;
   legalName: string;
+  ownerFullName: string;
   nationalId: string;
   registrationNumber: string;
   economicCode?: string;
@@ -36,6 +37,8 @@ export interface MerchantAttrs {
   };
   status: MerchantStatus;
   riskLevel: RiskLevel;
+  isSandboxEnabled: boolean;
+  isActive: boolean;
   feeProfile?: Types.ObjectId | string;
   settlementProfile?: Types.ObjectId | string;
   apiKeyCount: number;
@@ -45,6 +48,7 @@ export interface MerchantAttrs {
   metadata?: Record<string, any>;
   createdBy: Types.ObjectId;
   updatedBy?: Types.ObjectId;
+  deletedAt?: Date;
 }
 
 export type MerchantDocument = HydratedDocument<MerchantAttrs>;
@@ -61,6 +65,7 @@ const merchantSchema = new Schema<MerchantAttrs>({
   code: { type: String, required: true, unique: true, index: true },
   businessName: { type: String, required: true, index: true },
   legalName: { type: String, required: true },
+  ownerFullName: { type: String, required: true },
   nationalId: { type: String, required: true, index: true },
   registrationNumber: { type: String, required: true },
   economicCode: { type: String },
@@ -77,8 +82,10 @@ const merchantSchema = new Schema<MerchantAttrs>({
     width: Number,
     height: Number,
   },
-  status: { type: String, enum: ['pending','active','suspended','rejected','archived'], default: 'pending', index: true },
+  status: { type: String, enum: ['pending','kyc_pending','active','suspended','rejected','archived'], default: 'pending', index: true },
   riskLevel: { type: String, enum: ['low','medium','high','critical'], default: 'low', index: true },
+  isSandboxEnabled: { type: Boolean, default: false },
+  isActive: { type: Boolean, default: false, index: true },
   feeProfile: { type: Schema.Types.ObjectId, ref: 'FeeProfile' },
   settlementProfile: { type: Schema.Types.ObjectId, ref: 'SettlementProfile' },
   apiKeyCount: { type: Number, default: 0 },
@@ -88,10 +95,12 @@ const merchantSchema = new Schema<MerchantAttrs>({
   metadata: { type: Schema.Types.Mixed },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  deletedAt: { type: Date, index: true },
 }, { timestamps: true });
 
 merchantSchema.index({ businessName: 1, nationalId: 1 });
 merchantSchema.index({ tags: 1 });
 merchantSchema.index({ createdAt: -1 });
+merchantSchema.index({ deletedAt: 1 });
 
 export const MerchantModel = model<MerchantAttrs>('Merchant', merchantSchema);

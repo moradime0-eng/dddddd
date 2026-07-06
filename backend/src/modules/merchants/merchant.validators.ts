@@ -3,7 +3,7 @@ import { body, param, query } from 'express-validator';
 export const listMerchantsValidator = [
   query('q').optional().isString().trim().isLength({ max: 100 }),
   query('code').optional().isString().trim(),
-  query('status').optional().isIn(['pending','active','suspended','rejected','archived']),
+  query('status').optional().isIn(['pending','kyc_pending','active','suspended','rejected','archived']),
   query('riskLevel').optional().isIn(['low','medium','high','critical']),
   query('tags').optional().isArray(),
   query('createdBy').optional().isString(),
@@ -17,14 +17,15 @@ export const listMerchantsValidator = [
 
 export const createMerchantValidator = [
   body('businessName').isString().trim().notEmpty(),
-  body('legalName').isString().trim().notEmpty(),
-  body('nationalId').isString().trim().notEmpty(),
+  body('legalName').isString().trim().notEmpty().isLength({ max: 180 }),
+  body('ownerFullName').isString().trim().notEmpty().isLength({ max: 120 }),
+  body('nationalId').isString().trim().matches(/^\d{10,11}$/),
   body('registrationNumber').isString().trim().notEmpty(),
   body('economicCode').optional().isString().trim(),
   body('contactPerson').isString().trim().notEmpty(),
-  body('mobile').isString().trim().notEmpty(),
+  body('mobile').isString().trim().matches(/^09\d{9}$/),
   body('email').isEmail().normalizeEmail(),
-  body('website').optional().isURL({ require_protocol: true }),
+  body('website').optional({ values: 'falsy' }).isURL({ require_protocol: true }),
   body('description').optional().isString().trim(),
   body('riskLevel').optional().isIn(['low','medium','high','critical']),
   body('tags').optional().isArray(),
@@ -34,13 +35,14 @@ export const updateMerchantValidator = [
   param('id').isString().notEmpty(),
   body('businessName').optional().isString().trim().notEmpty(),
   body('legalName').optional().isString().trim().notEmpty(),
-  body('nationalId').optional().isString().trim().notEmpty(),
+  body('ownerFullName').optional().isString().trim().notEmpty().isLength({ max: 120 }),
+  body('nationalId').optional().isString().trim().matches(/^\d{10,11}$/),
   body('registrationNumber').optional().isString().trim().notEmpty(),
   body('economicCode').optional().isString().trim(),
   body('contactPerson').optional().isString().trim().notEmpty(),
-  body('mobile').optional().isString().trim().notEmpty(),
+  body('mobile').optional().isString().trim().matches(/^09\d{9}$/),
   body('email').optional().isEmail().normalizeEmail(),
-  body('website').optional().isURL({ require_protocol: true }),
+  body('website').optional({ values: 'falsy' }).isURL({ require_protocol: true }),
   body('description').optional().isString().trim(),
   body('riskLevel').optional().isIn(['low','medium','high','critical']),
   body('tags').optional().isArray(),
@@ -48,7 +50,7 @@ export const updateMerchantValidator = [
 
 export const statusPatchValidator = [
   param('id').isString().notEmpty(),
-  body('status').isIn(['pending','active','suspended','rejected','archived']),
+  body('status').isIn(['pending','kyc_pending','active','suspended','rejected','archived']),
   body('reason').optional().isString().trim(),
 ];
 

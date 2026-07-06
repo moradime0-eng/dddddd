@@ -23,6 +23,7 @@ import { StatusBadge } from '../../../shared/components/status-badge/status-badg
 import { SectionTitle } from '../../../shared/components/section-title/section-title';
 import { Skeleton } from '../../../shared/components/skeleton/skeleton';
 import { MerchantCreateDialog } from './dialogs/merchant-create.dialog';
+import { MerchantApiService, MerchantDto } from '../merchant-api.service';
 
 interface MerchantVM {
   id: string;
@@ -30,7 +31,7 @@ interface MerchantVM {
   businessName: string;
   contactPerson: string;
   mobile: string;
-  status: 'active'|'inactive'|'pending'|'suspended'|'archived';
+  status: 'active'|'pending'|'kyc_pending'|'suspended'|'rejected'|'archived';
   risk: 'low'|'medium'|'high'|'critical';
   gateways: number;
   lastTxn: string;
@@ -38,31 +39,14 @@ interface MerchantVM {
   tags: string[];
 }
 
-const MOCK_MERCHANTS: MerchantVM[] = [
-  { id: '1', code: 'NKP-00000001', businessName: 'شرکت توسعه نرم افزار پارس', contactPerson: 'علی رضایی', mobile: '09123456789', status: 'active', risk: 'low', gateways: 3, lastTxn: '1403/12/20', createdAt: '1402/03/10', tags: ['Enterprise'] },
-  { id: '2', code: 'NKP-00000002', businessName: 'فروشگاه اینترنتی آریا', contactPerson: 'مریم احمدی', mobile: '09121234567', status: 'pending', risk: 'medium', gateways: 1, lastTxn: '—', createdAt: '1403/01/15', tags: ['VIP'] },
-  { id: '3', code: 'NKP-00000003', businessName: 'پردازش ابری سپهر', contactPerson: 'حسین محمدی', mobile: '09351234567', status: 'suspended', risk: 'high', gateways: 2, lastTxn: '1403/11/01', createdAt: '1401/09/01', tags: ['High Risk'] },
-  { id: '4', code: 'NKP-00000004', businessName: 'کلینیک دندانپزشکی مهر', contactPerson: 'نگار سادات', mobile: '09134567890', status: 'active', risk: 'low', gateways: 1, lastTxn: '1403/08/28', createdAt: '1402/06/22', tags: [] },
-  { id: '5', code: 'NKP-00000005', businessName: 'موسسه آموزشی اندیشه', contactPerson: 'رضا کریمی', mobile: '09901234567', status: 'inactive', risk: 'medium', gateways: 0, lastTxn: '—', createdAt: '1402/02/19', tags: ['Internal'] },
-  { id: '6', code: 'NKP-00000006', businessName: 'گروه صنعتی خاورمیانه', contactPerson: 'حامد نادری', mobile: '09121112223', status: 'active', risk: 'medium', gateways: 4, lastTxn: '1403/12/01', createdAt: '1400/10/05', tags: ['Enterprise'] },
-  { id: '7', code: 'NKP-00000007', businessName: 'استارتاپ تندر', contactPerson: 'شبنم فلاح', mobile: '09126667788', status: 'pending', risk: 'low', gateways: 0, lastTxn: '—', createdAt: '1403/04/03', tags: [] },
-  { id: '8', code: 'NKP-00000008', businessName: 'شرکت بازرگانی طلوع', contactPerson: 'کیانوش فرهمند', mobile: '09127778899', status: 'suspended', risk: 'high', gateways: 2, lastTxn: '1403/09/15', createdAt: '1401/05/20', tags: ['Enterprise'] },
-  { id: '9', code: 'NKP-00000009', businessName: 'فروشگاه لوازم خانگی آفتاب', contactPerson: 'هما مرادی', mobile: '09381112233', status: 'active', risk: 'low', gateways: 1, lastTxn: '1403/07/10', createdAt: '1402/08/10', tags: [] },
-  { id: '10', code: 'NKP-00000010', businessName: 'شرکت داده‌پرداز نوین', contactPerson: 'نوید اسلامی', mobile: '09125556677', status: 'archived', risk: 'critical', gateways: 0, lastTxn: '—', createdAt: '1399/03/03', tags: ['Internal'] },
-  { id: '11', code: 'NKP-00000011', businessName: 'پلتفرم سفارش آنلاین هرمس', contactPerson: 'زهرا قاسمی', mobile: '09131112233', status: 'active', risk: 'medium', gateways: 5, lastTxn: '1403/12/03', createdAt: '1402/12/01', tags: ['VIP'] },
-  { id: '12', code: 'NKP-00000012', businessName: 'کارگزاری سرمایه سپند', contactPerson: 'مسعود بهرامی', mobile: '09123334455', status: 'inactive', risk: 'high', gateways: 0, lastTxn: '—', createdAt: '1400/06/11', tags: [] },
-  { id: '13', code: 'NKP-00000013', businessName: 'فروشگاه پوشاک پریسا', contactPerson: 'پریسا شریفی', mobile: '09139998877', status: 'active', risk: 'low', gateways: 1, lastTxn: '1403/06/25', createdAt: '1403/02/02', tags: [] },
-  { id: '14', code: 'NKP-00000014', businessName: 'اپلیکیشن حمل‌ونقل پیکو', contactPerson: 'مانی موسوی', mobile: '09120001122', status: 'pending', risk: 'medium', gateways: 0, lastTxn: '—', createdAt: '1403/01/29', tags: ['Test'] },
-  { id: '15', code: 'NKP-00000015', businessName: 'شرکت مهندسی آریاگران', contactPerson: 'الهام کاظمی', mobile: '09124445566', status: 'suspended', risk: 'critical', gateways: 2, lastTxn: '1403/10/19', createdAt: '1401/01/20', tags: ['High Risk'] },
-];
-
 function statusToBadge(status: MerchantVM['status']): { label: string; variant: 'success'|'warning'|'neutral' }{
   switch(status){
     case 'active': return { label: 'فعال', variant: 'success' };
+    case 'kyc_pending': return { label: 'در انتظار احراز هویت', variant: 'warning' };
     case 'pending': return { label: 'در انتظار تایید', variant: 'warning' };
     case 'suspended': return { label: 'تعلیق شده', variant: 'warning' };
-    case 'inactive': return { label: 'غیرفعال', variant: 'neutral' };
-    case 'archived': return { label: 'Archived', variant: 'neutral' };
+    case 'rejected': return { label: 'رد شده', variant: 'neutral' };
+    case 'archived': return { label: 'بایگانی شده', variant: 'neutral' };
   }
 }
 
@@ -101,7 +85,7 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
         <div class="filter-grid">
           <mat-form-field appearance="outline"><mat-label>جستجو</mat-label><input matInput [(ngModel)]="filters.q"></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>کد پذیرنده</mat-label><input matInput [(ngModel)]="filters.code"></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>وضعیت</mat-label><mat-select [(ngModel)]="filters.status"><mat-option value="">همه</mat-option><mat-option value="active">فعال</mat-option><mat-option value="pending">در انتظار تایید</mat-option><mat-option value="suspended">تعلیق شده</mat-option><mat-option value="inactive">غیرفعال</mat-option><mat-option value="archived">Archived</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>وضعیت</mat-label><mat-select [(ngModel)]="filters.status"><mat-option value="">همه</mat-option><mat-option value="active">فعال</mat-option><mat-option value="pending">در انتظار تایید</mat-option><mat-option value="kyc_pending">در انتظار احراز هویت</mat-option><mat-option value="suspended">تعلیق شده</mat-option><mat-option value="rejected">رد شده</mat-option><mat-option value="archived">بایگانی شده</mat-option></mat-select></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>سطح ریسک</mat-label><mat-select [(ngModel)]="filters.risk"><mat-option value="">همه</mat-option><mat-option value="low">کم</mat-option><mat-option value="medium">متوسط</mat-option><mat-option value="high">زیاد</mat-option><mat-option value="critical">بحرانی</mat-option></mat-select></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>تاریخ ایجاد (از)</mat-label><input matInput type="date" [(ngModel)]="filters.from"></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>تاریخ ایجاد (تا)</mat-label><input matInput type="date" [(ngModel)]="filters.to"></mat-form-field>
@@ -122,12 +106,12 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
         <app-skeleton height="104px"></app-skeleton>
         <app-skeleton height="104px"></app-skeleton>
       </div>
-      <article class="filter-card mat-elevation-z1" style="padding:16px;">
+      <article class="filter-card filter-card--skeleton mat-elevation-z1">
         <app-skeleton height="24px" width="30%"></app-skeleton>
-        <div style="height:12px"></div>
+        <div class="skeleton-gap"></div>
         <app-skeleton height="48px"></app-skeleton>
       </article>
-      <div class="table-wrap" style="padding:12px;display:grid;gap:10px">
+      <div class="table-wrap table-wrap--skeleton">
         <app-skeleton height="40px"></app-skeleton>
         <app-skeleton height="40px"></app-skeleton>
         <app-skeleton height="40px"></app-skeleton>
@@ -192,11 +176,12 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
           <th mat-header-cell *matHeaderCellDef>عملیات</th>
           <td mat-cell *matCellDef="let row">
             <button mat-button color="primary" (click)="openDrawer(row)">مشاهده</button>
-            <button mat-button>ویرایش</button>
+            <button mat-button [routerLink]="['/merchants', row.id, 'edit']">ویرایش</button>
             <button mat-button>یادداشت‌ها</button>
             <button mat-icon-button [matMenuTriggerFor]="more"><mat-icon>more_vert</mat-icon></button>
             <mat-menu #more="matMenu">
-              <button mat-menu-item>فعال/غیرفعال</button>
+              <button mat-menu-item (click)="changeStatus(row, row.status === 'active' ? 'suspended' : 'active')">فعال/تعلیق</button>
+              <button mat-menu-item (click)="remove(row)">حذف</button>
               <button mat-menu-item>بیشتر...</button>
             </mat-menu>
           </td>
@@ -206,7 +191,7 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
         <tr mat-row *matRowDef="let row; columns: displayed;" class="data-row"></tr>
       </table>
 
-      <mat-paginator [length]="filtered().length" [pageSize]="pageSize()" [pageIndex]="pageIndex()" (page)="onPage($event)"></mat-paginator>
+      <mat-paginator [length]="total()" [pageSize]="pageSize()" [pageIndex]="pageIndex()" (page)="onPage($event)"></mat-paginator>
     </div>
 
     <!-- Drawer -->
@@ -251,6 +236,9 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
     `.container{padding:16px;display:flex;flex-direction:column;gap:16px}`,
     `.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}`,
     `.filter-card{border-radius:16px;padding:12px 12px 8px;background:#fff;border:1px solid #e5e7eb}`,
+    `.filter-card--skeleton{padding:16px}`,
+    `.skeleton-gap{height:12px}`,
+    `.table-wrap--skeleton{padding:12px;display:grid;gap:10px}`,
     `.filter-card header{display:flex;align-items:center;justify-content:space-between}`,
     `.filter-card section.collapsed{display:none}`,
     `.filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}`,
@@ -270,7 +258,8 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
 })
 export class MerchantUIPage {
   displayed = ['select','code','businessName','contactPerson','mobile','status','risk','gateways','lastTxn','createdAt','actions'];
-  items = signal<MerchantVM[]>(MOCK_MERCHANTS);
+  items = signal<MerchantVM[]>([]);
+  total = signal(0);
   filtersCollapsed = false;
   filters = { q: '', code: '', status: '', risk: '', from: '', to: '', tags: '' };
   pageIndex = signal(0);
@@ -280,30 +269,33 @@ export class MerchantUIPage {
   loading = false;
 
   private dialog = inject(MatDialog);
-  onCreate = () => { this.dialog.open(MerchantCreateDialog, { width: '720px' }); };
+  private api = inject(MerchantApiService);
+  onCreate = () => {
+    this.dialog.open(MerchantCreateDialog, { width: '720px' }).afterClosed().subscribe((payload) => {
+      if (!payload) return;
+      this.api.create(payload).subscribe(() => this.load());
+    });
+  };
   onExport = () => {};
-  onRefresh = () => { /* reset to mock */ this.items.set(MOCK_MERCHANTS); };
+  onRefresh = () => this.load();
+
+  ngOnInit(){ this.load(); }
 
   statusToBadge = statusToBadge;
 
   filtered(){
     const f = this.filters;
-    return this.items().filter(m => {
-      return (!f.q || m.businessName.includes(f.q) || m.contactPerson.includes(f.q)) &&
-             (!f.code || m.code.includes(f.code)) &&
-             (!f.status || m.status === f.status) &&
-             (!f.risk || m.risk === f.risk);
-    });
+    return this.items();
   }
 
   pagedItems(){
-    const start = this.pageIndex() * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
+    return this.items();
   }
 
   onPage(e: PageEvent){
     this.pageIndex.set(e.pageIndex);
     this.pageSize.set(e.pageSize);
+    this.load();
   }
 
   toggleAll(ev: any){
@@ -314,6 +306,52 @@ export class MerchantUIPage {
   openDrawer(row: MerchantVM){ this.selected.set(row); this.drawerOpen.set(true); }
   closeDrawer(){ this.drawerOpen.set(false); this.selected.set(null); }
 
-  applyFilters(){ /* design only: keep values but re-evaluate signals */ this.pageIndex.set(0); }
-  resetFilters(){ this.filters = { q: '', code: '', status: '', risk: '', from: '', to: '', tags: '' }; this.pageIndex.set(0); }
+  applyFilters(){ this.pageIndex.set(0); this.load(); }
+  resetFilters(){ this.filters = { q: '', code: '', status: '', risk: '', from: '', to: '', tags: '' }; this.pageIndex.set(0); this.load(); }
+
+  changeStatus(row: MerchantVM, status: MerchantVM['status']) {
+    this.api.patchStatus(row.id, status).subscribe(() => this.load());
+  }
+
+  remove(row: MerchantVM) {
+    this.api.remove(row.id).subscribe(() => this.load());
+  }
+
+  private load(){
+    this.loading = true;
+    this.api.list({
+      page: this.pageIndex() + 1,
+      pageSize: this.pageSize(),
+      q: this.filters.q,
+      code: this.filters.code,
+      status: this.filters.status,
+      riskLevel: this.filters.risk,
+      from: this.filters.from,
+      to: this.filters.to,
+      tags: this.filters.tags,
+    }).subscribe({
+      next: (res) => {
+        this.items.set(res.data.items.map((m) => this.mapMerchant(m)));
+        this.total.set(res.data.total);
+        this.loading = false;
+      },
+      error: () => { this.items.set([]); this.total.set(0); this.loading = false; },
+    });
+  }
+
+  private mapMerchant(m: MerchantDto): MerchantVM {
+    return {
+      id: m._id,
+      code: m.code,
+      businessName: m.businessName,
+      contactPerson: m.contactPerson || m.ownerFullName,
+      mobile: m.mobile,
+      status: m.status,
+      risk: m.riskLevel,
+      gateways: m.webhookCount || 0,
+      lastTxn: '—',
+      createdAt: new Date(m.createdAt).toLocaleDateString('fa-IR'),
+      tags: m.tags || [],
+    };
+  }
 }

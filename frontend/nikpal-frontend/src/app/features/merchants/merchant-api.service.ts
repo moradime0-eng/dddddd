@@ -1,0 +1,90 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+export type MerchantStatus = 'pending' | 'kyc_pending' | 'active' | 'suspended' | 'rejected' | 'archived';
+export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
+
+export interface MerchantDto {
+  _id: string;
+  merchantId: string;
+  code: string;
+  businessName: string;
+  legalName: string;
+  ownerFullName: string;
+  nationalId: string;
+  registrationNumber: string;
+  economicCode?: string;
+  contactPerson: string;
+  mobile: string;
+  email: string;
+  website?: string;
+  description?: string;
+  status: MerchantStatus;
+  riskLevel: RiskLevel;
+  isSandboxEnabled: boolean;
+  isActive: boolean;
+  apiKeyCount: number;
+  webhookCount: number;
+  tags: string[];
+  createdAt: string;
+}
+
+export interface MerchantListResult {
+  items: MerchantDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface MerchantFormValue {
+  businessName: string;
+  legalName: string;
+  ownerFullName: string;
+  nationalId: string;
+  registrationNumber: string;
+  economicCode?: string;
+  contactPerson: string;
+  mobile: string;
+  email: string;
+  website?: string;
+  description?: string;
+  riskLevel?: RiskLevel;
+  tags?: string[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class MerchantApiService {
+  private http = inject(HttpClient);
+
+  list(params: Record<string, string | number | undefined>) {
+    let hp = new HttpParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') hp = hp.set(key, String(value));
+    });
+    return this.http.get<{ data: MerchantListResult }>('/api/merchants', { params: hp });
+  }
+
+  get(id: string) {
+    return this.http.get<{ data: { merchant: MerchantDto } }>(`/api/merchants/${id}`);
+  }
+
+  create(payload: MerchantFormValue) {
+    return this.http.post<{ data: { merchant: MerchantDto } }>('/api/merchants', payload);
+  }
+
+  update(id: string, payload: Partial<MerchantFormValue>) {
+    return this.http.put<{ data: { merchant: MerchantDto } }>(`/api/merchants/${id}`, payload);
+  }
+
+  patchStatus(id: string, status: MerchantStatus, reason?: string) {
+    return this.http.patch<{ data: { merchant: MerchantDto } }>(`/api/merchants/${id}/status`, { status, reason });
+  }
+
+  remove(id: string) {
+    return this.http.delete<{ data: { merchant: MerchantDto } }>(`/api/merchants/${id}`);
+  }
+
+  timeline(id: string) {
+    return this.http.get<{ data: { timeline: Array<{ type: string; title: string; at: string; actor: string }> } }>(`/api/merchants/${id}/timeline`);
+  }
+}

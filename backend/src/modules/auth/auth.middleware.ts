@@ -18,8 +18,13 @@ export async function authGuard(req: AuthenticatedRequest, res: Response, next: 
   try {
     const payload = tokenService.verifyAccessToken(token);
     const user = await UserModel.findById(payload.sub).populate({ path: 'role', populate: { path: 'permissions' } });
-    if (!user || user.status !== 'active') {
-      securityLog.warn('Invalid session or inactive user');
+    if (!user) {
+      securityLog.warn('User not found for valid token', { sub: payload.sub });
+      sendError(res, 401, 'نشست معتبر نیست.');
+      return;
+    }
+    if (user.status !== 'active') {
+      securityLog.warn('Inactive user attempted access', { userId: user.id, status: user.status });
       sendError(res, 401, 'نشست معتبر نیست.');
       return;
     }
@@ -31,8 +36,8 @@ export async function authGuard(req: AuthenticatedRequest, res: Response, next: 
       permissions: populatedRole.permissions?.map((permission) => permission.key).filter((key): key is string => Boolean(key)) ?? [],
     };
     next();
-  } catch {
-    securityLog.warn('Invalid access token');
+  } catch (err) {
+    securityLog.warn('Token verification or user lookup failed', { error: (err as Error).message });
     sendError(res, 401, 'نشست معتبر نیست.');
   }
 }

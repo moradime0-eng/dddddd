@@ -69,10 +69,10 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
 
     <!-- Stats -->
     <div class="stats">
-      <app-stat-card icon="groups" [value]="totalCount()" label="کل پذیرندگان" />
-      <app-stat-card icon="verified" [value]="activeCount()" label="پذیرندگان فعال" />
-      <app-stat-card icon="hourglass" [value]="pendingCount()" label="در انتظار تایید" />
-      <app-stat-card icon="report" [value]="suspendedCount()" label="تعلیق شده" />
+      <app-stat-card icon="groups" [value]="totalCount().toString()" label="کل پذیرندگان" />
+      <app-stat-card icon="verified" [value]="activeCount().toString()" label="پذیرندگان فعال" />
+      <app-stat-card icon="hourglass" [value]="pendingCount().toString()" label="در انتظار تایید" />
+      <app-stat-card icon="report" [value]="suspendedCount().toString()" label="تعلیق شده" />
     </div>
 
     <!-- Filters -->

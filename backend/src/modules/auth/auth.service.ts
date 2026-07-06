@@ -52,7 +52,7 @@ export class AuthService {
 
     const cfg = getConfig();
     if (cfg.security.enableTotp && user.twoFactorEnabled && user.totpSecret) {
-      const { totpProvider } = await import('../otp/otp.service');
+      const { totpProvider } = await import('../otp/otp.service.js');
       if (!input.totpCode || !totpProvider.verify(input.totpCode, user.totpSecret)) {
         await auditService.record({ action: 'security_event', actor: user._id as Types.ObjectId, target: user._id as Types.ObjectId, ip: input.context.ip, userAgent: input.context.userAgent, metadata: { reason: 'invalid_totp' }, success: false });
         throw new AuthError(401, 'کد امنیتی معتبر نیست.');

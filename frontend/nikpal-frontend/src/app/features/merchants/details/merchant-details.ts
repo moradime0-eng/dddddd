@@ -5,11 +5,14 @@ import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { BreadcrumbService } from '../../../core/services/breadcrumbs.service';
 
 @Component({
   selector: 'app-merchant-details',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [CommonModule, RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatSnackBarModule, TranslatePipe],
   template: `
   <section class="container" *ngIf="merchant as m">
     <header class="page-header">
@@ -23,7 +26,7 @@ import { TranslatePipe } from '@ngx-translate/core';
         <p><strong>{{ 'merchant.legalName' | translate }}:</strong> {{ m.legalName }}</p>
         <p><strong>{{ 'merchant.nationalId' | translate }}:</strong> {{ m.nationalId }}</p>
         <p><strong>{{ 'merchant.registrationNumber' | translate }}:</strong> {{ m.registrationNumber }}</p>
-        <p><strong>{{ 'merchant.status' | translate }}:</strong> {{ m.status }}</p>
+        <p><strong>{{ 'merchant.status' | translate }}:</strong> <mat-chip selected>{{ m.status }}</mat-chip></p>
         <p><strong>{{ 'merchant.riskLevel' | translate }}:</strong> {{ m.riskLevel }}</p>
       </div>
       <div>
@@ -39,19 +42,51 @@ import { TranslatePipe } from '@ngx-translate/core';
       <h3>{{ 'merchant.timeline' | translate }}</h3>
       <p>{{ 'common.comingSoon' | translate }}</p>
     </section>
+
+    <section>
+      <h3>{{ 'merchant.notes' | translate }}</h3>
+      <div class="notes">
+        <form (submit)="addNote()">
+          <input [(ngModel)]="noteTitle" name="title" placeholder="{{ 'notes.title' | translate }}" required>
+          <input [(ngModel)]="noteContent" name="content" placeholder="{{ 'notes.content' | translate }}" required>
+          <button mat-stroked-button color="primary" type="submit">{{ 'notes.add' | translate }}</button>
+        </form>
+        <ul>
+          <li *ngFor="let n of notes">{{ n.title }} — {{ n.content }}</li>
+        </ul>
+      </div>
+    </section>
   </section>
   `,
-  styles: [`.container{padding:16px}.page-header{display:flex;align-items:center;gap:12px;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}`]
+  styles: [`.container{padding:16px}.page-header{display:flex;align-items:center;gap:12px;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.notes form{display:flex;gap:8px;margin:8px 0}`]
 })
 export class MerchantDetails {
   private route = inject(ActivatedRoute);
   private http = inject(HttpClient);
+  private snack = inject(MatSnackBar);
+  private breadcrumbs = inject(BreadcrumbService);
   merchant: any;
+  notes: Array<{ _id: string; title: string; content: string }> = [];
+  noteTitle = '';
+  noteContent = '';
 
   ngOnInit(){
     const id = this.route.snapshot.paramMap.get('id');
     if(id){
+      this.breadcrumbs.set([{ label: 'خانه', url: '/' }, { label: 'پذیرندگان', url: '/merchants' }, { label: 'جزییات' }]);
       this.http.get<{ data: { merchant: any } }>(`/api/merchants/${id}`).subscribe(r => this.merchant = r.data.merchant);
+      this.http.get<{ data: { notes: any[] } }>(`/api/merchants/${id}/notes`).subscribe(r => this.notes = r.data.notes);
     }
+  }
+
+  addNote(){
+    const id = this.route.snapshot.paramMap.get('id');
+    if(!id) return false;
+    const payload = { title: this.noteTitle, content: this.noteContent };
+    this.http.post<{ data: { id: string } }>(`/api/merchants/${id}/notes`, payload).subscribe({
+      next: () => { this.snack.open('یادداشت افزوده شد', undefined, { duration: 2000 }); this.noteTitle=''; this.noteContent=''; this.http.get<{ data: { notes: any[] } }>(`/api/merchants/${id}/notes`).subscribe(r => this.notes = r.data.notes); },
+      error: () => this.snack.open('خطا در افزودن یادداشت', undefined, { duration: 3000 })
+    });
+    return false;
   }
 }

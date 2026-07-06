@@ -8,7 +8,7 @@ import { AuthResponse, AuthUser, InitialSetupRequest, LoginRequest } from './aut
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly apiBase = (location.port === '4200' ? 'http://localhost:3000' : '') + '/api/auth';
+  private readonly apiBase = '/api/auth';
   private readonly tokenKey = 'nikpal.access_token';
 
   readonly accessToken = signal<string | null>(localStorage.getItem(this.tokenKey));

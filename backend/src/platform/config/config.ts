@@ -63,7 +63,7 @@ const storageSchema = z.object({
   local: z.object({
     rootDir: z.string().default('uploads'),
     baseUrl: z.string().default('http://localhost:3000/uploads'),
-  }).default({}),
+  }).default({ rootDir: 'uploads', baseUrl: 'http://localhost:3000/uploads' }),
   s3: z.object({
     bucket: z.string().optional(),
     region: z.string().optional(),
@@ -71,7 +71,7 @@ const storageSchema = z.object({
     secretAccessKey: z.string().optional(),
     endpoint: z.string().optional(),
     forcePathStyle: z.coerce.boolean().default(false),
-  }).default({}),
+  }).default({ forcePathStyle: false }),
   minio: z.object({
     bucket: z.string().optional(),
     endPoint: z.string().optional(),
@@ -79,7 +79,7 @@ const storageSchema = z.object({
     useSSL: z.coerce.boolean().default(false),
     accessKey: z.string().optional(),
     secretKey: z.string().optional(),
-  }).default({}),
+  }).default({ useSSL: false }),
   azure: z.object({
     connectionString: z.string().optional(),
     container: z.string().optional(),
@@ -99,6 +99,11 @@ const webhookSchema = z.object({
   timeoutMs: z.coerce.number().int().positive().default(5_000),
   retryAttempts: z.coerce.number().int().nonnegative().default(5),
   retryBackoffMs: z.coerce.number().int().nonnegative().default(60_000),
+});
+
+const merchantSchema = z.object({
+  codePrefix: z.string().default('NKP-'),
+  codePadLength: z.coerce.number().int().positive().default(8),
 });
 
 const loggingSchema = z.object({
@@ -121,6 +126,7 @@ const rootSchema = z.object({
   payment: paymentSchema,
   settlement: settlementSchema,
   webhook: webhookSchema,
+  merchant: merchantSchema,
   logging: loggingSchema,
 });
 
@@ -221,6 +227,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       timeoutMs: env.WEBHOOK_TIMEOUT_MS,
       retryAttempts: env.WEBHOOK_RETRY_ATTEMPTS,
       retryBackoffMs: env.WEBHOOK_RETRY_BACKOFF_MS,
+    },
+    merchant: {
+      codePrefix: env.MERCHANT_CODE_PREFIX,
+      codePadLength: env.MERCHANT_CODE_PAD_LENGTH,
     },
     logging: {
       level: env.LOG_LEVEL as any,

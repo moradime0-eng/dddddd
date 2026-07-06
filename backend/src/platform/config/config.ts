@@ -104,6 +104,7 @@ const webhookSchema = z.object({
 const merchantSchema = z.object({
   codePrefix: z.string().default('NKP-'),
   codePadLength: z.coerce.number().int().positive().default(8),
+  allowDuplicateEmail: z.coerce.boolean().default(false),
 });
 
 const loggingSchema = z.object({
@@ -231,6 +232,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     merchant: {
       codePrefix: env.MERCHANT_CODE_PREFIX,
       codePadLength: env.MERCHANT_CODE_PAD_LENGTH,
+      allowDuplicateEmail: bool(env.MERCHANT_ALLOW_DUPLICATE_EMAIL),
     },
     logging: {
       level: env.LOG_LEVEL as any,

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -69,10 +69,10 @@ function statusToBadge(status: MerchantVM['status']): { label: string; variant: 
 
     <!-- Stats -->
     <div class="stats">
-      <app-stat-card icon="groups" [value]="'۱۲,۴۵۰'" label="کل پذیرندگان" />
-      <app-stat-card icon="verified" [value]="'۸,۹۲۰'" label="پذیرندگان فعال" />
-      <app-stat-card icon="hourglass" [value]="'۲۳۰'" label="در انتظار تایید" />
-      <app-stat-card icon="report" [value]="'۱۱۰'" label="تعلیق شده" />
+      <app-stat-card icon="groups" [value]="totalCount()" label="کل پذیرندگان" />
+      <app-stat-card icon="verified" [value]="activeCount()" label="پذیرندگان فعال" />
+      <app-stat-card icon="hourglass" [value]="pendingCount()" label="در انتظار تایید" />
+      <app-stat-card icon="report" [value]="suspendedCount()" label="تعلیق شده" />
     </div>
 
     <!-- Filters -->
@@ -270,6 +270,11 @@ export class MerchantUIPage {
 
   private dialog = inject(MatDialog);
   private api = inject(MerchantApiService);
+
+  totalCount = computed(() => this.total());
+  activeCount = computed(() => this.items().filter(m => m.status === 'active').length);
+  pendingCount = computed(() => this.items().filter(m => m.status === 'pending' || m.status === 'kyc_pending').length);
+  suspendedCount = computed(() => this.items().filter(m => m.status === 'suspended').length);
   onCreate = () => {
     this.dialog.open(MerchantCreateDialog, { width: '720px' }).afterClosed().subscribe((payload) => {
       if (!payload) return;
@@ -285,11 +290,22 @@ export class MerchantUIPage {
 
   filtered(){
     const f = this.filters;
-    return this.items();
+    return this.items().filter(m => {
+      if (f.q && !m.businessName.includes(f.q) && !m.code.includes(f.q) && !m.contactPerson.includes(f.q)) return false;
+      if (f.code && !m.code.includes(f.code)) return false;
+      if (f.status && m.status !== f.status) return false;
+      if (f.risk && m.risk !== f.risk) return false;
+      if (f.tags) {
+        const tagList = f.tags.split(',').map(t => t.trim()).filter(Boolean);
+        if (tagList.length && !tagList.some(t => m.tags.includes(t))) return false;
+      }
+      return true;
+    });
   }
 
   pagedItems(){
-    return this.items();
+    const start = this.pageIndex() * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   }
 
   onPage(e: PageEvent){
@@ -322,13 +338,13 @@ export class MerchantUIPage {
     this.api.list({
       page: this.pageIndex() + 1,
       pageSize: this.pageSize(),
-      q: this.filters.q,
-      code: this.filters.code,
-      status: this.filters.status,
-      riskLevel: this.filters.risk,
-      from: this.filters.from,
-      to: this.filters.to,
-      tags: this.filters.tags,
+      q: this.filters.q || undefined,
+      code: this.filters.code || undefined,
+      status: this.filters.status || undefined,
+      riskLevel: this.filters.risk || undefined,
+      from: this.filters.from || undefined,
+      to: this.filters.to || undefined,
+      tags: this.filters.tags || undefined,
     }).subscribe({
       next: (res) => {
         this.items.set(res.data.items.map((m) => this.mapMerchant(m)));

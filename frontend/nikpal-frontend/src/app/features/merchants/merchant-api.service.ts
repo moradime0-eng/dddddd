@@ -52,6 +52,23 @@ export interface MerchantFormValue {
   tags?: string[];
 }
 
+export interface MerchantNote {
+  _id: string;
+  title: string;
+  content: string;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TimelineEntry {
+  type: string;
+  title: string;
+  at: string;
+  actor: string;
+  metadata?: Record<string, unknown>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MerchantApiService {
   private http = inject(HttpClient);
@@ -85,6 +102,22 @@ export class MerchantApiService {
   }
 
   timeline(id: string) {
-    return this.http.get<{ data: { timeline: Array<{ type: string; title: string; at: string; actor: string }> } }>(`/api/merchants/${id}/timeline`);
+    return this.http.get<{ data: { timeline: TimelineEntry[] } }>(`/api/merchants/${id}/timeline`);
+  }
+
+  listNotes(id: string) {
+    return this.http.get<{ data: { notes: MerchantNote[] } }>(`/api/merchants/${id}/notes`);
+  }
+
+  addNote(id: string, payload: { title: string; content: string }) {
+    return this.http.post<{ data: { id: string } }>(`/api/merchants/${id}/notes`, payload);
+  }
+
+  updateNote(id: string, noteId: string, payload: { title?: string; content?: string }) {
+    return this.http.put<{ data: any }>(`/api/merchants/${id}/notes/${noteId}`, payload);
+  }
+
+  removeNote(id: string, noteId: string) {
+    return this.http.delete<{ data: any }>(`/api/merchants/${id}/notes/${noteId}`);
   }
 }

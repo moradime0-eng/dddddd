@@ -6,8 +6,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
+import { MerchantApiService } from '../merchant-api.service';
 
 @Component({
   selector: 'app-merchant-upsert',
@@ -29,6 +29,11 @@ import { TranslatePipe } from '@ngx-translate/core';
       </mat-form-field>
 
       <mat-form-field appearance="outline">
+        <mat-label>{{ 'merchant.ownerFullName' | translate }}</mat-label>
+        <input matInput formControlName="ownerFullName" required>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
         <mat-label>{{ 'merchant.nationalId' | translate }}</mat-label>
         <input matInput formControlName="nationalId" required>
       </mat-form-field>
@@ -36,6 +41,11 @@ import { TranslatePipe } from '@ngx-translate/core';
       <mat-form-field appearance="outline">
         <mat-label>{{ 'merchant.registrationNumber' | translate }}</mat-label>
         <input matInput formControlName="registrationNumber" required>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'merchant.economicCode' | translate }}</mat-label>
+        <input matInput formControlName="economicCode">
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -63,6 +73,21 @@ import { TranslatePipe } from '@ngx-translate/core';
         <textarea matInput formControlName="description" rows="3"></textarea>
       </mat-form-field>
 
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'merchant.riskLevel' | translate }}</mat-label>
+        <mat-select formControlName="riskLevel">
+          <mat-option value="low">{{ 'merchant.risk_low' | translate }}</mat-option>
+          <mat-option value="medium">{{ 'merchant.risk_medium' | translate }}</mat-option>
+          <mat-option value="high">{{ 'merchant.risk_high' | translate }}</mat-option>
+          <mat-option value="critical">{{ 'merchant.risk_critical' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'merchant.tags' | translate }}</mat-label>
+        <input matInput formControlName="tagsCsv" placeholder="VIP, High Risk">
+      </mat-form-field>
+
       <div class="actions full">
         <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid">{{ 'common.save' | translate }}</button>
       </div>
@@ -75,7 +100,7 @@ export class MerchantUpsert {
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private http = inject(HttpClient);
+  private api = inject(MerchantApiService);
 
   isEdit = false;
   id: string | null = null;
@@ -83,6 +108,7 @@ export class MerchantUpsert {
   form = this.fb.group({
     businessName: ['', Validators.required],
     legalName: ['', Validators.required],
+    ownerFullName: ['', Validators.required],
     nationalId: ['', Validators.required],
     registrationNumber: ['', Validators.required],
     economicCode: [''],
@@ -91,23 +117,33 @@ export class MerchantUpsert {
     email: ['', [Validators.required, Validators.email]],
     website: [''],
     description: [''],
-    riskLevel: ['low']
+    riskLevel: ['low'],
+    tagsCsv: ['']
   });
 
   ngOnInit(){
     this.id = this.route.snapshot.paramMap.get('id');
     this.isEdit = !!this.id;
     if(this.isEdit && this.id){
-      this.http.get<{ data: { merchant: any } }>(`/api/merchants/${this.id}`).subscribe(r => this.form.patchValue(r.data.merchant));
+      this.api.get(this.id).subscribe(r => {
+        const m = r.data.merchant;
+        this.form.patchValue({
+          ...m,
+          tagsCsv: (m.tags || []).join(', ')
+        });
+      });
     }
   }
 
   onSubmit(){
-    const payload = this.form.value;
+    const v = this.form.value as any;
+    const tags = (v.tagsCsv as string).split(',').map((s: string) => s.trim()).filter(Boolean);
+    delete v.tagsCsv;
+    const payload = { ...v, tags };
     if(this.isEdit && this.id){
-      this.http.put(`/api/merchants/${this.id}`, payload).subscribe(() => this.router.navigate(['/merchants', this.id!]));
+      this.api.update(this.id, payload).subscribe(() => this.router.navigate(['/merchants', this.id!]));
     } else {
-      this.http.post<{ data: { merchant: { _id: string } } }>(`/api/merchants`, payload).subscribe(r => this.router.navigate(['/merchants', r.data.merchant._id]));
+      this.api.create(payload).subscribe(r => this.router.navigate(['/merchants', r.data.merchant._id]));
     }
   }
 }

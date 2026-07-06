@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -9,6 +8,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BreadcrumbService } from '../../../core/services/breadcrumbs.service';
 import { FormsModule } from '@angular/forms';
+import { MerchantApiService, MerchantDto, MerchantNote, TimelineEntry } from '../merchant-api.service';
 
 @Component({
   selector: 'app-merchant-details',
@@ -41,7 +41,10 @@ import { FormsModule } from '@angular/forms';
 
     <section>
       <h3>{{ 'merchant.timeline' | translate }}</h3>
-      <p>{{ 'common.comingSoon' | translate }}</p>
+      <ul class="timeline" *ngIf="timeline.length; else noTimeline">
+        <li *ngFor="let t of timeline">{{ t.title }} — {{ t.at | date:'medium' }}</li>
+      </ul>
+      <ng-template #noTimeline><p>{{ 'common.noData' | translate }}</p></ng-template>
     </section>
 
     <section>
@@ -59,15 +62,16 @@ import { FormsModule } from '@angular/forms';
     </section>
   </section>
   `,
-  styles: [`.container{padding:16px}.page-header{display:flex;align-items:center;gap:12px;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.notes form{display:flex;gap:8px;margin:8px 0}`]
+  styles: [`.container{padding:16px}.page-header{display:flex;align-items:center;gap:12px;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.notes form{display:flex;gap:8px;margin:8px 0}.timeline{margin:0;padding-inline-start:16px}`]
 })
 export class MerchantDetails {
   private route = inject(ActivatedRoute);
-  private http = inject(HttpClient);
+  private api = inject(MerchantApiService);
   private snack = inject(MatSnackBar);
   private breadcrumbs = inject(BreadcrumbService);
-  merchant: any;
-  notes: Array<{ _id: string; title: string; content: string }> = [];
+  merchant: MerchantDto | null = null;
+  notes: MerchantNote[] = [];
+  timeline: TimelineEntry[] = [];
   noteTitle = '';
   noteContent = '';
 
@@ -75,8 +79,9 @@ export class MerchantDetails {
     const id = this.route.snapshot.paramMap.get('id');
     if(id){
       this.breadcrumbs.set([{ label: 'خانه', url: '/' }, { label: 'پذیرندگان', url: '/merchants' }, { label: 'جزییات' }]);
-      this.http.get<{ data: { merchant: any } }>(`/api/merchants/${id}`).subscribe(r => this.merchant = r.data.merchant);
-      this.http.get<{ data: { notes: any[] } }>(`/api/merchants/${id}/notes`).subscribe(r => this.notes = r.data.notes);
+      this.api.get(id).subscribe(r => this.merchant = r.data.merchant);
+      this.api.listNotes(id).subscribe(r => this.notes = r.data.notes);
+      this.api.timeline(id).subscribe(r => this.timeline = r.data.timeline);
     }
   }
 
@@ -84,8 +89,12 @@ export class MerchantDetails {
     const id = this.route.snapshot.paramMap.get('id');
     if(!id) return false;
     const payload = { title: this.noteTitle, content: this.noteContent };
-    this.http.post<{ data: { id: string } }>(`/api/merchants/${id}/notes`, payload).subscribe({
-      next: () => { this.snack.open('یادداشت افزوده شد', undefined, { duration: 2000 }); this.noteTitle=''; this.noteContent=''; this.http.get<{ data: { notes: any[] } }>(`/api/merchants/${id}/notes`).subscribe(r => this.notes = r.data.notes); },
+    this.api.addNote(id, payload).subscribe({
+      next: () => {
+        this.snack.open('یادداشت افزوده شد', undefined, { duration: 2000 });
+        this.noteTitle = ''; this.noteContent = '';
+        this.api.listNotes(id).subscribe(r => this.notes = r.data.notes);
+      },
       error: () => this.snack.open('خطا در افزودن یادداشت', undefined, { duration: 3000 })
     });
     return false;

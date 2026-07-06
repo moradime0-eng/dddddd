@@ -8,11 +8,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BreadcrumbService } from '../../../core/services/breadcrumbs.service';
+import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-merchant-details',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatSnackBarModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatSnackBarModule, TranslatePipe],
   template: `
   <section class="container" *ngIf="merchant as m">
     <header class="page-header">

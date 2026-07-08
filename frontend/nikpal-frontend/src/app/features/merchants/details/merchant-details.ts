@@ -1,102 +1,345 @@
-import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { BreadcrumbService } from '../../../core/services/breadcrumbs.service';
-import { FormsModule } from '@angular/forms';
-import { MerchantApiService, MerchantDto, MerchantNote, TimelineEntry } from '../merchant-api.service';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Subject, takeUntil, finalize } from 'rxjs';
+
+import { MerchantApiService, MerchantDto, TimelineEntry, MerchantNote } from '../merchant-api.service';
+import { MerchantStatusChip } from '../components/merchant-status-chip';
+import { MerchantRiskChip } from '../components/merchant-risk-chip';
+import { MerchantSkeleton } from '../components/merchant-skeleton';
+import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
 
 @Component({
   selector: 'app-merchant-details',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatSnackBarModule, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    CommonModule, RouterLink, TranslatePipe,
+    MatButtonModule, MatCardModule, MatChipsModule, MatIconModule,
+    MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatDialogModule,
+    MerchantStatusChip, MerchantRiskChip, MerchantSkeleton
+  ],
   template: `
-  <section class="container" *ngIf="merchant as m">
-    <header class="page-header">
-      <h1>{{ m.businessName }} ({{ m.code }})</h1>
-      <a mat-stroked-button color="primary" [routerLink]="['/merchants', m._id, 'edit']"><mat-icon>edit</mat-icon> {{ 'common.edit' | translate }}</a>
-    </header>
+    <section class="page" *ngIf="!loading() && merchant(); else loadingTpl">
+      <!-- Header -->
+      <header class="detail-header">
+        <div class="header-left">
+          <button mat-icon-button routerLink="/merchants" [attr.aria-label]="'merchant.details.back' | translate">
+            <mat-icon>arrow_back</mat-icon>
+          </button>
+          <div class="avatar" [style.background]="avatarColor(merchant()!.businessName)">
+            {{ merchant()!.businessName.charAt(0).toUpperCase() }}
+          </div>
+          <div>
+            <p class="eyebrow">{{ 'merchant.details.eyebrow' | translate }}</p>
+            <h1>{{ merchant()!.businessName }}</h1>
+            <p class="code">{{ merchant()!.code }}</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <merchant-status-chip [status]="merchant()!.status" [label]="statusLabel(merchant()!.status)" />
+          <merchant-risk-chip [level]="merchant()!.riskLevel" [label]="riskLabel(merchant()!.riskLevel)" />
+          <button mat-stroked-button [routerLink]="['/merchants', merchant()!._id, 'edit']">
+            <mat-icon>edit</mat-icon> {{ 'merchant.details.edit' | translate }}
+          </button>
+          <button mat-icon-button [matMenuTriggerFor]="moreMenu" [attr.aria-label]="'common.actions' | translate">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #moreMenu="matMenu">
+            <button mat-menu-item (click)="toggleStatus()">
+              <mat-icon>{{ merchant()!.status === 'active' ? 'block' : 'check_circle' }}</mat-icon>
+              {{ merchant()!.status === 'active' ? ('merchant.details.suspend' | translate) : ('merchant.details.activate' | translate) }}
+            </button>
+            <button mat-menu-item (click)="confirmDelete()">
+              <mat-icon color="warn">delete</mat-icon> {{ 'merchant.details.delete' | translate }}
+            </button>
+          </mat-menu>
+        </div>
+      </header>
 
-    <div class="grid">
-      <div>
-        <h3>{{ 'merchant.general' | translate }}</h3>
-        <p><strong>{{ 'merchant.legalName' | translate }}:</strong> {{ m.legalName }}</p>
-        <p><strong>{{ 'merchant.nationalId' | translate }}:</strong> {{ m.nationalId }}</p>
-        <p><strong>{{ 'merchant.registrationNumber' | translate }}:</strong> {{ m.registrationNumber }}</p>
-        <p><strong>{{ 'merchant.status' | translate }}:</strong> <mat-chip selected>{{ m.status }}</mat-chip></p>
-        <p><strong>{{ 'merchant.riskLevel' | translate }}:</strong> {{ m.riskLevel }}</p>
-      </div>
-      <div>
-        <h3>{{ 'merchant.contacts' | translate }}</h3>
-        <p><strong>{{ 'merchant.contactPerson' | translate }}:</strong> {{ m.contactPerson }}</p>
-        <p><strong>{{ 'merchant.mobile' | translate }}:</strong> {{ m.mobile }}</p>
-        <p><strong>{{ 'merchant.email' | translate }}:</strong> {{ m.email }}</p>
-        <p><strong>{{ 'merchant.website' | translate }}:</strong> {{ m.website }}</p>
-      </div>
-    </div>
+      <!-- Tabs -->
+      <mat-card class="tabs-card">
+        <nav mat-tab-nav-bar [tabPanel]="tabPanel">
+          <a mat-tab-link [active]="activeTab() === 'overview'" (click)="activeTab.set('overview')">{{ 'merchant.details.tabOverview' | translate }}</a>
+          <a mat-tab-link [active]="activeTab() === 'timeline'" (click)="activeTab.set('timeline'); loadTimeline()">{{ 'merchant.details.tabTimeline' | translate }}</a>
+          <a mat-tab-link [active]="activeTab() === 'notes'" (click)="activeTab.set('notes'); loadNotes()">{{ 'merchant.details.tabNotes' | translate }}</a>
+          <a mat-tab-link [active]="activeTab() === 'settings'" (click)="activeTab.set('settings')">{{ 'merchant.details.tabSettings' | translate }}</a>
+        </nav>
+      </mat-card>
 
-    <section>
-      <h3>{{ 'merchant.timeline' | translate }}</h3>
-      <ul class="timeline" *ngIf="timeline.length; else noTimeline">
-        <li *ngFor="let t of timeline">{{ t.title }} — {{ t.at | date:'medium' }}</li>
-      </ul>
-      <ng-template #noTimeline><p>{{ 'common.noData' | translate }}</p></ng-template>
+      <mat-tab-nav-panel #tabPanel>
+        <!-- Overview Tab -->
+        <div class="tab-content" *ngIf="activeTab() === 'overview'">
+          <div class="overview-grid">
+            <mat-card class="info-card">
+              <h3>{{ 'merchant.details.businessInfo' | translate }}</h3>
+              <div class="info-grid">
+                <div class="info-item"><label>{{ 'merchant.details.legalName' | translate }}</label><span>{{ merchant()!.legalName }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.registrationNumber' | translate }}</label><span>{{ merchant()!.registrationNumber }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.economicCode' | translate }}</label><span>{{ merchant()!.economicCode || '—' }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.website' | translate }}</label><span>{{ merchant()!.website || '—' }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.description' | translate }}</label><span>{{ merchant()!.description || '—' }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.tags' | translate }}</label>
+                  <mat-chip-set>
+                    <mat-chip *ngFor="let t of merchant()!.tags">{{ t }}</mat-chip>
+                  </mat-chip-set>
+                </div>
+              </div>
+            </mat-card>
+
+            <mat-card class="info-card">
+              <h3>{{ 'merchant.details.ownerContact' | translate }}</h3>
+              <div class="info-grid">
+                <div class="info-item"><label>{{ 'merchant.details.ownerFullName' | translate }}</label><span>{{ merchant()!.ownerFullName }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.nationalId' | translate }}</label><span>{{ merchant()!.nationalId }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.contactPerson' | translate }}</label><span>{{ merchant()!.contactPerson }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.mobile' | translate }}</label><span dir="ltr">{{ merchant()!.mobile }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.email' | translate }}</label><span dir="ltr">{{ merchant()!.email }}</span></div>
+              </div>
+            </mat-card>
+
+            <mat-card class="info-card">
+              <h3>{{ 'merchant.details.platform' | translate }}</h3>
+              <div class="info-grid">
+                <div class="info-item"><label>{{ 'merchant.details.sandbox' | translate }}</label><span>{{ merchant()!.isSandboxEnabled ? ('merchant.details.enabled' | translate) : ('merchant.details.disabled' | translate) }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.isActive' | translate }}</label><span>{{ merchant()!.isActive ? ('merchant.details.yes' | translate) : ('merchant.details.no' | translate) }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.apiKeys' | translate }}</label><span>{{ merchant()!.apiKeyCount }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.webhooks' | translate }}</label><span>{{ merchant()!.webhookCount }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.details.created' | translate }}</label><span>{{ merchant()!.createdAt | date:'yyyy/MM/dd HH:mm' }}</span></div>
+              </div>
+            </mat-card>
+          </div>
+        </div>
+
+        <!-- Timeline Tab -->
+        <div class="tab-content" *ngIf="activeTab() === 'timeline'">
+          <div class="timeline" *ngIf="timeline().length > 0; else emptyTimeline">
+            <div class="tl-item" *ngFor="let e of timeline()">
+              <div class="tl-dot"></div>
+              <div class="tl-content">
+                <strong>{{ e.title }}</strong>
+                <span class="tl-meta">{{ e.actor }} &middot; {{ e.at | date:'yyyy/MM/dd HH:mm' }}</span>
+              </div>
+            </div>
+          </div>
+          <ng-template #emptyTimeline>
+            <merchant-skeleton height="200px" *ngIf="timelineLoading()"></merchant-skeleton>
+            <p class="empty-msg" *ngIf="!timelineLoading()">{{ 'merchant.details.emptyTimeline' | translate }}</p>
+          </ng-template>
+        </div>
+
+        <!-- Notes Tab -->
+        <div class="tab-content" *ngIf="activeTab() === 'notes'">
+          <div class="notes-list" *ngIf="notes().length > 0; else emptyNotes">
+            <mat-card class="note-card" *ngFor="let n of notes()">
+              <div class="note-header">
+                <strong>{{ n.title }}</strong>
+                <span>{{ n.author }} &middot; {{ n.createdAt | date:'yyyy/MM/dd' }}</span>
+              </div>
+              <p>{{ n.content }}</p>
+            </mat-card>
+          </div>
+          <ng-template #emptyNotes>
+            <merchant-skeleton height="200px" *ngIf="notesLoading()"></merchant-skeleton>
+            <p class="empty-msg" *ngIf="!notesLoading()">{{ 'merchant.details.emptyNotes' | translate }}</p>
+          </ng-template>
+        </div>
+
+        <!-- Settings Tab -->
+        <div class="tab-content" *ngIf="activeTab() === 'settings'">
+          <mat-card class="info-card">
+            <h3>{{ 'merchant.details.dangerZone' | translate }}</h3>
+            <p class="danger-desc">{{ 'merchant.details.dangerDesc' | translate }}</p>
+            <div class="danger-actions">
+              <button mat-stroked-button color="warn" (click)="toggleStatus()">
+                {{ merchant()!.status === 'active' ? ('merchant.details.suspendMerchant' | translate) : ('merchant.details.activateMerchant' | translate) }}
+              </button>
+              <button mat-flat-button color="warn" (click)="confirmDelete()">{{ 'merchant.details.deleteMerchant' | translate }}</button>
+            </div>
+          </mat-card>
+        </div>
+      </mat-tab-nav-panel>
     </section>
 
-    <section>
-      <h3>{{ 'merchant.notes' | translate }}</h3>
-      <div class="notes">
-        <form (submit)="addNote()">
-          <input [(ngModel)]="noteTitle" name="title" placeholder="{{ 'notes.title' | translate }}" required>
-          <input [(ngModel)]="noteContent" name="content" placeholder="{{ 'notes.content' | translate }}" required>
-          <button mat-stroked-button color="primary" type="submit">{{ 'notes.add' | translate }}</button>
-        </form>
-        <ul>
-          <li *ngFor="let n of notes">{{ n.title }} — {{ n.content }}</li>
-        </ul>
+    <ng-template #loadingTpl>
+      <div class="page">
+        <merchant-skeleton height="80px"></merchant-skeleton>
+        <merchant-skeleton height="48px"></merchant-skeleton>
+        <merchant-skeleton height="300px"></merchant-skeleton>
       </div>
-    </section>
-  </section>
+    </ng-template>
   `,
-  styles: [`.container{padding:16px}.page-header{display:flex;align-items:center;gap:12px;justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.notes form{display:flex;gap:8px;margin:8px 0}.timeline{margin:0;padding-inline-start:16px}`]
-})
-export class MerchantDetails {
-  private route = inject(ActivatedRoute);
-  private api = inject(MerchantApiService);
-  private snack = inject(MatSnackBar);
-  private breadcrumbs = inject(BreadcrumbService);
-  merchant: MerchantDto | null = null;
-  notes: MerchantNote[] = [];
-  timeline: TimelineEntry[] = [];
-  noteTitle = '';
-  noteContent = '';
-
-  ngOnInit(){
-    const id = this.route.snapshot.paramMap.get('id');
-    if(id){
-      this.breadcrumbs.set([{ label: 'خانه', url: '/' }, { label: 'پذیرندگان', url: '/merchants' }, { label: 'جزییات' }]);
-      this.api.get(id).subscribe(r => this.merchant = r.data.merchant);
-      this.api.listNotes(id).subscribe(r => this.notes = r.data.notes);
-      this.api.timeline(id).subscribe(r => this.timeline = r.data.timeline);
+  styles: [`
+    :host { display: block; }
+    .page { padding: 24px; display: flex; flex-direction: column; gap: 20px; max-width: 1200px; margin: 0 auto; }
+    .detail-header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 16px; flex-wrap: wrap;
     }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .avatar {
+      width: 52px; height: 52px; border-radius: 16px;
+      display: grid; place-items: center;
+      color: #fff; font-weight: 700; font-size: 1.3rem; flex-shrink: 0;
+    }
+    .eyebrow { margin: 0; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #00a86b; }
+    .detail-header h1 { margin: 0; font-size: 1.4rem; font-weight: 800; color: #0f172a; }
+    .code { margin: 2px 0 0; color: #94a3b8; font-size: 0.82rem; font-family: monospace; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .tabs-card { border-radius: 16px; border: 1px solid #e8ecf1; overflow: hidden; }
+    .tab-content { padding-top: 20px; }
+    .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .info-card { border-radius: 16px; padding: 20px; border: 1px solid #e8ecf1; }
+    .info-card h3 { margin: 0 0 16px; font-size: 1rem; font-weight: 700; color: #0f172a; }
+    .info-grid { display: flex; flex-direction: column; gap: 14px; }
+    .info-item { display: flex; flex-direction: column; gap: 2px; }
+    .info-item label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+    .info-item span { font-size: 0.9rem; color: #0f172a; font-weight: 500; }
+    .timeline { position: relative; padding-inline-start: 28px; }
+    .timeline::before {
+      content: ''; position: absolute; inset-inline-start: 8px; top: 0; bottom: 0;
+      width: 2px; background: #e2e8f0;
+    }
+    .tl-item { position: relative; padding-bottom: 24px; }
+    .tl-dot {
+      position: absolute; inset-inline-start: -24px; top: 4px;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #00a86b; border: 2px solid #fff; box-shadow: 0 0 0 2px #00a86b;
+    }
+    .tl-content strong { display: block; color: #0f172a; font-size: 0.9rem; }
+    .tl-meta { color: #94a3b8; font-size: 0.78rem; }
+    .notes-list { display: flex; flex-direction: column; gap: 12px; }
+    .note-card { border-radius: 14px; padding: 16px; border: 1px solid #e8ecf1; }
+    .note-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .note-header strong { color: #0f172a; font-size: 0.9rem; }
+    .note-header span { color: #94a3b8; font-size: 0.75rem; }
+    .note-card p { margin: 0; color: #475569; font-size: 0.85rem; line-height: 1.6; }
+    .empty-msg { text-align: center; color: #94a3b8; padding: 40px 0; }
+    .danger-desc { color: #64748b; font-size: 0.85rem; margin-bottom: 16px; }
+    .danger-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    @media (max-width: 768px) {
+      .page { padding: 16px; }
+      .overview-grid { grid-template-columns: 1fr; }
+    }
+  `]
+})
+export class MerchantDetails implements OnInit, OnDestroy {
+  private api = inject(MerchantApiService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private snack = inject(MatSnackBar);
+  private translate = inject(TranslateService);
+  private dialog = inject(MatDialog);
+  private destroy$ = new Subject<void>();
+
+  merchant = signal<MerchantDto | null>(null);
+  loading = signal(true);
+  activeTab = signal('overview');
+
+  timeline = signal<TimelineEntry[]>([]);
+  timelineLoading = signal(false);
+  notes = signal<MerchantNote[]>([]);
+  notesLoading = signal(false);
+
+  ngOnInit(): void {
+    this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      const id = params.get('id');
+      if (!id) { this.router.navigate(['/merchants']); return; }
+      this.loadMerchant(id);
+    });
   }
 
-  addNote(){
-    const id = this.route.snapshot.paramMap.get('id');
-    if(!id) return false;
-    const payload = { title: this.noteTitle, content: this.noteContent };
-    this.api.addNote(id, payload).subscribe({
+  ngOnDestroy(): void { this.destroy$.next(); this.destroy$.complete(); }
+
+  private loadMerchant(id: string): void {
+    this.loading.set(true);
+    this.api.get(id).pipe(takeUntil(this.destroy$), finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (res) => this.merchant.set(res.data.merchant),
+        error: () => {
+          this.snack.open(this.translate.instant('merchant.details.loadError'), undefined, { duration: 4000 });
+          this.router.navigate(['/merchants']);
+        }
+      });
+  }
+
+  loadTimeline(): void {
+    if (this.timeline().length > 0) return;
+    const m = this.merchant();
+    if (!m) return;
+    this.timelineLoading.set(true);
+    this.api.timeline(m._id).pipe(takeUntil(this.destroy$), finalize(() => this.timelineLoading.set(false)))
+      .subscribe({ next: (res) => this.timeline.set(res.data.timeline ?? []) });
+  }
+
+  loadNotes(): void {
+    if (this.notes().length > 0) return;
+    const m = this.merchant();
+    if (!m) return;
+    this.notesLoading.set(true);
+    this.api.listNotes(m._id).pipe(takeUntil(this.destroy$), finalize(() => this.notesLoading.set(false)))
+      .subscribe({ next: (res) => this.notes.set(res.data.notes ?? []) });
+  }
+
+  toggleStatus(): void {
+    const m = this.merchant();
+    if (!m) return;
+    const newStatus = m.status === 'active' ? 'suspended' : 'active';
+    this.api.patchStatus(m._id, newStatus).subscribe({
       next: () => {
-        this.snack.open('یادداشت افزوده شد', undefined, { duration: 2000 });
-        this.noteTitle = ''; this.noteContent = '';
-        this.api.listNotes(id).subscribe(r => this.notes = r.data.notes);
+        this.snack.open(this.translate.instant('merchant.details.statusUpdated'), undefined, { duration: 3000 });
+        this.loadMerchant(m._id);
       },
-      error: () => this.snack.open('خطا در افزودن یادداشت', undefined, { duration: 3000 })
+      error: () => this.snack.open(this.translate.instant('merchant.details.statusUpdateError'), undefined, { duration: 4000 })
     });
-    return false;
+  }
+
+  confirmDelete(): void {
+    const m = this.merchant();
+    if (!m) return;
+    this.dialog.open(MerchantConfirmDialog, {
+      width: '420px',
+      data: {
+        title: this.translate.instant('merchant.details.deleteTitle'),
+        message: this.translate.instant('merchant.details.deleteMessage', { name: m.businessName }),
+        confirmLabel: this.translate.instant('merchant.details.deleteConfirm'),
+        cancelLabel: this.translate.instant('merchant.details.deleteCancel'),
+        danger: true
+      }
+    }).afterClosed().subscribe((confirmed) => {
+      if (!confirmed) return;
+      this.api.remove(m._id).subscribe({
+        next: () => {
+          this.snack.open(this.translate.instant('merchant.details.deleted'), undefined, { duration: 3000 });
+          this.router.navigate(['/merchants']);
+        },
+        error: () => this.snack.open(this.translate.instant('merchant.details.deleteError'), undefined, { duration: 4000 })
+      });
+    });
+  }
+
+  statusLabel(s: string): string {
+    return this.translate.instant(`merchant.status.${s}`);
+  }
+
+  riskLabel(r: string): string {
+    return this.translate.instant(`merchant.risk.${r}`);
+  }
+
+  avatarColor(name: string): string {
+    const colors = ['#00a86b','#3b82f6','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899','#84cc16'];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
   }
 }

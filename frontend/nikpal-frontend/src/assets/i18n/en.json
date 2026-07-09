@@ -18,6 +18,7 @@
     "confirm": "Confirm",
     "all": "All",
     "records": "records",
+    "serverError": "An error occurred. Please try again.",
     "reset": "Reset",
     "createdAt": "Created",
     "owner": "Owner",

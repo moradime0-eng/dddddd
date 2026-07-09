@@ -30,7 +30,7 @@ export class GatewayCreate {
         this.snack.open(this.translate.instant('gateway.create.created'), '', { duration: 2500 });
         this.router.navigate(['/gateways', res.data.gateway._id]);
       },
-      error: () => this.snack.open(this.translate.instant('gateway.create.createError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 }

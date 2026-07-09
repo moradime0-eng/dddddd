@@ -82,7 +82,7 @@ export class GatewaySettlement implements OnInit, OnDestroy {
   save(): void {
     this.api.updateSettlementConfig(this.id, this.config()).subscribe({
       next: () => this.snack.open(this.translate.instant('gateway.settlement.saved'), '', { duration: 2500 }),
-      error: () => this.snack.open(this.translate.instant('gateway.settlement.saveError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 }

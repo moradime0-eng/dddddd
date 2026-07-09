@@ -101,7 +101,7 @@ export class GatewayDetails implements OnInit, OnDestroy {
       )
       .subscribe({
         next: (res) => this.gateway.set(res.data.gateway),
-        error: () => this.snack.open(this.translate.instant('gateway.details.loadError'), '', { duration: 3000 })
+        error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
       });
   }
 
@@ -160,7 +160,7 @@ export class GatewayDetails implements OnInit, OnDestroy {
         this.snack.open(this.translate.instant('gateway.details.statusUpdated'), '', { duration: 2500 });
         this.load();
       },
-      error: () => this.snack.open(this.translate.instant('gateway.details.statusUpdateError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
@@ -183,7 +183,7 @@ export class GatewayDetails implements OnInit, OnDestroy {
             this.snack.open(this.translate.instant('gateway.details.deleted'), '', { duration: 2500 });
             this.router.navigate(['/gateways']);
           },
-          error: () => this.snack.open(this.translate.instant('gateway.details.deleteError'), '', { duration: 3000 })
+          error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
         });
       }
     });

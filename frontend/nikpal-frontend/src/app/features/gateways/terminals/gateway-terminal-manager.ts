@@ -155,7 +155,7 @@ export class GatewayTerminalManager {
         this.adding.set(false);
         this.changed.emit();
       },
-      error: () => this.snack.open(this.translate.instant('gateway.terminals.createError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
@@ -163,7 +163,7 @@ export class GatewayTerminalManager {
     const next: TerminalStatus = t.status === 'active' ? 'inactive' : 'active';
     this.api.updateTerminal(this.gatewayId, t._id, { status: next }).subscribe({
       next: () => this.changed.emit(),
-      error: () => this.snack.open(this.translate.instant('gateway.terminals.updateError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
@@ -181,7 +181,7 @@ export class GatewayTerminalManager {
       if (ok) {
         this.api.removeTerminal(this.gatewayId, t._id).subscribe({
           next: () => this.changed.emit(),
-          error: () => this.snack.open(this.translate.instant('gateway.terminals.deleteError'), '', { duration: 3000 })
+          error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
         });
       }
     });

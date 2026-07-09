@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
 
 import {
   GatewayAnalytics,
@@ -23,7 +24,20 @@ import {
 @Injectable({ providedIn: 'root' })
 export class GatewayApiService {
   private readonly http = inject(HttpClient);
+  private readonly translate = inject(TranslateService);
   private readonly base = '/api/gateways';
+
+  /**
+   * Extracts a human-readable error message from an HttpErrorResponse.
+   * Prefers the server-provided `message` (e.g. validation errors in Persian),
+   * falling back to a generic localized string.
+   */
+  serverError(error: unknown): string {
+    const res = error as HttpErrorResponse | null;
+    const body = res?.error as { message?: string } | null;
+    if (body?.message) return body.message;
+    return this.translate.instant('common.serverError');
+  }
 
   list(filter: GatewayFilter = {}): Observable<{ data: GatewayListResult }> {
     let params = new HttpParams();

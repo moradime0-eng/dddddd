@@ -37,7 +37,7 @@ export class GatewayEdit implements OnInit, OnDestroy {
     this.id = this.route.snapshot.paramMap.get('id') ?? '';
     this.api.get(this.id).subscribe({
       next: (res) => this.gateway.set(res.data.gateway),
-      error: () => this.snack.open(this.translate.instant('gateway.edit.loadError'), '', { duration: 3000 }),
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 }),
       complete: () => this.loading.set(false)
     });
   }
@@ -53,7 +53,7 @@ export class GatewayEdit implements OnInit, OnDestroy {
         this.snack.open(this.translate.instant('gateway.edit.updated'), '', { duration: 2500 });
         this.router.navigate(['/gateways', res.data.gateway._id]);
       },
-      error: () => this.snack.open(this.translate.instant('gateway.edit.updateError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 }

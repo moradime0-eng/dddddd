@@ -173,7 +173,7 @@ export class GatewayList implements OnInit, OnDestroy {
         this.snack.open(this.translate.instant('gateway.list.statusUpdated'), '', { duration: 2500 });
         this.load();
       },
-      error: () => this.snack.open(this.translate.instant('gateway.list.statusUpdateError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
@@ -194,7 +194,7 @@ export class GatewayList implements OnInit, OnDestroy {
             this.snack.open(this.translate.instant('gateway.list.deleted'), '', { duration: 2500 });
             this.load();
           },
-          error: () => this.snack.open(this.translate.instant('gateway.list.deleteError'), '', { duration: 3000 })
+          error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
         });
       }
     });

@@ -116,14 +116,14 @@ export class GatewayRouting implements OnInit, OnDestroy {
         this.editing.set(null);
         this.load();
       },
-      error: () => this.snack.open(this.translate.instant('gateway.routing.saveError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
   toggleEnabled(rule: RoutingRule): void {
     this.api.updateRoutingRule(rule._id, { enabled: !rule.enabled }).subscribe({
       next: () => this.load(),
-      error: () => this.snack.open(this.translate.instant('gateway.routing.saveError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
@@ -141,7 +141,7 @@ export class GatewayRouting implements OnInit, OnDestroy {
       if (ok) {
         this.api.removeRoutingRule(rule._id).subscribe({
           next: () => this.load(),
-          error: () => this.snack.open(this.translate.instant('gateway.routing.deleteError'), '', { duration: 3000 })
+          error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
         });
       }
     });

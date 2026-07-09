@@ -1,0 +1,138 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import {
+  GatewayAnalytics,
+  GatewayAlert,
+  GatewayDashboardSummary,
+  GatewayDto,
+  GatewayFilter,
+  GatewayFormValue,
+  GatewayHealthSnapshot,
+  GatewayListResult,
+  GatewayLogEntry,
+  GatewayNote,
+  GatewayTimelineEntry,
+  GatewayType,
+  RoutingRule,
+  RoutingStrategy,
+  GatewayTerminal
+} from './gateway.models';
+
+@Injectable({ providedIn: 'root' })
+export class GatewayApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/gateways';
+
+  list(filter: GatewayFilter = {}): Observable<{ data: GatewayListResult }> {
+    let params = new HttpParams();
+    Object.entries(filter).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+    return this.http.get<{ data: GatewayListResult }>(this.base, { params });
+  }
+
+  get(id: string): Observable<{ data: { gateway: GatewayDto } }> {
+    return this.http.get<{ data: { gateway: GatewayDto } }>(`${this.base}/${id}`);
+  }
+
+  create(payload: GatewayFormValue): Observable<{ data: { gateway: GatewayDto } }> {
+    return this.http.post<{ data: { gateway: GatewayDto } }>(this.base, payload);
+  }
+
+  update(id: string, payload: Partial<GatewayFormValue>): Observable<{ data: { gateway: GatewayDto } }> {
+    return this.http.put<{ data: { gateway: GatewayDto } }>(`${this.base}/${id}`, payload);
+  }
+
+  patchStatus(id: string, status: string, reason?: string): Observable<{ data: { gateway: GatewayDto } }> {
+    return this.http.patch<{ data: { gateway: GatewayDto } }>(`${this.base}/${id}/status`, { status, reason });
+  }
+
+  remove(id: string): Observable<{ data: { gateway: GatewayDto } }> {
+    return this.http.delete<{ data: { gateway: GatewayDto } }>(`${this.base}/${id}`);
+  }
+
+  dashboard(): Observable<{ data: GatewayDashboardSummary }> {
+    return this.http.get<{ data: GatewayDashboardSummary }>(`${this.base}/dashboard/summary`);
+  }
+
+  health(id: string): Observable<{ data: GatewayHealthSnapshot }> {
+    return this.http.get<{ data: GatewayHealthSnapshot }>(`${this.base}/${id}/health`);
+  }
+
+  analytics(id: string): Observable<{ data: GatewayAnalytics }> {
+    return this.http.get<{ data: GatewayAnalytics }>(`${this.base}/${id}/analytics`);
+  }
+
+  logs(id: string): Observable<{ data: { logs: GatewayLogEntry[] } }> {
+    return this.http.get<{ data: { logs: GatewayLogEntry[] } }>(`${this.base}/${id}/logs`);
+  }
+
+  timeline(id: string): Observable<{ data: { timeline: GatewayTimelineEntry[] } }> {
+    return this.http.get<{ data: { timeline: GatewayTimelineEntry[] } }>(`${this.base}/${id}/timeline`);
+  }
+
+  notes(id: string): Observable<{ data: { notes: GatewayNote[] } }> {
+    return this.http.get<{ data: { notes: GatewayNote[] } }>(`${this.base}/${id}/notes`);
+  }
+
+  addNote(id: string, payload: { title: string; content: string }): Observable<{ data: { id: string } }> {
+    return this.http.post<{ data: { id: string } }>(`${this.base}/${id}/notes`, payload);
+  }
+
+  updateNote(id: string, noteId: string, payload: { title?: string; content?: string }): Observable<{ data: unknown }> {
+    return this.http.put<{ data: unknown }>(`${this.base}/${id}/notes/${noteId}`, payload);
+  }
+
+  removeNote(id: string, noteId: string): Observable<{ data: unknown }> {
+    return this.http.delete<{ data: unknown }>(`${this.base}/${id}/notes/${noteId}`);
+  }
+
+  // Terminals
+  terminals(id: string): Observable<{ data: { terminals: GatewayTerminal[] } }> {
+    return this.http.get<{ data: { terminals: GatewayTerminal[] } }>(`${this.base}/${id}/terminals`);
+  }
+
+  addTerminal(id: string, payload: Partial<GatewayTerminal>): Observable<{ data: { terminal: GatewayTerminal } }> {
+    return this.http.post<{ data: { terminal: GatewayTerminal } }>(`${this.base}/${id}/terminals`, payload);
+  }
+
+  updateTerminal(id: string, terminalId: string, payload: Partial<GatewayTerminal>): Observable<{ data: { terminal: GatewayTerminal } }> {
+    return this.http.put<{ data: { terminal: GatewayTerminal } }>(`${this.base}/${id}/terminals/${terminalId}`, payload);
+  }
+
+  removeTerminal(id: string, terminalId: string): Observable<{ data: unknown }> {
+    return this.http.delete<{ data: unknown }>(`${this.base}/${id}/terminals/${terminalId}`);
+  }
+
+  // Routing rules
+  routingRules(): Observable<{ data: { rules: RoutingRule[] } }> {
+    return this.http.get<{ data: { rules: RoutingRule[] } }>(`${this.base}/routing/rules`);
+  }
+
+  createRoutingRule(payload: RoutingRule): Observable<{ data: { rule: RoutingRule } }> {
+    return this.http.post<{ data: { rule: RoutingRule } }>(`${this.base}/routing/rules`, payload);
+  }
+
+  updateRoutingRule(ruleId: string, payload: Partial<RoutingRule>): Observable<{ data: { rule: RoutingRule } }> {
+    return this.http.put<{ data: { rule: RoutingRule } }>(`${this.base}/routing/rules/${ruleId}`, payload);
+  }
+
+  removeRoutingRule(ruleId: string): Observable<{ data: unknown }> {
+    return this.http.delete<{ data: unknown }>(`${this.base}/routing/rules/${ruleId}`);
+  }
+
+  // Settlement configuration
+  settlementConfig(id: string): Observable<{ data: Record<string, unknown> }> {
+    return this.http.get<{ data: Record<string, unknown> }>(`${this.base}/${id}/settlement`);
+  }
+
+  updateSettlementConfig(id: string, payload: Record<string, unknown>): Observable<{ data: Record<string, unknown> }> {
+    return this.http.put<{ data: Record<string, unknown> }>(`${this.base}/${id}/settlement`, payload);
+  }
+}
+
+export type { GatewayType, RoutingStrategy };

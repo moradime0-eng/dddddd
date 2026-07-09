@@ -1,0 +1,191 @@
+import { CommonModule } from '@angular/common';
+import { Component, Input, Output, EventEmitter, inject, ChangeDetectionStrategy, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+
+import { GatewayApiService } from '../gateway-api.service';
+import { GatewayTerminal, TerminalStatus } from '../gateway.models';
+import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
+
+@Component({
+  selector: 'gateway-terminal-manager',
+  standalone: true,
+  imports: [
+    CommonModule, FormsModule, TranslatePipe,
+    MatButtonModule, MatCardModule, MatIconModule, MatFormFieldModule,
+    MatInputModule, MatSelectModule, MatSnackBarModule, MatDialogModule
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <mat-card class="term-card">
+      <div class="term-head">
+        <h3>{{ 'gateway.terminals.title' | translate }}</h3>
+        <button mat-flat-button color="primary" (click)="openAdd()"><mat-icon>add</mat-icon> {{ 'gateway.terminals.add' | translate }}</button>
+      </div>
+
+      @if (terminals.length === 0) {
+        <p class="empty-text">{{ 'gateway.terminals.empty' | translate }}</p>
+      } @else {
+        <div class="term-grid">
+          @for (t of terminals; track t._id) {
+            <div class="term-item" [class.off]="t.status !== 'active'">
+              <div class="term-top">
+                <div>
+                  <strong>{{ t.terminalId }}</strong>
+                  <small>{{ t.acceptorId }}</small>
+                </div>
+                <span class="term-status" [class]="'st--' + t.status">{{ 'gateway.terminals.status' + (t.status.charAt(0).toUpperCase() + t.status.slice(1)) | translate }}</span>
+              </div>
+              <div class="term-meta">
+                <div><small>{{ 'gateway.terminals.bankCode' | translate }}</small><span>{{ t.bankTerminalCode }}</span></div>
+                <div><small>{{ 'gateway.terminals.psp' | translate }}</small><span>{{ t.psp }}</span></div>
+                <div><small>{{ 'gateway.terminals.priority' | translate }}</small><span>{{ t.priority }}</span></div>
+                <div><small>{{ 'gateway.terminals.weight' | translate }}</small><span>{{ t.weight }}</span></div>
+                <div><small>{{ 'gateway.terminals.dailyLimit' | translate }}</small><span>{{ t.dailyLimit | number }}</span></div>
+                <div><small>{{ 'gateway.terminals.successRate' | translate }}</small><span>{{ t.successRate | number:'1.1-1' }}%</span></div>
+                <div><small>{{ 'gateway.terminals.responseTime' | translate }}</small><span>{{ t.responseTime | number:'1.0-0' }}ms</span></div>
+              </div>
+              <div class="term-actions">
+                <button mat-stroked-button (click)="toggle(t)">
+                  <mat-icon>{{ t.status === 'active' ? 'block' : 'check_circle' }}</mat-icon>
+                  {{ t.status === 'active' ? ('gateway.terminals.disable' | translate) : ('gateway.terminals.enable' | translate) }}
+                </button>
+                <button mat-icon-button color="warn" (click)="remove(t)"><mat-icon>delete</mat-icon></button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </mat-card>
+
+    @if (adding()) {
+      <mat-card class="term-form">
+        <h3>{{ 'gateway.terminals.newTitle' | translate }}</h3>
+        <div class="form-grid">
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.terminalId' | translate }}</mat-label><input matInput [(ngModel)]="draft.terminalId" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.acceptorId' | translate }}</mat-label><input matInput [(ngModel)]="draft.acceptorId" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.merchantId' | translate }}</mat-label><input matInput [(ngModel)]="draft.merchantId" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.bankCode' | translate }}</mat-label><input matInput [(ngModel)]="draft.bankTerminalCode" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.psp' | translate }}</mat-label><input matInput [(ngModel)]="draft.psp" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.status' | translate }}</mat-label>
+            <mat-select [(ngModel)]="draft.status">
+              <mat-option value="active">{{ 'gateway.terminals.statusActive' | translate }}</mat-option>
+              <mat-option value="inactive">{{ 'gateway.terminals.statusInactive' | translate }}</mat-option>
+              <mat-option value="suspended">{{ 'gateway.terminals.statusSuspended' | translate }}</mat-option>
+              <mat-option value="pending">{{ 'gateway.terminals.statusPending' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.priority' | translate }}</mat-label><input matInput type="number" [(ngModel)]="draft.priority" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.weight' | translate }}</mat-label><input matInput type="number" [(ngModel)]="draft.weight" /></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.dailyLimit' | translate }}</mat-label><input matInput type="number" [(ngModel)]="draft.dailyLimit" /></mat-form-field>
+        </div>
+        <div class="form-actions">
+          <button mat-stroked-button (click)="adding.set(false)">{{ 'common.cancel' | translate }}</button>
+          <button mat-flat-button color="primary" (click)="save()">{{ 'common.save' | translate }}</button>
+        </div>
+      </mat-card>
+    }
+  `,
+  styles: [`
+    :host { display: block; }
+    .term-card { padding: 18px 20px; border-radius: 18px; border: 1px solid #e8ecf1; }
+    .term-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .term-head h3 { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
+    .empty-text { color: #94a3b8; font-size: 0.9rem; }
+    .term-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    .term-item { border: 1px solid #e8ecf1; border-radius: 14px; padding: 14px; background: #fff; }
+    .term-item.off { opacity: 0.7; }
+    .term-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .term-top strong { display: block; color: #0f172a; font-size: 0.9rem; }
+    .term-top small { color: #94a3b8; font-size: 0.74rem; }
+    .term-status { font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; }
+    .st--active { background: #dcfce7; color: #166534; }
+    .st--inactive { background: #e2e8f0; color: #475569; }
+    .st--suspended { background: #fee2e2; color: #991b1b; }
+    .st--pending { background: #fef3c7; color: #92400e; }
+    .term-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .term-meta > div { display: flex; flex-direction: column; gap: 2px; }
+    .term-meta small { color: #94a3b8; font-size: 0.68rem; text-transform: uppercase; }
+    .term-meta span { font-size: 0.82rem; font-weight: 600; color: #334155; }
+    .term-actions { display: flex; gap: 8px; align-items: center; }
+    .term-form { margin-top: 16px; padding: 18px 20px; border-radius: 18px; border: 1px solid #e8ecf1; }
+    .term-form h3 { margin: 0 0 14px; font-size: 0.95rem; font-weight: 700; color: #0f172a; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .form-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 12px; }
+  `]
+})
+export class GatewayTerminalManager {
+  @Input() gatewayId = '';
+  @Input() terminals: GatewayTerminal[] = [];
+  @Output() changed = new EventEmitter<void>();
+
+  private readonly api = inject(GatewayApiService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly translate = inject(TranslateService);
+
+  readonly adding = signal(false);
+  draft: Partial<GatewayTerminal> = this.blank();
+
+  private blank(): Partial<GatewayTerminal> {
+    return {
+      terminalId: '', acceptorId: '', merchantId: '', bankTerminalCode: '',
+      psp: '', status: 'active', priority: 1, weight: 1, dailyLimit: 0,
+      successRate: 0, responseTime: 0
+    };
+  }
+
+  openAdd(): void {
+    this.draft = this.blank();
+    this.adding.set(true);
+  }
+
+  save(): void {
+    this.api.addTerminal(this.gatewayId, this.draft).subscribe({
+      next: () => {
+        this.snack.open(this.translate.instant('gateway.terminals.created'), '', { duration: 2500 });
+        this.adding.set(false);
+        this.changed.emit();
+      },
+      error: () => this.snack.open(this.translate.instant('gateway.terminals.createError'), '', { duration: 3000 })
+    });
+  }
+
+  toggle(t: GatewayTerminal): void {
+    const next: TerminalStatus = t.status === 'active' ? 'inactive' : 'active';
+    this.api.updateTerminal(this.gatewayId, t._id, { status: next }).subscribe({
+      next: () => this.changed.emit(),
+      error: () => this.snack.open(this.translate.instant('gateway.terminals.updateError'), '', { duration: 3000 })
+    });
+  }
+
+  remove(t: GatewayTerminal): void {
+    const ref = this.dialog.open(GatewayConfirmDialog, {
+      data: {
+        title: this.translate.instant('gateway.terminals.deleteTitle'),
+        message: this.translate.instant('gateway.terminals.deleteMessage', { id: t.terminalId }),
+        confirmLabel: this.translate.instant('common.delete'),
+        cancelLabel: this.translate.instant('common.cancel'),
+        danger: true
+      }
+    });
+    ref.afterClosed().subscribe((ok) => {
+      if (ok) {
+        this.api.removeTerminal(this.gatewayId, t._id).subscribe({
+          next: () => this.changed.emit(),
+          error: () => this.snack.open(this.translate.instant('gateway.terminals.deleteError'), '', { duration: 3000 })
+        });
+      }
+    });
+  }
+}
+
+

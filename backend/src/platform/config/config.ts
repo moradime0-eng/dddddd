@@ -107,6 +107,11 @@ const merchantSchema = z.object({
   allowDuplicateEmail: z.coerce.boolean().default(false),
 });
 
+const gatewaySchema = z.object({
+  codePrefix: z.string().default('GW-'),
+  codePadLength: z.coerce.number().int().positive().default(6),
+});
+
 const loggingSchema = z.object({
   level: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
   directory: z.string().default('logs'),
@@ -128,6 +133,7 @@ const rootSchema = z.object({
   settlement: settlementSchema,
   webhook: webhookSchema,
   merchant: merchantSchema,
+  gateway: gatewaySchema,
   logging: loggingSchema,
 });
 
@@ -233,6 +239,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       codePrefix: env.MERCHANT_CODE_PREFIX,
       codePadLength: env.MERCHANT_CODE_PAD_LENGTH,
       allowDuplicateEmail: bool(env.MERCHANT_ALLOW_DUPLICATE_EMAIL),
+    },
+    gateway: {
+      codePrefix: env.GATEWAY_CODE_PREFIX,
+      codePadLength: env.GATEWAY_CODE_PAD_LENGTH,
     },
     logging: {
       level: env.LOG_LEVEL as any,

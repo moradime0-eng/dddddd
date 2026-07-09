@@ -1,0 +1,215 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Subject, takeUntil, finalize } from 'rxjs';
+
+import { GatewayApiService } from '../gateway-api.service';
+import {
+  GatewayDto,
+  GatewayHealthSnapshot,
+  GatewayLogEntry,
+  GatewayTimelineEntry,
+  GatewayNote,
+  GatewayAnalytics,
+  GatewayTerminal,
+  RoutingRule
+} from '../gateway.models';
+import { GatewayStatusChip } from '../components/gateway-status-chip';
+import { ProviderChip } from '../components/provider-chip';
+import { HealthBadge } from '../components/health-badge';
+import { GatewaySkeleton } from '../components/gateway-skeleton';
+import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
+import { MiniChart, ChartPoint } from '../components/mini-chart';
+import { GatewayTerminalManager } from '../terminals/gateway-terminal-manager';
+import { GatewayNotesPanel } from '../notes/gateway-notes-panel';
+
+type TabKey = 'overview' | 'configuration' | 'terminals' | 'routing' | 'transactions' | 'settlement' | 'health' | 'logs' | 'analytics' | 'notes' | 'audit';
+
+@Component({
+  selector: 'app-gateway-details',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    CommonModule, RouterLink, TranslatePipe,
+    MatButtonModule, MatCardModule, MatChipsModule, MatIconModule,
+    MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatDialogModule,
+    GatewayStatusChip, ProviderChip, HealthBadge, GatewaySkeleton, MiniChart,
+    GatewayTerminalManager, GatewayNotesPanel
+  ],
+  templateUrl: './gateway-details.html',
+  styleUrl: './gateway-details.scss'
+})
+export class GatewayDetails implements OnInit, OnDestroy {
+  private readonly api = inject(GatewayApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly translate = inject(TranslateService);
+  private readonly destroy$ = new Subject<void>();
+
+  readonly loading = signal(true);
+  readonly gateway = signal<GatewayDto | null>(null);
+  readonly activeTab = signal<TabKey>('overview');
+
+  readonly health = signal<GatewayHealthSnapshot | null>(null);
+  readonly logs = signal<GatewayLogEntry[]>([]);
+  readonly timeline = signal<GatewayTimelineEntry[]>([]);
+  readonly analytics = signal<GatewayAnalytics | null>(null);
+  readonly terminals = signal<GatewayTerminal[]>([]);
+  readonly routingRules = signal<RoutingRule[]>([]);
+  readonly notes = signal<GatewayNote[]>([]);
+
+  readonly revenueSeries = signal<ChartPoint[]>([]);
+  readonly txSeries = signal<ChartPoint[]>([]);
+  readonly rtSeries = signal<ChartPoint[]>([]);
+
+  readonly tabs: TabKey[] = [
+    'overview', 'configuration', 'terminals', 'routing', 'transactions',
+    'settlement', 'health', 'logs', 'analytics', 'notes', 'audit'
+  ];
+
+  private id = '';
+
+  ngOnInit(): void {
+    this.id = this.route.snapshot.paramMap.get('id') ?? '';
+    this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.api
+      .get(this.id)
+      .pipe(
+        takeUntil(this.destroy$),
+        finalize(() => this.loading.set(false))
+      )
+      .subscribe({
+        next: (res) => this.gateway.set(res.data.gateway),
+        error: () => this.snack.open(this.translate.instant('gateway.details.loadError'), '', { duration: 3000 })
+      });
+  }
+
+  setTab(tab: TabKey): void {
+    this.activeTab.set(tab);
+    if (tab === 'health') this.loadHealth();
+    if (tab === 'logs') this.loadLogs();
+    if (tab === 'audit') this.loadTimeline();
+    if (tab === 'analytics') this.loadAnalytics();
+    if (tab === 'terminals') this.loadTerminals();
+    if (tab === 'routing') this.loadRouting();
+    if (tab === 'notes') this.loadNotes();
+  }
+
+  loadHealth(): void {
+    this.api.health(this.id).subscribe({ next: (r) => this.health.set(r.data) });
+  }
+
+  loadLogs(): void {
+    this.api.logs(this.id).subscribe({ next: (r) => this.logs.set(r.data.logs) });
+  }
+
+  loadTimeline(): void {
+    this.api.timeline(this.id).subscribe({ next: (r) => this.timeline.set(r.data.timeline) });
+  }
+
+  loadAnalytics(): void {
+    this.api.analytics(this.id).subscribe({
+      next: (r) => {
+        this.analytics.set(r.data);
+        this.revenueSeries.set(r.data.revenueSeries);
+        this.txSeries.set(r.data.transactionSeries);
+        this.rtSeries.set(r.data.responseTimeSeries);
+      }
+    });
+  }
+
+  loadTerminals(): void {
+    this.api.terminals(this.id).subscribe({ next: (r) => this.terminals.set(r.data.terminals) });
+  }
+
+  loadRouting(): void {
+    this.api.routingRules().subscribe({ next: (r) => this.routingRules.set(r.data.rules) });
+  }
+
+  loadNotes(): void {
+    this.api.notes(this.id).subscribe({ next: (r) => this.notes.set(r.data.notes) });
+  }
+
+  toggleStatus(): void {
+    const g = this.gateway();
+    if (!g) return;
+    const next = g.status === 'online' ? 'maintenance' : 'online';
+    this.api.patchStatus(g._id, next).subscribe({
+      next: () => {
+        this.snack.open(this.translate.instant('gateway.details.statusUpdated'), '', { duration: 2500 });
+        this.load();
+      },
+      error: () => this.snack.open(this.translate.instant('gateway.details.statusUpdateError'), '', { duration: 3000 })
+    });
+  }
+
+  confirmDelete(): void {
+    const g = this.gateway();
+    if (!g) return;
+    const ref = this.dialog.open(GatewayConfirmDialog, {
+      data: {
+        title: this.translate.instant('gateway.details.deleteTitle'),
+        message: this.translate.instant('gateway.details.deleteMessage', { name: g.displayName }),
+        confirmLabel: this.translate.instant('common.delete'),
+        cancelLabel: this.translate.instant('common.cancel'),
+        danger: true
+      }
+    });
+    ref.afterClosed().subscribe((ok) => {
+      if (ok) {
+        this.api.remove(g._id).subscribe({
+          next: () => {
+            this.snack.open(this.translate.instant('gateway.details.deleted'), '', { duration: 2500 });
+            this.router.navigate(['/gateways']);
+          },
+          error: () => this.snack.open(this.translate.instant('gateway.details.deleteError'), '', { duration: 3000 })
+        });
+      }
+    });
+  }
+
+  tabIcon(tab: TabKey): string {
+    const icons: Record<TabKey, string> = {
+      overview: 'dashboard',
+      configuration: 'settings_ethernet',
+      terminals: 'router',
+      routing: 'alt_route',
+      transactions: 'receipt_long',
+      settlement: 'account_balance',
+      health: 'monitor_heart',
+      logs: 'article',
+      analytics: 'insights',
+      notes: 'sticky_note_2',
+      audit: 'history_edu'
+    };
+    return icons[tab];
+  }
+
+  avatarColor(name: string): string {
+    const palette = ['#00a86b', '#0284c7', '#7c3aed', '#c026d3', '#ea580c', '#0e7490'];
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+    return palette[Math.abs(h) % palette.length];
+  }
+}

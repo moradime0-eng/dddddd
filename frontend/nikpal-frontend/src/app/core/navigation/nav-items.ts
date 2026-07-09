@@ -9,7 +9,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'navigation.dashboard', route: '/dashboard', icon: 'space_dashboard' },
   { labelKey: 'navigation.merchants', route: '/merchants', icon: 'storefront' },
-  { labelKey: 'navigation.gateways', route: '/settings', icon: 'lan' },
+  { labelKey: 'navigation.gateways', route: '/gateways', icon: 'lan' },
   { labelKey: 'navigation.transactions', route: '/transactions', icon: 'payments' },
   { labelKey: 'navigation.settlements', route: '/settlements', icon: 'account_balance' },
   { labelKey: 'navigation.settlementRequests', route: '/reports', icon: 'request_quote' },

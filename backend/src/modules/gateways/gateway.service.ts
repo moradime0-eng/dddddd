@@ -112,6 +112,7 @@ export class GatewayService {
     if (!before) return null;
     delete (data as any).code;
     delete (data as any).gatewayId;
+    delete (data as any).notes;
     const updated = await GatewayModel.findByIdAndUpdate(id, { $set: { ...data, updatedBy: new Types.ObjectId(actorId) } }, { new: true });
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(id), metadata: { event: 'gateway_updated' }, success: true });
     return updated;

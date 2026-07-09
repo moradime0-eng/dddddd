@@ -40,7 +40,7 @@ export const createGatewayValidator = [
   body('maxTransaction').optional().isNumeric(),
   body('minTransaction').optional().isNumeric(),
   body('feeModel').optional().isIn(['flat', 'percent', 'percent_plus_flat', 'tiered']),
-  body('notes').optional().isString().trim(),
+  body('notes').optional().isArray().withMessage('لیست یادداشت‌ها باید آرایه باشد.'),
 ];
 
 export const updateGatewayValidator = [

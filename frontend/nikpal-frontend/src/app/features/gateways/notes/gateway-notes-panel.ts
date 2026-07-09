@@ -82,14 +82,14 @@ export class GatewayNotesPanel {
         this.snack.open(this.translate.instant('gateway.notes.added'), '', { duration: 2500 });
         this.changed.emit();
       },
-      error: () => this.snack.open(this.translate.instant('gateway.notes.addError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 
   remove(n: GatewayNote): void {
     this.api.removeNote(this.gatewayId, n._id).subscribe({
       next: () => this.changed.emit(),
-      error: () => this.snack.open(this.translate.instant('gateway.notes.removeError'), '', { duration: 3000 })
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });
   }
 }

@@ -5,6 +5,7 @@ coverage/
 .env
 .env.*
 *.log
+backend/logs/
 .DS_Store
 .vscode/
 .idea/

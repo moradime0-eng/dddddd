@@ -693,6 +693,156 @@
       "deleteTitle": "Delete Terminal",
       "deleteMessage": "Are you sure you want to delete terminal \"{{id}}\"?",
       "deleteError": "Failed to delete terminal"
+    },
+    "ops": {
+      "eyebrow": "Gateway Operations Center",
+      "title": "Operations Center",
+      "subtitle": "Diagnose, test and monitor gateway terminals",
+      "loading": "Loading...",
+      "selectorTitle": "Select Operation",
+      "paramsTitle": "Test Parameters",
+      "execute": "Execute",
+      "executionTitle": "Execution",
+      "resultTitle": "Result",
+      "inspectorTitle": "Request / Response Inspector",
+      "timelineTitle": "Execution Timeline",
+      "selectPrompt": "Select an operation to show its parameters.",
+      "unsupported": "This operation is not supported by the provider.",
+      "summary": {
+        "gateway": "Gateway",
+        "provider": "Provider",
+        "environment": "Environment",
+        "priority": "Priority",
+        "health": "Health",
+        "responseTime": "Response Time",
+        "lastHealthCheck": "Last Health Check",
+        "dailyTransactions": "Daily Transactions",
+        "successRate": "Success Rate",
+        "failureRate": "Failure Rate",
+        "terminal": "Terminal"
+      },
+      "operations": {
+        "connection_test": "Connection Test",
+        "purchase": "Purchase Test",
+        "verify": "Verify",
+        "reverse": "Reverse",
+        "refund": "Refund",
+        "inquiry": "Inquiry",
+        "settlement_inquiry": "Settlement Inquiry",
+        "token_request": "Token Request",
+        "health_check": "Health Check"
+      },
+      "descriptions": {
+        "connection_test": "Check terminal reachability and responsiveness to the provider server.",
+        "purchase": "Perform a sample purchase transaction.",
+        "verify": "Verify a previous transaction using tracking identifiers.",
+        "reverse": "Reverse a completed transaction.",
+        "refund": "Refund an amount back to the user.",
+        "inquiry": "Inquire the status of a transaction.",
+        "settlement_inquiry": "Inquire the settlement status.",
+        "token_request": "Request a new payment token.",
+        "health_check": "Check terminal health and reachability."
+      },
+      "params": {
+        "terminalId": "Terminal ID",
+        "merchantId": "Merchant ID",
+        "amount": "Amount",
+        "currency": "Currency",
+        "orderId": "Order ID",
+        "rrn": "RRN",
+        "referenceNumber": "Reference Number",
+        "trackingNumber": "Tracking Number",
+        "timeout": "Timeout (ms)",
+        "description": "Description",
+        "advancedPayload": "Advanced JSON Payload",
+        "jsonPlaceholder": "{}"
+      },
+      "currency": {
+        "irr": "Rial",
+        "irt": "Toman"
+      },
+      "steps": {
+        "prepare": "Preparing request",
+        "validate": "Validating parameters",
+        "connect": "Connecting to backend",
+        "call": "Backend calling provider",
+        "wait": "Waiting response",
+        "receive": "Receiving response",
+        "parse": "Parsing response",
+        "finish": "Finished"
+      },
+      "result": {
+        "success": "Success",
+        "failed": "Failed",
+        "warning": "Warning",
+        "httpStatus": "HTTP Status",
+        "providerStatusCode": "Provider Status Code",
+        "providerMessage": "Provider Message",
+        "referenceNumber": "Reference Number",
+        "trackingNumber": "Tracking Number",
+        "rrn": "RRN",
+        "token": "Token",
+        "transactionKey": "Transaction Key",
+        "responseTime": "Response Time",
+        "duration": "Duration",
+        "requestTimestamp": "Request Timestamp",
+        "responseTimestamp": "Response Timestamp"
+      },
+      "inspector": {
+        "tab": {
+          "request": "Request",
+          "response": "Response",
+          "raw": "Raw Response",
+          "headers": "Headers",
+          "metadata": "Metadata"
+        },
+        "copy": "Copy",
+        "download": "Download",
+        "expand": "Expand",
+        "collapse": "Collapse"
+      },
+      "error": {
+        "title": "Error Analyzer",
+        "human": "Human friendly explanation",
+        "technical": "Technical explanation",
+        "reason": "Possible reason",
+        "solution": "Recommended solution",
+        "retry": "Retry"
+      },
+      "history": {
+        "title": "Execution History",
+        "search": "Search...",
+        "operation": "Operation",
+        "result": "Result",
+        "operator": "Operator",
+        "date": "Date",
+        "duration": "Duration",
+        "all": "All",
+        "empty": "No executions recorded yet."
+      },
+      "health": {
+        "title": "Health Monitor",
+        "currentStatus": "Current Status",
+        "avgResponse": "Average Response Time",
+        "availability": "Availability",
+        "successRate": "Success Rate",
+        "failures": "Failures",
+        "responseTrend": "Response Trend",
+        "recentErrors": "Recent errors"
+      },
+      "logs": {
+        "title": "Execution Logs",
+        "backend": "Backend",
+        "provider": "Provider",
+        "export": "Export logs",
+        "empty": "No logs available."
+      },
+      "tab": {
+        "console": "Console",
+        "history": "History",
+        "health": "Health",
+        "logs": "Logs"
+      }
     }
   }
 }

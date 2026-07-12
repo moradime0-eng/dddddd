@@ -693,6 +693,156 @@
       "deleteTitle": "حذف پایانه",
       "deleteMessage": "آیا مطمئن هستید که می‌خواهید پایانه «{{id}}» را حذف کنید؟",
       "deleteError": "خطا در حذف پایانه"
+    },
+    "ops": {
+      "eyebrow": "مرکز عملیات درگاه",
+      "title": "مرکز عملیات",
+      "subtitle": "تشخیص، تست و نظارت بر پایانه‌های درگاه",
+      "loading": "در حال بارگذاری...",
+      "selectorTitle": "انتخاب عملیات",
+      "paramsTitle": "پارامترهای تست",
+      "execute": "اجرا",
+      "executionTitle": "اجرا",
+      "resultTitle": "نتیجه",
+      "inspectorTitle": "بازرس درخواست / پاسخ",
+      "timelineTitle": "زمان‌بندی اجرا",
+      "selectPrompt": "یک عملیات را انتخاب کنید تا پارامترها نمایش داده شوند.",
+      "unsupported": "این عملیات توسط ارائه‌دهنده پشتیبانی نمی‌شود.",
+      "summary": {
+        "gateway": "درگاه",
+        "provider": "ارائه‌دهنده",
+        "environment": "محیط",
+        "priority": "اولویت",
+        "health": "سلامت",
+        "responseTime": "زمان پاسخ",
+        "lastHealthCheck": "آخرین بررسی سلامت",
+        "dailyTransactions": "تراکنش‌های روزانه",
+        "successRate": "نرخ موفقیت",
+        "failureRate": "نرخ خطا",
+        "terminal": "پایانه"
+      },
+      "operations": {
+        "connection_test": "تست اتصال",
+        "purchase": "خرید",
+        "verify": "تایید",
+        "reverse": "برگشت",
+        "refund": "بازپرداخت",
+        "inquiry": "استعلام",
+        "settlement_inquiry": "استعلام تسویه",
+        "token_request": "درخواست توکن",
+        "health_check": "بررسی سلامت"
+      },
+      "descriptions": {
+        "connection_test": "بررسی دسترسی و پاسخگویی پایانه به سرور ارائه‌دهنده.",
+        "purchase": "انجام یک تراکنش خرید آزمایشی.",
+        "verify": "تایید یک تراکنش قبلی با استفاده از شناسه‌های پیگیری.",
+        "reverse": "برگشت یک تراکنش انجام‌شده.",
+        "refund": "بازپرداخت مبلغ به کاربر.",
+        "inquiry": "استعلام وضعیت یک تراکنش.",
+        "settlement_inquiry": "استعلام وضعیت تسویه حساب.",
+        "token_request": "درخواست توکن پرداخت جدید.",
+        "health_check": "بررسی سلامت و دسترسی پایانه."
+      },
+      "params": {
+        "terminalId": "شناسه پایانه",
+        "merchantId": "شناسه پذیرنده",
+        "amount": "مبلغ",
+        "currency": "ارز",
+        "orderId": "شناسه سفارش",
+        "rrn": "RRN",
+        "referenceNumber": "شناسه مرجع",
+        "trackingNumber": "شناسه پیگیری",
+        "timeout": "زمان انتظار (ms)",
+        "description": "توضیحات",
+        "advancedPayload": "بار پیشرفته (JSON)",
+        "jsonPlaceholder": "{}"
+      },
+      "currency": {
+        "irr": "ریال",
+        "irt": "تومان"
+      },
+      "steps": {
+        "prepare": "آماده‌سازی درخواست",
+        "validate": "اعتبارسنجی پارامترها",
+        "connect": "اتصال به بک‌اند",
+        "call": "فراخوانی ارائه‌دهنده",
+        "wait": "انتظار برای پاسخ",
+        "receive": "دریافت پاسخ",
+        "parse": "تجزیه پاسخ",
+        "finish": "پایان"
+      },
+      "result": {
+        "success": "موفق",
+        "failed": "ناموفق",
+        "warning": "هشدار",
+        "httpStatus": "وضعیت HTTP",
+        "providerStatusCode": "کد وضعیت ارائه‌دهنده",
+        "providerMessage": "پیام ارائه‌دهنده",
+        "referenceNumber": "شناسه مرجع",
+        "trackingNumber": "شناسه پیگیری",
+        "rrn": "RRN",
+        "token": "توکن",
+        "transactionKey": "کلید تراکنش",
+        "responseTime": "زمان پاسخ",
+        "duration": "مدت زمان",
+        "requestTimestamp": "زمان درخواست",
+        "responseTimestamp": "زمان پاسخ"
+      },
+      "inspector": {
+        "tab": {
+          "request": "درخواست",
+          "response": "پاسخ",
+          "raw": "پاسخ خام",
+          "headers": "هدرها",
+          "metadata": "متادیتا"
+        },
+        "copy": "کپی",
+        "download": "دانلود",
+        "expand": "باز کردن",
+        "collapse": "جمع کردن"
+      },
+      "error": {
+        "title": "تحلیل خطا",
+        "human": "توضیح کاربرپسند",
+        "technical": "توضیح فنی",
+        "reason": "دلیل احتمالی",
+        "solution": "راهکار پیشنهادی",
+        "retry": "تلاش مجدد"
+      },
+      "history": {
+        "title": "تاریخچه اجراها",
+        "search": "جستجو...",
+        "operation": "عملیات",
+        "result": "نتیجه",
+        "operator": "اپراتور",
+        "date": "تاریخ",
+        "duration": "مدت",
+        "all": "همه",
+        "empty": "هیچ اجرایی ثبت نشده است."
+      },
+      "health": {
+        "title": "پایش سلامت",
+        "currentStatus": "وضعیت فعلی",
+        "avgResponse": "میانگین زمان پاسخ",
+        "availability": "در دسترس بودن",
+        "successRate": "نرخ موفقیت",
+        "failures": "خطاها",
+        "responseTrend": "روند پاسخ",
+        "recentErrors": "خطاهای اخیر"
+      },
+      "logs": {
+        "title": "لاگ‌های اجرا",
+        "backend": "بک‌اند",
+        "provider": "ارائه‌دهنده",
+        "export": "خروجی لاگ",
+        "empty": "لاگی موجود نیست."
+      },
+      "tab": {
+        "console": "کنسول",
+        "history": "تاریخچه",
+        "health": "سلامت",
+        "logs": "لاگ‌ها"
+      }
     }
   }
 }

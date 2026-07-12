@@ -1,0 +1,40 @@
+:host { display: block; }
+
+.ops { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+.ops-loading { padding: 60px; text-align: center; color: #94a3b8; }
+
+.ops__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.ops__title { display: flex; align-items: center; gap: 8px; }
+.ops__eyebrow { margin: 0; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #00a86b; }
+.ops__title h1 { margin: 2px 0 4px; font-size: 1.5rem; font-weight: 800; color: #0f172a; }
+.ops__sub { margin: 0; color: #94a3b8; font-size: 0.84rem; }
+
+.ops__tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; margin: 20px 0; border-bottom: 1px solid #e8ecf1; }
+.ops__tab { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border: none; background: transparent; color: #64748b; font-size: 0.85rem; font-weight: 600; cursor: pointer; border-radius: 10px 10px 0 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+.ops__tab mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.ops__tab:hover { background: #f8fafc; color: #334155; }
+.ops__tab.active { color: #00a86b; border-bottom-color: #00a86b; }
+
+.ops__console { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.ops__panel { padding: 18px 20px; border-radius: 18px; border: 1px solid #e8ecf1; }
+.ops__panel h3 { margin: 0 0 14px; font-size: 0.95rem; font-weight: 700; color: #0f172a; }
+.ops__desc { margin: -6px 0 14px; color: #64748b; font-size: 0.84rem; }
+.ops__actions { margin-top: 16px; display: flex; justify-content: flex-end; }
+.ops__empty { text-align: center; color: #94a3b8; padding: 40px; }
+.ops__empty mat-icon { font-size: 36px; width: 36px; height: 36px; margin-bottom: 8px; }
+
+@media (max-width: 768px) {
+  .ops { padding: 16px; }
+}
+
+/* Dark mode readiness */
+:host-context(.dark-theme) .ops__panel,
+:host-context([data-theme='dark']) .ops__panel {
+  background: #1e293b;
+  border-color: #334155;
+}
+:host-context(.dark-theme) .ops__panel h3,
+:host-context([data-theme='dark']) .ops__panel h3 { color: #f1f5f9; }
+:host-context(.dark-theme) .ops__tab.active,
+:host-context([data-theme='dark']) .ops__tab.active { color: #34d399; }

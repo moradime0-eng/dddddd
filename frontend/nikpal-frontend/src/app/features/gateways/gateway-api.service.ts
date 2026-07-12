@@ -20,6 +20,17 @@ import {
   RoutingStrategy,
   GatewayTerminal
 } from './gateway.models';
+import {
+  OperationDef,
+  OperationExecutionResponse,
+  OperationHealth,
+  OperationHistoryEntry,
+  OperationHistoryQuery,
+  OperationKind,
+  OperationLogEntry,
+  OperationResult
+} from './operations/operations.models';
+import { OPERATION_DEFS } from './operations/operation-registry';
 
 @Injectable({ providedIn: 'root' })
 export class GatewayApiService {
@@ -146,6 +157,46 @@ export class GatewayApiService {
 
   updateSettlementConfig(id: string, payload: Record<string, unknown>): Observable<{ data: Record<string, unknown> }> {
     return this.http.put<{ data: Record<string, unknown> }>(`${this.base}/${id}/settlement`, payload);
+  }
+
+  // ---- Operations Center (provider-aware; backend performs provider calls) ----
+
+  /** Returns the operation catalog for a provider (backend decides support). */
+  operationsCatalog(gatewayId: string): Observable<{ data: { operations: OperationDef[] } }> {
+    return this.http.get<{ data: { operations: OperationDef[] } }>(`${this.base}/${gatewayId}/operations`);
+  }
+
+  /** Executes an operation. Backend communicates with the provider. */
+  executeOperation(
+    gatewayId: string,
+    operation: OperationKind,
+    payload: Record<string, unknown>
+  ): Observable<{ data: OperationExecutionResponse }> {
+    return this.http.post<{ data: OperationExecutionResponse }>(
+      `${this.base}/${gatewayId}/operations/${operation}/execute`,
+      payload
+    );
+  }
+
+  operationHistory(query: OperationHistoryQuery): Observable<{ data: { items: OperationHistoryEntry[]; total: number; page: number; pageSize: number } }> {
+    let params = new HttpParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+    return this.http.get<{ data: { items: OperationHistoryEntry[]; total: number; page: number; pageSize: number } }>(
+      `${this.base}/${query.gatewayId}/operations/history`,
+      { params }
+    );
+  }
+
+  operationHealth(gatewayId: string): Observable<{ data: OperationHealth }> {
+    return this.http.get<{ data: OperationHealth }>(`${this.base}/${gatewayId}/operations/health`);
+  }
+
+  operationLogs(gatewayId: string): Observable<{ data: { logs: OperationLogEntry[] } }> {
+    return this.http.get<{ data: { logs: OperationLogEntry[] } }>(`${this.base}/${gatewayId}/operations/logs`);
   }
 }
 

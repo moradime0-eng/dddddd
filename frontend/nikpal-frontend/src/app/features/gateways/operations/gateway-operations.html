@@ -1,0 +1,100 @@
+@if (loading()) {
+  <div class="ops-loading">{{ 'gateway.ops.loading' | translate }}</div>
+} @else if (gateway(); as g) {
+  <section class="ops">
+    <header class="ops__header">
+      <div class="ops__title">
+        <button mat-icon-button routerLink="/gateways/{{ g._id }}" [attr.aria-label]="'common.back' | translate"><mat-icon>arrow_back</mat-icon></button>
+        <div>
+          <p class="ops__eyebrow">{{ 'gateway.ops.eyebrow' | translate }}</p>
+          <h1>{{ 'gateway.ops.title' | translate }} · {{ g.displayName }}</h1>
+          <p class="ops__sub">{{ 'gateway.ops.subtitle' | translate }}</p>
+        </div>
+      </div>
+      <button mat-stroked-button (click)="close()"><mat-icon>close</mat-icon> {{ 'common.close' | translate }}</button>
+    </header>
+
+    <ops-terminal-summary [gateway]="g" [terminal]="terminals()[0]" />
+
+    <nav class="ops__tabs" role="tablist">
+      @for (tab of tabs; track tab) {
+        <button class="ops__tab" role="tab" [class.active]="activeTab() === tab" [attr.aria-selected]="activeTab() === tab" (click)="activeTab.set(tab)">
+          <mat-icon>{{ tabIcon(tab) }}</mat-icon>
+          <span>{{ 'gateway.ops.tab.' + tab | translate }}</span>
+        </button>
+      }
+    </nav>
+
+    @if (activeTab() === 'console') {
+      <div class="ops__console">
+        <mat-card class="ops__panel">
+          <h3>{{ 'gateway.ops.selectorTitle' | translate }}</h3>
+          <ops-operation-selector [operations]="operations()" [selected]="selectedOp()" (select)="selectOperation($event)" />
+        </mat-card>
+
+        @if (selectedDef(); as def) {
+          <mat-card class="ops__panel">
+            <h3>{{ 'gateway.ops.paramsTitle' | translate }}</h3>
+            <p class="ops__desc">{{ def.descriptionKey | translate }}</p>
+            <ops-operation-params #params [def]="def" />
+            <div class="ops__actions">
+              <button mat-flat-button color="primary" [disabled]="executing()" (click)="execute(params)">
+                <mat-icon>play_arrow</mat-icon> {{ 'gateway.ops.execute' | translate }}
+              </button>
+            </div>
+          </mat-card>
+
+          @if (executing() || steps().length) {
+            <mat-card class="ops__panel">
+              <h3>{{ 'gateway.ops.executionTitle' | translate }}</h3>
+              <ops-execution-progress [steps]="steps()" />
+            </mat-card>
+          }
+
+          @if (result(); as r) {
+            <mat-card class="ops__panel">
+              <h3>{{ 'gateway.ops.resultTitle' | translate }}</h3>
+              <ops-result-cards [result]="r" />
+            </mat-card>
+
+            <mat-card class="ops__panel">
+              <h3>{{ 'gateway.ops.inspectorTitle' | translate }}</h3>
+              <ops-request-inspector [result]="r" />
+            </mat-card>
+
+            <mat-card class="ops__panel">
+              <h3>{{ 'gateway.ops.timelineTitle' | translate }}</h3>
+              <ops-execution-timeline [steps]="steps()" />
+            </mat-card>
+
+            @if (r.status === 'failed' && analysis()) {
+              <ops-error-analyzer [analysis]="analysis() ?? null" (retry)="retry(params)" />
+            }
+          }
+        } @else {
+          <mat-card class="ops__panel ops__empty">
+            <mat-icon>touch_app</mat-icon>
+            <p>{{ 'gateway.ops.selectPrompt' | translate }}</p>
+          </mat-card>
+        }
+      </div>
+    } @else if (activeTab() === 'history') {
+      <mat-card class="ops__panel">
+        <ops-history-table
+          [entries]="history()"
+          [operationOptions]="operationOptions"
+          [query]="historyQuery"
+          (queryChange)="onHistoryQuery($event)"
+        />
+      </mat-card>
+    } @else if (activeTab() === 'health') {
+      <mat-card class="ops__panel">
+        <ops-health-monitor [health]="health()" />
+      </mat-card>
+    } @else if (activeTab() === 'logs') {
+      <mat-card class="ops__panel">
+        <ops-logs-panel [logs]="logs()" (export)="exportLogs()" />
+      </mat-card>
+    }
+  </section>
+}

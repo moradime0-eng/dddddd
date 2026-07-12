@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, Output, EventEmitter, inject, ChangeDetectionStrategy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,7 +29,10 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
     <mat-card class="term-card">
       <div class="term-head">
         <h3>{{ 'gateway.terminals.title' | translate }}</h3>
-        <button mat-flat-button color="primary" (click)="openAdd()"><mat-icon>add</mat-icon> {{ 'gateway.terminals.add' | translate }}</button>
+        <div class="term-head__actions">
+          <button mat-stroked-button (click)="openOperations()"><mat-icon>terminal</mat-icon> {{ 'gateway.terminals.operations' | translate }}</button>
+          <button mat-flat-button color="primary" (click)="openAdd()"><mat-icon>add</mat-icon> {{ 'gateway.terminals.add' | translate }}</button>
+        </div>
       </div>
 
       @if (terminals.length === 0) {
@@ -124,6 +128,10 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
 })
 export class GatewayTerminalManager {
   @Input() gatewayId = '';
+
+  openOperations(): void {
+    if (this.gatewayId) this.router.navigate(['/gateways', this.gatewayId, 'operations']);
+  }
   @Input() terminals: GatewayTerminal[] = [];
   @Output() changed = new EventEmitter<void>();
 
@@ -131,6 +139,7 @@ export class GatewayTerminalManager {
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   readonly adding = signal(false);
   draft: Partial<GatewayTerminal> = this.blank();

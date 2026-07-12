@@ -33,6 +33,7 @@ export const routes: Routes = [
       { path: 'gateways/monitoring', loadComponent: () => import('./features/gateways/monitoring/gateway-monitoring').then((m) => m.GatewayMonitoring) },
       { path: 'gateways/analytics', loadComponent: () => import('./features/gateways/analytics/gateway-analytics').then((m) => m.GatewayAnalytics) },
       { path: 'gateways/:id', loadComponent: () => import('./features/gateways/details/gateway-details').then((m) => m.GatewayDetails) },
+      { path: 'gateways/:id/operations', loadComponent: () => import('./features/gateways/operations/gateway-operations').then((m) => m.GatewayOperations) },
       { path: 'gateways/:id/edit', loadComponent: () => import('./features/gateways/edit/gateway-edit').then((m) => m.GatewayEdit) },
       { path: 'gateways/:id/settlement', loadComponent: () => import('./features/gateways/settlement/gateway-settlement').then((m) => m.GatewaySettlement) },
       { path: 'transactions', loadComponent: () => import('./features/transactions/transactions').then((m) => m.Transactions) },

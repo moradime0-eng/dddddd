@@ -11,7 +11,8 @@ export type AuditAction =
   | 'role_change'
   | 'permission_change'
   | 'security_event'
-  | 'refresh_token';
+  | 'refresh_token'
+  | 'payment_url_created';
 
 export interface AuditLogAttrs {
   action: AuditAction;

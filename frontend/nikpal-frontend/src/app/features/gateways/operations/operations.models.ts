@@ -25,6 +25,19 @@ export interface OperationParamDef {
   defaultValue?: unknown;
   // When true the field is only shown for providers that declare it.
   providerScoped?: boolean;
+  // When true the value is bound to the selected terminal and never shown to
+  // the operator (e.g. terminalId, merchantId, rrn, referenceNumber...).
+  terminalBound?: boolean;
+  // Provider-aware gating: only render for these provider codes.
+  providers?: string[];
+  // Provider-aware gating: hide for these provider codes.
+  exceptProviders?: string[];
+  // Provider codes for which this field becomes required (otherwise optional).
+  providerRequired?: string[];
+  // Per-provider label override (e.g. "Authority" vs "Token").
+  labelByProvider?: Record<string, string>;
+  // Optional helper/hint text key.
+  hintKey?: string;
 }
 
 export interface OperationDef {
@@ -91,6 +104,7 @@ export interface OperationHistoryEntry {
   operator: string;
   executedAt: string;
   durationMs?: number;
+  paymentUrl?: string;
 }
 
 export interface OperationHealth {
@@ -118,6 +132,7 @@ export interface OperationExecutionResponse {
 
 export interface OperationHistoryQuery {
   gatewayId: string;
+  terminalId?: string;
   operation?: OperationKind | '';
   result?: OperationResultStatus | '';
   q?: string;

@@ -12,6 +12,13 @@ export interface SettingsAttrs {
   defaultFeeMethod: string;
   defaultGatewayTimeoutMs: number;
   notificationPreferences: Record<string, any>;
+  // Developer settings
+  developerMode: boolean;
+  paymentDebug: boolean;
+  showPaymentUrl: boolean;
+  showGatewayRequests: boolean;
+  showGatewayResponses: boolean;
+  enableSandboxViewer: boolean;
 }
 
 export type SettingsDocument = HydratedDocument<SettingsAttrs>;
@@ -29,6 +36,13 @@ const settingsSchema = new Schema<SettingsAttrs>(
     defaultFeeMethod: { type: String, default: 'standard' },
     defaultGatewayTimeoutMs: { type: Number, default: 30000 },
     notificationPreferences: { type: Schema.Types.Mixed, default: {} },
+    // Developer settings
+    developerMode: { type: Boolean, default: false },
+    paymentDebug: { type: Boolean, default: false },
+    showPaymentUrl: { type: Boolean, default: false },
+    showGatewayRequests: { type: Boolean, default: false },
+    showGatewayResponses: { type: Boolean, default: false },
+    enableSandboxViewer: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

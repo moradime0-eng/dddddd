@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -28,6 +29,8 @@ import {
   OperationLogEntry,
   OperationResult
 } from './operations.models';
+import { PaymentDebugResponse } from '../../payment-debug/payment-debug.models';
+import { PaymentDebugDialog } from '../../payment-debug/payment-debug-dialog';
 import { OpsTerminalSummary } from './components/terminal-summary';
 import { OpsOperationSelector } from './components/operation-selector';
 import { OpsOperationParams } from './components/operation-params-form';
@@ -51,7 +54,7 @@ type TabKey = 'console' | 'history' | 'health' | 'logs';
     MatCardModule, MatSnackBarModule, MatTabsModule, MatTooltipModule,
     OpsTerminalSummary, OpsOperationSelector, OpsOperationParams, OpsExecutionProgress,
     OpsResultCards, OpsRequestInspector, OpsExecutionTimeline, OpsErrorAnalyzer,
-    OpsHistoryTable, OpsHealthMonitor, OpsLogsPanel
+    OpsHistoryTable, OpsHealthMonitor, OpsLogsPanel, MatDialogModule
   ],
   templateUrl: './gateway-operations.html',
   styleUrl: './gateway-operations.scss'
@@ -62,11 +65,13 @@ export class GatewayOperations implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+  private readonly dialog = inject(MatDialog);
   private readonly destroy$ = new Subject<void>();
 
   readonly loading = signal(true);
   readonly gateway = signal<GatewayDto | null>(null);
   readonly terminals = signal<GatewayTerminal[]>([]);
+  readonly terminal = signal<GatewayTerminal | null>(null);
   readonly activeTab = signal<TabKey>('console');
 
   readonly selectedOp = signal<OperationKind | null>(null);
@@ -74,6 +79,9 @@ export class GatewayOperations implements OnInit, OnDestroy {
   readonly steps = signal<ExecutionStep[]>([]);
   readonly result = signal<OperationResult | null>(null);
   readonly analysis = signal<OperationExecutionResponse['analysis'] | null>(null);
+  readonly paymentDebug = signal<PaymentDebugResponse | null>(null);
+  readonly debugExpanded = signal(false);
+  readonly qrCodeUrl = signal<string | null>(null);
 
   readonly history = signal<OperationHistoryEntry[]>([]);
   readonly historyQuery = signal<{ q: string; operation: string; result: string }>({ q: '', operation: '', result: '' });
@@ -100,9 +108,11 @@ export class GatewayOperations implements OnInit, OnDestroy {
   readonly operationOptions = OPERATION_DEFS.map((o) => ({ value: o.kind, labelKey: o.labelKey }));
 
   private id = '';
+  private terminalId = '';
 
   ngOnInit(): void {
     this.id = this.route.snapshot.paramMap.get('id') ?? '';
+    this.terminalId = this.route.snapshot.paramMap.get('terminalId') ?? '';
     this.load();
   }
 
@@ -117,7 +127,13 @@ export class GatewayOperations implements OnInit, OnDestroy {
       next: (res) => {
         this.gateway.set(res.data.gateway);
         this.loading.set(false);
-        this.api.terminals(this.id).subscribe({ next: (r) => this.terminals.set(r.data.terminals) });
+        this.api.terminals(this.id).subscribe({
+          next: (r) => {
+            const list = r.data.terminals;
+            this.terminals.set(list);
+            this.terminal.set(list.find((t) => t._id === this.terminalId) ?? list[0] ?? null);
+          }
+        });
         this.loadHealth();
         this.loadLogs();
         this.loadHistory();
@@ -134,12 +150,30 @@ export class GatewayOperations implements OnInit, OnDestroy {
     this.result.set(null);
     this.analysis.set(null);
     this.steps.set([]);
+    this.paymentDebug.set(null);
+    this.qrCodeUrl.set(null);
+    this.debugExpanded.set(false);
+  }
+
+  onTerminalChange(t: GatewayTerminal): void {
+    this.terminal.set(t);
+    this.result.set(null);
+    this.analysis.set(null);
+    this.steps.set([]);
+    this.loadHealth();
+    this.loadLogs();
+    this.loadHistory();
   }
 
   execute(paramsComponent: OpsOperationParams): void {
     const op = this.selectedOp();
     if (!op) return;
+    const t = this.terminal();
+    if (!t) return;
     const payload = paramsComponent.value();
+    // The backend resolves the terminal by its DB id and uses the stored,
+    // encrypted credentials automatically — the operator never enters them.
+    payload['terminalId'] = t._id;
     this.executing.set(true);
     this.result.set(null);
     this.analysis.set(null);
@@ -153,6 +187,22 @@ export class GatewayOperations implements OnInit, OnDestroy {
         this.steps.set(data.steps);
         this.result.set(data.result);
         this.analysis.set(data.analysis ?? null);
+
+        // Show payment debug dialog for purchase operations with paymentDebug data
+        const paymentDebug = (data as any).paymentDebug as PaymentDebugResponse | undefined;
+        this.paymentDebug.set(paymentDebug ?? null);
+        this.qrCodeUrl.set(null);
+        this.debugExpanded.set(false);
+        if (paymentDebug && paymentDebug.paymentUrl) {
+          this.dialog.open(PaymentDebugDialog, {
+            width: '520px',
+            maxWidth: '95vw',
+            data: paymentDebug,
+            disableClose: true,
+            direction: 'rtl',
+          });
+        }
+
         this.loadHealth();
         this.loadHistory();
         this.loadLogs();
@@ -180,6 +230,40 @@ export class GatewayOperations implements OnInit, OnDestroy {
     a.download = `gateway-${this.id}-ops-logs.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  copyPaymentUrl(): void {
+    const pd = this.paymentDebug();
+    if (!pd) return;
+    navigator.clipboard.writeText(pd.paymentUrl).then(() => {
+      this.snack.open('لینک کپی شد', '', { duration: 2000, direction: 'rtl' });
+    });
+  }
+
+  openPaymentUrl(): void {
+    const pd = this.paymentDebug();
+    if (!pd) return;
+    window.open(pd.paymentUrl, '_blank');
+  }
+
+  openSandboxUrl(): void {
+    const pd = this.paymentDebug();
+    if (!pd?.sandboxUrl) return;
+    window.open(pd.sandboxUrl, '_blank');
+  }
+
+  generateQrCode(): void {
+    const pd = this.paymentDebug();
+    if (!pd) return;
+    // Use a QR code API to generate the QR code
+    this.qrCodeUrl.set(`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(pd.paymentUrl)}`);
+  }
+
+  getDebugValue(key: string): string {
+    const pd = this.paymentDebug();
+    if (!pd?.debug?.response) return '---';
+    const val = (pd.debug.response as Record<string, unknown>)[key];
+    return val !== undefined && val !== null ? String(val) : '---';
   }
 
   private initialSteps(): ExecutionStep[] {

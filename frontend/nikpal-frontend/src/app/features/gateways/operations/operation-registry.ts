@@ -11,102 +11,92 @@ import { OperationDef, OperationKind, OperationParamDef } from './operations.mod
 // ============================================================================
 
 const COMMON_PARAMS: OperationParamDef[] = [
-  { key: 'terminalId', labelKey: 'gateway.ops.params.terminalId', type: 'text', required: true, providerScoped: true },
-  { key: 'merchantId', labelKey: 'gateway.ops.params.merchantId', type: 'text', providerScoped: true },
+  { key: 'terminalId', labelKey: 'gateway.ops.params.terminalId', type: 'text', required: true, providerScoped: true, terminalBound: true },
+  { key: 'merchantId', labelKey: 'gateway.ops.params.merchantId', type: 'text', providerScoped: true, terminalBound: true },
   { key: 'amount', labelKey: 'gateway.ops.params.amount', type: 'amount', required: true },
-  { key: 'currency', labelKey: 'gateway.ops.params.currency', type: 'select', defaultValue: 'IRR',
-    options: [
-      { value: 'IRR', labelKey: 'gateway.ops.currency.irr' },
-      { value: 'IRT', labelKey: 'gateway.ops.currency.irt' }
-    ] },
   { key: 'orderId', labelKey: 'gateway.ops.params.orderId', type: 'text' },
-  { key: 'timeout', labelKey: 'gateway.ops.params.timeout', type: 'number', defaultValue: 30000 },
-  { key: 'description', labelKey: 'gateway.ops.params.description', type: 'textarea' },
-  { key: 'advancedPayload', labelKey: 'gateway.ops.params.advancedPayload', type: 'json' }
+  { key: 'description', labelKey: 'gateway.ops.params.description', type: 'textarea' }
 ];
 
-function pick(...keys: string[]): OperationParamDef[] {
+// Terminal-bound reference fields (credentials/refs) — injected automatically,
+// never shown to the operator.
+const TERMINAL_BOUND: OperationParamDef[] = [
+  { key: 'rrn', labelKey: 'gateway.ops.params.rrn', type: 'text', providerScoped: true, terminalBound: true },
+  { key: 'referenceNumber', labelKey: 'gateway.ops.params.referenceNumber', type: 'text', providerScoped: true, terminalBound: true },
+  { key: 'trackingNumber', labelKey: 'gateway.ops.params.trackingNumber', type: 'text', providerScoped: true, terminalBound: true }
+];
+
+function common(...keys: string[]): OperationParamDef[] {
   return COMMON_PARAMS.filter((p) => keys.includes(p.key));
 }
+function bound(...keys: string[]): OperationParamDef[] {
+  return TERMINAL_BOUND.filter((p) => keys.includes(p.key));
+}
 
+// Operation-specific fields (NOT terminal-bound; operator enters these).
+const SPECIFIC_PARAMS: Record<string, OperationParamDef> = {
+  authority: { key: 'authority', labelKey: 'gateway.ops.params.authority', type: 'text', required: true, labelByProvider: { pasargad: 'gateway.ops.params.token' } },
+  transactionId: { key: 'transactionId', labelKey: 'gateway.ops.params.transactionId', type: 'text' }
+};
+
+// Mellat-only operations. Each operation exposes ONLY the business parameters
+// Mellat actually requires — credentials are injected from the stored terminal.
 export const OPERATION_DEFS: OperationDef[] = [
   {
     kind: 'connection_test',
     labelKey: 'gateway.ops.operations.connection_test',
     icon: 'cable',
     descriptionKey: 'gateway.ops.descriptions.connection_test',
-    params: pick('terminalId', 'merchantId', 'timeout', 'advancedPayload')
+    params: [...bound()]
   },
   {
     kind: 'purchase',
     labelKey: 'gateway.ops.operations.purchase',
     icon: 'shopping_cart',
     descriptionKey: 'gateway.ops.descriptions.purchase',
-    params: pick('terminalId', 'merchantId', 'amount', 'currency', 'orderId', 'description', 'timeout', 'advancedPayload')
+    params: [
+      ...bound(),
+      ...common('amount', 'orderId', 'description')
+    ]
   },
   {
     kind: 'verify',
     labelKey: 'gateway.ops.operations.verify',
     icon: 'verified',
     descriptionKey: 'gateway.ops.descriptions.verify',
-    params: pick('terminalId', 'merchantId', 'amount', 'currency', 'orderId', 'rrn', 'referenceNumber', 'trackingNumber', 'timeout', 'advancedPayload')
+    params: [
+      ...bound(),
+      SPECIFIC_PARAMS['authority']
+    ]
   },
   {
     kind: 'reverse',
     labelKey: 'gateway.ops.operations.reverse',
     icon: 'undo',
     descriptionKey: 'gateway.ops.descriptions.reverse',
-    params: pick('terminalId', 'merchantId', 'amount', 'currency', 'orderId', 'rrn', 'referenceNumber', 'timeout', 'advancedPayload')
-  },
-  {
-    kind: 'refund',
-    labelKey: 'gateway.ops.operations.refund',
-    icon: 'replay',
-    descriptionKey: 'gateway.ops.descriptions.refund',
-    params: pick('terminalId', 'merchantId', 'amount', 'currency', 'orderId', 'rrn', 'referenceNumber', 'trackingNumber', 'timeout', 'advancedPayload')
+    params: [
+      ...bound('referenceNumber')
+    ]
   },
   {
     kind: 'inquiry',
     labelKey: 'gateway.ops.operations.inquiry',
     icon: 'search',
     descriptionKey: 'gateway.ops.descriptions.inquiry',
-    params: pick('terminalId', 'merchantId', 'orderId', 'rrn', 'referenceNumber', 'trackingNumber', 'advancedPayload')
-  },
-  {
-    kind: 'settlement_inquiry',
-    labelKey: 'gateway.ops.operations.settlement_inquiry',
-    icon: 'account_balance_wallet',
-    descriptionKey: 'gateway.ops.descriptions.settlement_inquiry',
-    params: pick('terminalId', 'merchantId', 'advancedPayload')
-  },
-  {
-    kind: 'token_request',
-    labelKey: 'gateway.ops.operations.token_request',
-    icon: 'vpn_key',
-    descriptionKey: 'gateway.ops.descriptions.token_request',
-    params: pick('terminalId', 'merchantId', 'amount', 'currency', 'orderId', 'timeout', 'advancedPayload')
+    params: [
+      ...bound(),
+      SPECIFIC_PARAMS['transactionId'],
+      ...common('orderId')
+    ]
   },
   {
     kind: 'health_check',
     labelKey: 'gateway.ops.operations.health_check',
     icon: 'monitor_heart',
     descriptionKey: 'gateway.ops.descriptions.health_check',
-    params: pick('terminalId', 'timeout', 'advancedPayload')
+    params: [...bound()]
   }
 ];
-
-// Extra params that are not part of the common set above.
-OPERATION_DEFS.forEach((op) => {
-  if (op.kind === 'verify' || op.kind === 'reverse' || op.kind === 'refund') {
-    op.params.splice(
-      op.params.findIndex((p) => p.key === 'orderId') + 1,
-      0,
-      { key: 'rrn', labelKey: 'gateway.ops.params.rrn', type: 'text', providerScoped: true },
-      { key: 'referenceNumber', labelKey: 'gateway.ops.params.referenceNumber', type: 'text', providerScoped: true },
-      { key: 'trackingNumber', labelKey: 'gateway.ops.params.trackingNumber', type: 'text', providerScoped: true }
-    );
-  }
-});
 
 export const OPERATION_MAP: Record<OperationKind, OperationDef> = OPERATION_DEFS.reduce(
   (acc, op) => {

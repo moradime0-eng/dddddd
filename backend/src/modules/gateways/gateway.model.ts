@@ -35,6 +35,7 @@ export interface GatewayNote {
 export interface GatewayTerminalAttrs {
   gatewayId: string;
   terminalId: string;
+  terminalName: string;
   acceptorId: string;
   merchantId: string;
   bankTerminalCode: string;
@@ -45,6 +46,11 @@ export interface GatewayTerminalAttrs {
   dailyLimit: number;
   successRate: number;
   responseTime: number;
+  /** Provider-specific credentials (username/password/etc.), encrypted at rest as a string. */
+  credentials?: string;
+  /** Provider-specific non-sensitive configuration. */
+  config?: Record<string, any>;
+  deletedAt?: Date;
   createdAt?: Date;
 }
 
@@ -102,9 +108,10 @@ const noteSchema = new Schema<GatewayNote>({
 const terminalSchema = new Schema<GatewayTerminalAttrs>({
   gatewayId: { type: String, required: true, index: true },
   terminalId: { type: String, required: true },
-  acceptorId: { type: String, required: true },
-  merchantId: { type: String, required: true },
-  bankTerminalCode: { type: String, required: true },
+  terminalName: { type: String, default: '' },
+  acceptorId: { type: String, default: '' },
+  merchantId: { type: String, default: '' },
+  bankTerminalCode: { type: String, default: '' },
   psp: { type: String, required: true },
   status: { type: String, enum: ['active', 'inactive', 'suspended', 'pending'], default: 'active' },
   priority: { type: Number, default: 1 },
@@ -112,6 +119,9 @@ const terminalSchema = new Schema<GatewayTerminalAttrs>({
   dailyLimit: { type: Number, default: 0 },
   successRate: { type: Number, default: 0 },
   responseTime: { type: Number, default: 0 },
+  credentials: { type: Schema.Types.Mixed },
+  config: { type: Schema.Types.Mixed },
+  deletedAt: { type: Date },
 }, { timestamps: true, _id: true });
 
 const gatewaySchema = new Schema<GatewayAttrs>({

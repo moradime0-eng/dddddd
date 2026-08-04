@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -15,14 +17,18 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { GatewayApiService } from '../gateway-api.service';
 import { GatewayTerminal, TerminalStatus } from '../gateway.models';
 import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
+import { TerminalConfigForm } from './terminal-config-form';
+import { getProviderDefinition } from '../providers/provider-definitions';
+import { pickSection } from '../providers/provider-config.models';
 
 @Component({
   selector: 'gateway-terminal-manager',
   standalone: true,
   imports: [
     CommonModule, FormsModule, TranslatePipe,
-    MatButtonModule, MatCardModule, MatIconModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule, MatSnackBarModule, MatDialogModule
+    MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatTooltipModule, MatFormFieldModule,
+    MatInputModule, MatSelectModule, MatSnackBarModule, MatDialogModule,
+    TerminalConfigForm
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -30,7 +36,6 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
       <div class="term-head">
         <h3>{{ 'gateway.terminals.title' | translate }}</h3>
         <div class="term-head__actions">
-          <button mat-stroked-button (click)="openOperations()"><mat-icon>terminal</mat-icon> {{ 'gateway.terminals.operations' | translate }}</button>
           <button mat-flat-button color="primary" (click)="openAdd()"><mat-icon>add</mat-icon> {{ 'gateway.terminals.add' | translate }}</button>
         </div>
       </div>
@@ -43,8 +48,8 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
             <div class="term-item" [class.off]="t.status !== 'active'">
               <div class="term-top">
                 <div>
-                  <strong>{{ t.terminalId }}</strong>
-                  <small>{{ t.acceptorId }}</small>
+                  <strong>{{ t.terminalName || t.terminalId }}</strong>
+                  <small>{{ t.terminalId }} · {{ t.acceptorId }}</small>
                 </div>
                 <span class="term-status" [class]="'st--' + t.status">{{ 'gateway.terminals.status' + (t.status.charAt(0).toUpperCase() + t.status.slice(1)) | translate }}</span>
               </div>
@@ -62,7 +67,13 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
                   <mat-icon>{{ t.status === 'active' ? 'block' : 'check_circle' }}</mat-icon>
                   {{ t.status === 'active' ? ('gateway.terminals.disable' | translate) : ('gateway.terminals.enable' | translate) }}
                 </button>
-                <button mat-icon-button color="warn" (click)="remove(t)"><mat-icon>delete</mat-icon></button>
+                <button mat-stroked-button (click)="openEdit(t)">
+                  <mat-icon>edit</mat-icon> {{ 'common.edit' | translate }}
+                </button>
+                <button mat-flat-button color="primary" (click)="openOperations(t)">
+                  <mat-icon>terminal</mat-icon> {{ 'gateway.terminals.operations' | translate }}
+                </button>
+                <button mat-icon-button color="warn" (click)="remove(t)" [matTooltip]="'common.delete' | translate"><mat-icon>delete</mat-icon></button>
               </div>
             </div>
           }
@@ -73,27 +84,21 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
     @if (adding()) {
       <mat-card class="term-form">
         <h3>{{ 'gateway.terminals.newTitle' | translate }}</h3>
-        <div class="form-grid">
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.terminalId' | translate }}</mat-label><input matInput [(ngModel)]="draft.terminalId" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.acceptorId' | translate }}</mat-label><input matInput [(ngModel)]="draft.acceptorId" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.merchantId' | translate }}</mat-label><input matInput [(ngModel)]="draft.merchantId" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.bankCode' | translate }}</mat-label><input matInput [(ngModel)]="draft.bankTerminalCode" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.psp' | translate }}</mat-label><input matInput [(ngModel)]="draft.psp" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.status' | translate }}</mat-label>
-            <mat-select [(ngModel)]="draft.status">
-              <mat-option value="active">{{ 'gateway.terminals.statusActive' | translate }}</mat-option>
-              <mat-option value="inactive">{{ 'gateway.terminals.statusInactive' | translate }}</mat-option>
-              <mat-option value="suspended">{{ 'gateway.terminals.statusSuspended' | translate }}</mat-option>
-              <mat-option value="pending">{{ 'gateway.terminals.statusPending' | translate }}</mat-option>
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.priority' | translate }}</mat-label><input matInput type="number" [(ngModel)]="draft.priority" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.weight' | translate }}</mat-label><input matInput type="number" [(ngModel)]="draft.weight" /></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>{{ 'gateway.terminals.dailyLimit' | translate }}</mat-label><input matInput type="number" [(ngModel)]="draft.dailyLimit" /></mat-form-field>
-        </div>
+        <terminal-config-form #cfg [providerCode]="providerCode" [model]="null" />
         <div class="form-actions">
           <button mat-stroked-button (click)="adding.set(false)">{{ 'common.cancel' | translate }}</button>
-          <button mat-flat-button color="primary" (click)="save()">{{ 'common.save' | translate }}</button>
+          <button mat-flat-button color="primary" [disabled]="cfg.form().invalid" (click)="save(cfg)">{{ 'common.save' | translate }}</button>
+        </div>
+      </mat-card>
+    }
+
+    @if (editing(); as edit) {
+      <mat-card class="term-form">
+        <h3>{{ 'gateway.terminals.editTitle' | translate }}</h3>
+        <terminal-config-form #editCfg [providerCode]="providerCode" [model]="asRecord(edit)" />
+        <div class="form-actions">
+          <button mat-stroked-button (click)="editing.set(null)">{{ 'common.cancel' | translate }}</button>
+          <button mat-flat-button color="primary" [disabled]="editCfg.form().invalid" (click)="update(editCfg)">{{ 'common.save' | translate }}</button>
         </div>
       </mat-card>
     }
@@ -119,7 +124,11 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
     .term-meta > div { display: flex; flex-direction: column; gap: 2px; }
     .term-meta small { color: #94a3b8; font-size: 0.68rem; text-transform: uppercase; }
     .term-meta span { font-size: 0.82rem; font-weight: 600; color: #334155; }
-    .term-actions { display: flex; gap: 8px; align-items: center; }
+    .term-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    @media (max-width: 420px) {
+      .term-actions { flex-direction: column; align-items: stretch; }
+      .term-actions button { width: 100%; }
+    }
     .term-form { margin-top: 16px; padding: 18px 20px; border-radius: 18px; border: 1px solid #e8ecf1; }
     .term-form h3 { margin: 0 0 14px; font-size: 0.95rem; font-weight: 700; color: #0f172a; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
@@ -128,9 +137,10 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
 })
 export class GatewayTerminalManager {
   @Input() gatewayId = '';
+  @Input() providerCode = '';
 
-  openOperations(): void {
-    if (this.gatewayId) this.router.navigate(['/gateways', this.gatewayId, 'operations']);
+  openOperations(t: GatewayTerminal): void {
+    if (this.gatewayId) this.router.navigate(['/gateways', this.gatewayId, 'operations', t._id]);
   }
   @Input() terminals: GatewayTerminal[] = [];
   @Output() changed = new EventEmitter<void>();
@@ -142,29 +152,78 @@ export class GatewayTerminalManager {
   private readonly router = inject(Router);
 
   readonly adding = signal(false);
-  draft: Partial<GatewayTerminal> = this.blank();
-
-  private blank(): Partial<GatewayTerminal> {
-    return {
-      terminalId: '', acceptorId: '', merchantId: '', bankTerminalCode: '',
-      psp: '', status: 'active', priority: 1, weight: 1, dailyLimit: 0,
-      successRate: 0, responseTime: 0
-    };
-  }
+  readonly editing = signal<GatewayTerminal | null>(null);
 
   openAdd(): void {
-    this.draft = this.blank();
     this.adding.set(true);
+    this.editing.set(null);
   }
 
-  save(): void {
-    this.api.addTerminal(this.gatewayId, this.draft).subscribe({
+  openEdit(t: GatewayTerminal): void {
+    this.editing.set(t);
+    this.adding.set(false);
+  }
+
+  /** Cast terminal to Record for the config form's model input. */
+  asRecord(t: GatewayTerminal): Record<string, unknown> {
+    return { ...t } as Record<string, unknown>;
+  }
+
+  save(cfg: TerminalConfigForm): void {
+    if (cfg.form().invalid) {
+      cfg.form().markAllAsTouched();
+      this.snack.open(this.translate.instant('gateway.terminals.fixFields'), '', { duration: 4000 });
+      return;
+    }
+    const values = cfg.value();
+    const def = getProviderDefinition(this.providerCode);
+    // Split provider credentials/config from internal routing fields.
+    const credentials = def ? pickSection(def, 'credentials', values) : values;
+    const payload = {
+      ...values,
+      credentials,
+      psp: this.providerCode
+    };
+    this.api.addTerminal(this.gatewayId, payload).subscribe({
       next: () => {
         this.snack.open(this.translate.instant('gateway.terminals.created'), '', { duration: 2500 });
         this.adding.set(false);
         this.changed.emit();
       },
-      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
+      error: (err) => {
+        const msg = this.api.serverError(err);
+        const detail = err?.error?.errors?.map((e: any) => e.msg).join(' — ') || '';
+        this.snack.open(detail ? `${msg} (${detail})` : msg, '', { duration: 5000 });
+      }
+    });
+  }
+
+  update(cfg: TerminalConfigForm): void {
+    const edit = this.editing();
+    if (!edit || cfg.form().invalid) {
+      if (cfg.form().invalid) cfg.form().markAllAsTouched();
+      this.snack.open(this.translate.instant('gateway.terminals.fixFields'), '', { duration: 4000 });
+      return;
+    }
+    const values = cfg.value();
+    const def = getProviderDefinition(this.providerCode);
+    const credentials = def ? pickSection(def, 'credentials', values) : values;
+    const payload = {
+      ...values,
+      credentials,
+      psp: this.providerCode
+    };
+    this.api.updateTerminal(this.gatewayId, edit._id, payload).subscribe({
+      next: () => {
+        this.snack.open(this.translate.instant('gateway.terminals.updated'), '', { duration: 2500 });
+        this.editing.set(null);
+        this.changed.emit();
+      },
+      error: (err) => {
+        const msg = this.api.serverError(err);
+        const detail = err?.error?.errors?.map((e: any) => e.msg).join(' — ') || '';
+        this.snack.open(detail ? `${msg} (${detail})` : msg, '', { duration: 5000 });
+      }
     });
   }
 
@@ -180,7 +239,7 @@ export class GatewayTerminalManager {
     const ref = this.dialog.open(GatewayConfirmDialog, {
       data: {
         title: this.translate.instant('gateway.terminals.deleteTitle'),
-        message: this.translate.instant('gateway.terminals.deleteMessage', { id: t.terminalId }),
+        message: this.translate.instant('gateway.terminals.deleteMessage', { id: t.terminalName || t.terminalId }),
         confirmLabel: this.translate.instant('common.delete'),
         cancelLabel: this.translate.instant('common.cancel'),
         danger: true

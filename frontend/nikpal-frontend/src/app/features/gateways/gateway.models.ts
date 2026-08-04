@@ -41,6 +41,7 @@ export interface GatewayProvider {
 export interface GatewayTerminal {
   _id: string;
   terminalId: string;
+  terminalName: string;
   acceptorId: string;
   merchantId: string;
   bankTerminalCode: string;

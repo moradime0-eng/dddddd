@@ -9,6 +9,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, takeUntil, finalize } from 'rxjs';
@@ -42,7 +43,7 @@ type TabKey = 'overview' | 'configuration' | 'terminals' | 'routing' | 'transact
   imports: [
     CommonModule, RouterLink, TranslatePipe,
     MatButtonModule, MatCardModule, MatChipsModule, MatIconModule,
-    MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatDialogModule,
+    MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatProgressSpinnerModule, MatDialogModule,
     GatewayStatusChip, ProviderChip, HealthBadge, GatewaySkeleton, MiniChart,
     GatewayTerminalManager, GatewayNotesPanel
   ],
@@ -73,6 +74,9 @@ export class GatewayDetails implements OnInit, OnDestroy {
   readonly revenueSeries = signal<ChartPoint[]>([]);
   readonly txSeries = signal<ChartPoint[]>([]);
   readonly rtSeries = signal<ChartPoint[]>([]);
+
+  readonly testing = signal(false);
+  readonly testResult = signal<{ success: boolean; message: string; details?: any } | null>(null);
 
   readonly tabs: TabKey[] = [
     'overview', 'configuration', 'terminals', 'routing', 'transactions',
@@ -204,6 +208,44 @@ export class GatewayDetails implements OnInit, OnDestroy {
       audit: 'history_edu'
     };
     return icons[tab];
+  }
+
+  /** Toggle gateway mode between sandbox and production */
+  toggleMode(): void {
+    const g = this.gateway();
+    if (!g) return;
+    const newEnv = g.environment === 'sandbox' ? 'production' : 'sandbox';
+    this.api.update(g._id, { environment: newEnv } as any).subscribe({
+      next: () => {
+        this.snack.open(
+          newEnv === 'sandbox'
+            ? 'درگاه به حالت آزمایشی (sandbox) تغییر کرد'
+            : 'درگاه به حالت عملیاتی (production) تغییر کرد',
+          '', { duration: 3000, direction: 'rtl' }
+        );
+        this.load();
+      },
+      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
+    });
+  }
+
+  /** Test connection to the gateway */
+  testConnection(): void {
+    const g = this.gateway();
+    if (!g) return;
+    this.testing.set(true);
+    this.testResult.set(null);
+    this.api.testConnection(g._id).subscribe({
+      next: (res) => {
+        this.testing.set(false);
+        this.testResult.set({ success: true, message: 'اتصال موفق.', details: res.data });
+      },
+      error: (err) => {
+        this.testing.set(false);
+        const msg = this.api.serverError(err);
+        this.testResult.set({ success: false, message: msg });
+      }
+    });
   }
 
   avatarColor(name: string): string {

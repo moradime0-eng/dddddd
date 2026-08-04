@@ -26,7 +26,7 @@ import { ProviderChip } from '../../components/provider-chip';
             <mat-label><mat-icon>router</mat-icon> {{ 'gateway.ops.summary.terminal' | translate }}</mat-label>
             <mat-select [ngModel]="terminal?._id" (ngModelChange)="terminalChange.emit(terminals.find(t => t._id === $event)!)">
               @for (t of terminals; track t._id) {
-                <mat-option [value]="t._id">{{ t.terminalId }} · {{ t.acceptorId }}</mat-option>
+                <mat-option [value]="t._id">{{ t.terminalName || t.terminalId }} · {{ t.acceptorId }}</mat-option>
               }
             </mat-select>
           </mat-form-field>

@@ -159,6 +159,11 @@ export class GatewayApiService {
     return this.http.put<{ data: Record<string, unknown> }>(`${this.base}/${id}/settlement`, payload);
   }
 
+  // Test Connection
+  testConnection(id: string): Observable<{ data: { mode: string; provider: string; driver: string; error?: string } }> {
+    return this.http.post<{ data: { mode: string; provider: string; driver: string; error?: string } }>(`${this.base}/${id}/test-connection`, {});
+  }
+
   // ---- Operations Center (provider-aware; backend performs provider calls) ----
 
   /** Returns the operation catalog for a provider (backend decides support). */

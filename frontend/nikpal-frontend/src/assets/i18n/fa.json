@@ -27,13 +27,16 @@
     "risk": "سطح ریسک",
     "required": "الزامی",
     "optional": "اختیاری",
-    "invalidEmail": "ایمیل نامعتبر"
+    "invalidEmail": "ایمیل نامعتبر",
+    "rial": "ریال",
+    "copy": "کپی"
   },
   "navigation": {
     "dashboard": "داشبورد",
     "merchants": "پذیرندگان",
     "gateways": "درگاه‌ها",
     "transactions": "تراکنش‌ها",
+    "newPayment": "پرداخت جدید",
     "settlements": "تسویه‌ها",
     "settlementRequests": "درخواست‌های تسویه",
     "reports": "گزارش‌ها",
@@ -47,6 +50,81 @@
     "generalSettings": "تنظیمات کلی",
     "security": "امنیت",
     "systemLogs": "لاگ سیستم"
+  },
+  "payment": {
+    "status": {
+      "CREATED": "ایجاد شده",
+      "PENDING": "در انتظار",
+      "SUCCESS": "موفق",
+      "FAILED": "ناموفق",
+      "CANCELED": "لغو شده",
+      "VERIFIED": "تایید شده"
+    },
+    "create": {
+      "title": "ایجاد درخواست پرداخت",
+      "merchantId": "شناسه پذیرنده",
+      "merchantIdRequired": "شناسه پذیرنده الزامی است.",
+      "amount": "مبلغ (ریال)",
+      "amountRequired": "مبلغ الزامی است.",
+      "amountMin": "مبلغ باید حداقل ۱۰۰۰ ریال باشد.",
+      "callbackUrl": "آدرس بازگشت (Callback)",
+      "callbackUrlRequired": "آدرس بازگشت الزامی است.",
+      "callbackUrlInvalid": "آدرس بازگشت معتبر نیست.",
+      "description": "توضیحات (اختیاری)",
+      "amountPreview": "مبلغ قابل پرداخت",
+      "submit": "ایجاد درخواست پرداخت",
+      "success": "درخواست پرداخت با موفقیت ایجاد شد.",
+      "error": "خطا در ایجاد درخواست پرداخت.",
+      "noMerchants": "پذیرنده‌ای یافت نشد. ابتدا یک پذیرنده ایجاد کنید.",
+      "loadMerchantsError": "خطا در دریافت لیست پذیرندگان.",
+      "terminalSection": "درگاه و پایانه (اختیاری)",
+      "gateway": "درگاه",
+      "noGateway": "انتخاب خودکار درگاه",
+      "terminal": "پایانه",
+      "noTerminal": "انتخاب خودکار پایانه",
+      "sandboxLabel": "حالت آزمایشی (Sandbox)",
+      "sandboxHint": "اجبار به استفاده از درایور آزمایشی بدون توجه به محیط درگاه"
+    },
+    "list": {
+      "title": "تراکنش‌ها",
+      "newPayment": "پرداخت جدید",
+      "searchAuthority": "جستجوی شناسه",
+      "statusFilter": "وضعیت",
+      "allStatuses": "همه وضعیت‌ها",
+      "colAuthority": "شناسه",
+      "colMerchant": "پذیرنده",
+      "colGateway": "درگاه",
+      "colAmount": "مبلغ",
+      "colStatus": "وضعیت",
+      "colCreatedAt": "تاریخ ایجاد",
+      "viewDetails": "مشاهده جزئیات",
+      "verify": "تایید پرداخت",
+      "copyLink": "کپی لینک پرداخت",
+      "empty": "تراکنشی یافت نشد.",
+      "total": "کل تراکنش‌ها",
+      "successCount": "موفق",
+      "failedCount": "ناموفق",
+      "pendingCount": "در انتظار",
+      "verifySuccess": "تراکنش با موفقیت تایید شد.",
+      "verifyError": "خطا در تایید تراکنش.",
+      "linkCopied": "لینک پرداخت کپی شد."
+    },
+    "detail": {
+      "title": "جزئیات تراکنش",
+      "authority": "شناسه پرداخت",
+      "status": "وضعیت",
+      "amount": "مبلغ",
+      "merchant": "پذیرنده",
+      "gateway": "درگاه",
+      "description": "توضیحات",
+      "referenceNumber": "شناسه مرجع",
+      "trackingCode": "کد پیگیری",
+      "paymentUrl": "لینک پرداخت",
+      "callbackUrl": "آدرس بازگشت",
+      "createdAt": "تاریخ ایجاد",
+      "paidAt": "تاریخ پرداخت",
+      "verify": "تایید پرداخت"
+    }
   },
   "shell": {
     "tagline": "پنل مدیریت پرداخت",
@@ -670,6 +748,7 @@
       "add": "افزودن پایانه",
       "empty": "پایانه‌ای پیکربندی نشده است.",
       "newTitle": "پایانه جدید",
+      "editTitle": "ویرایش پایانه",
       "terminalId": "شناسه پایانه",
       "acceptorId": "شناسه پذیرنده",
       "merchantId": "شناسه پذیرنده تجاری",
@@ -688,11 +767,67 @@
       "enable": "فعال‌سازی",
       "disable": "غیرفعال‌سازی",
       "created": "پایانه ایجاد شد",
+      "updated": "پایانه بروزرسانی شد",
+      "operations": "عملیات",
+      "fixFields": "لطفاً فیلدهای مشخص‌شده را قبل از ذخیره اصلاح کنید.",
       "createError": "خطا در ایجاد پایانه",
       "updateError": "خطا در بروزرسانی پایانه",
       "deleteTitle": "حذف پایانه",
       "deleteMessage": "آیا مطمئن هستید که می‌خواهید پایانه «{{id}}» را حذف کنید؟",
       "deleteError": "خطا در حذف پایانه"
+    },
+    "terminal": {
+      "noProvider": "هیچ ارائه‌دهنده‌ای برای این درگاه انتخاب نشده است.",
+      "sections": {
+        "information": "اطلاعات ارائه‌دهنده",
+        "credentials": "اعتبارنامه‌های ارائه‌دهنده",
+        "internal": "تنظیمات داخلی",
+        "advanced": "پیشرفته"
+      },
+      "fields": {
+        "terminalName": "نام پایانه",
+        "terminalId": "شناسه پایانه",
+        "username": "نام کاربری",
+        "password": "گذرواژه",
+        "environment": "محیط",
+        "status": "وضعیت",
+        "priority": "اولویت",
+        "weight": "وزن",
+        "dailyLimit": "سقف روزانه",
+        "acceptorId": "شناسه پذیرنده",
+        "merchantId": "شناسه پذیرنده تجاری",
+        "bankTerminalCode": "کد پایانه بانکی"
+      },
+      "help": {
+        "terminalName": "نامی دلخواه برای شناسایی این پایانه در پنل مدیریت.",
+        "terminalId": "شناسه پایانه که توسط ارائه‌دهنده اختصاص داده شده است (عددی).",
+        "username": "نام کاربری برای احراز هویت با ارائه‌دهنده.",
+        "password": "گذرواژه محرمانه برای احراز هویت با ارائه‌دهنده.",
+        "environment": "محیط تولید یا آزمایشی استفاده‌شده برای این پایانه.",
+        "status": "وضعیت مسیریابی داخلی پایانه.",
+        "priority": "اولویت مسیریابی نسبت به سایر پایانه‌ها (بیشتر = ترجیح).",
+        "weight": "وزن نسبی ترافیک در مسیریابی وزن‌دار.",
+        "dailyLimit": "حداکثر حجم تراکنش مجاز در روز (۰ = نامحدود).",
+        "acceptorId": "شناسه پذیرنده (اختیاری، وابسته به ارائه‌دهنده).",
+        "merchantId": "شناسه پذیرنده تجاری (اختیاری، وابسته به ارائه‌دهنده).",
+        "bankTerminalCode": "کد پایانه بانکی (اختیاری، وابسته به ارائه‌دهنده)."
+      },
+      "validation": {
+        "required": "این فیلد الزامی است.",
+        "maxLength": "حداکثر طول {{n}} کاراکتر است.",
+        "minLength": "حداقل طول {{n}} کاراکتر است.",
+        "min": "حداقل مقدار {{n}} است.",
+        "max": "حداکثر مقدار {{n}} است.",
+        "format": "فرمت نامعتبر است.",
+        "numeric": "فقط کاراکترهای عددی مجاز هستند.",
+        "invalid": "مقدار نامعتبر."
+      }
+    },
+    "providers": {
+      "mellat": "ملت",
+      "auth": {
+        "username_password": "نام کاربری / گذرواژه"
+      }
     },
     "ops": {
       "eyebrow": "مرکز عملیات درگاه",
@@ -719,7 +854,8 @@
         "dailyTransactions": "تراکنش‌های روزانه",
         "successRate": "نرخ موفقیت",
         "failureRate": "نرخ خطا",
-        "terminal": "پایانه"
+        "terminal": "پایانه",
+        "selectedTerminal": "پایانه انتخاب‌شده (فقط خواندنی)"
       },
       "operations": {
         "connection_test": "تست اتصال",
@@ -754,8 +890,14 @@
         "trackingNumber": "شناسه پیگیری",
         "timeout": "زمان انتظار (ms)",
         "description": "توضیحات",
-        "advancedPayload": "بار پیشرفته (JSON)",
-        "jsonPlaceholder": "{}"
+        "advancedPayload": "بار پیشرفته (JSON)",        "callbackUrl": "نشانی بازگشت (Callback)",
+        "callbackUrlPlaceholder": "https://example.com/callback",
+        "metadata": "فراداده",
+        "authority": "Authority",
+        "token": "توکن",
+        "transactionId": "شناسه تراکنش",
+        "refundAmount": "مبلغ بازپرداخت",
+        "refundReason": "علت بازپرداخت",        "jsonPlaceholder": "{}"
       },
       "currency": {
         "irr": "ریال",

@@ -33,15 +33,20 @@ export const routes: Routes = [
       { path: 'gateways/monitoring', loadComponent: () => import('./features/gateways/monitoring/gateway-monitoring').then((m) => m.GatewayMonitoring) },
       { path: 'gateways/analytics', loadComponent: () => import('./features/gateways/analytics/gateway-analytics').then((m) => m.GatewayAnalytics) },
       { path: 'gateways/:id', loadComponent: () => import('./features/gateways/details/gateway-details').then((m) => m.GatewayDetails) },
-      { path: 'gateways/:id/operations', loadComponent: () => import('./features/gateways/operations/gateway-operations').then((m) => m.GatewayOperations) },
+      { path: 'gateways/:id/operations/:terminalId', loadComponent: () => import('./features/gateways/operations/gateway-operations').then((m) => m.GatewayOperations) },
       { path: 'gateways/:id/edit', loadComponent: () => import('./features/gateways/edit/gateway-edit').then((m) => m.GatewayEdit) },
       { path: 'gateways/:id/settlement', loadComponent: () => import('./features/gateways/settlement/gateway-settlement').then((m) => m.GatewaySettlement) },
       { path: 'transactions', loadComponent: () => import('./features/transactions/transactions').then((m) => m.Transactions) },
+      { path: 'payments/new', loadComponent: () => import('./features/payment/create/payment-create').then((m) => m.PaymentCreate) },
       { path: 'settlements', loadComponent: () => import('./features/settlements/settlements').then((m) => m.Settlements) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.Reports) },
       { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
       { path: 'support', loadComponent: () => import('./features/support/support').then((m) => m.Support) }
     ]
+  },
+  {
+    path: 'payment/result',
+    loadComponent: () => import('./features/payment/result/payment-result').then((m) => m.PaymentResult),
   },
   { path: '**', redirectTo: '' }
 ];

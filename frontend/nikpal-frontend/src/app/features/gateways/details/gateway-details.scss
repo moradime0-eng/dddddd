@@ -79,3 +79,34 @@
   .page { padding: 16px; }
   .info-grid { grid-template-columns: 1fr; }
 }
+
+// Gateway Settings Card
+.settings-card {
+  grid-column: 1 / -1;
+  border: 2px solid #e8ecf1;
+}
+.settings-card h3 {
+  display: flex; align-items: center; gap: 8px;
+  color: #0f172a;
+}
+.settings-card h3 mat-icon { color: #00a86b; }
+.mode-toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px; background: #f8fafc; border-radius: 12px; margin-bottom: 16px;
+  border: 1px solid #e8ecf1;
+}
+.mode-info { display: flex; flex-direction: column; gap: 2px; }
+.mode-label { font-size: 0.78rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
+.mode-desc { font-size: 1rem; font-weight: 700; color: #16a34a; }
+.mode-desc.sandbox { color: #d97706; }
+.test-connection-row {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.test-result {
+  display: flex; align-items: center; gap: 6px; padding: 8px 14px;
+  border-radius: 10px; font-size: 0.85rem; font-weight: 600;
+}
+.test-result.success { background: #dcfce7; color: #16a34a; }
+.test-result.failed { background: #fee2e2; color: #dc2626; }
+.test-result mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.test-result small { color: #94a3b8; font-weight: 400; }

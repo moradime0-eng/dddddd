@@ -27,13 +27,16 @@
     "risk": "Risk Level",
     "required": "Required",
     "optional": "Optional",
-    "invalidEmail": "Invalid email"
+    "invalidEmail": "Invalid email",
+    "rial": "Rial",
+    "copy": "Copy"
   },
   "navigation": {
     "dashboard": "Dashboard",
     "merchants": "Merchants",
     "gateways": "Gateways",
     "transactions": "Transactions",
+    "newPayment": "New Payment",
     "settlements": "Settlements",
     "settlementRequests": "Settlement requests",
     "reports": "Reports",
@@ -47,6 +50,81 @@
     "generalSettings": "General settings",
     "security": "Security",
     "systemLogs": "System logs"
+  },
+  "payment": {
+    "status": {
+      "CREATED": "Created",
+      "PENDING": "Pending",
+      "SUCCESS": "Success",
+      "FAILED": "Failed",
+      "CANCELED": "Canceled",
+      "VERIFIED": "Verified"
+    },
+    "create": {
+      "title": "Create Payment Request",
+      "merchantId": "Merchant ID",
+      "merchantIdRequired": "Merchant ID is required.",
+      "amount": "Amount (Rial)",
+      "amountRequired": "Amount is required.",
+      "amountMin": "Amount must be at least 1,000 Rial.",
+      "callbackUrl": "Callback URL",
+      "callbackUrlRequired": "Callback URL is required.",
+      "callbackUrlInvalid": "Callback URL is not valid.",
+      "description": "Description (Optional)",
+      "amountPreview": "Amount to pay",
+      "submit": "Create Payment Request",
+      "success": "Payment request created successfully.",
+      "error": "Error creating payment request.",
+      "noMerchants": "No merchants found. Please create a merchant first.",
+      "loadMerchantsError": "Error loading merchants list.",
+      "terminalSection": "Gateway & Terminal (Optional)",
+      "gateway": "Gateway",
+      "noGateway": "Auto-select gateway",
+      "terminal": "Terminal",
+      "noTerminal": "Auto-select terminal",
+      "sandboxLabel": "Sandbox Mode",
+      "sandboxHint": "Force sandbox driver regardless of gateway environment"
+    },
+    "list": {
+      "title": "Transactions",
+      "newPayment": "New Payment",
+      "searchAuthority": "Search Authority",
+      "statusFilter": "Status",
+      "allStatuses": "All Statuses",
+      "colAuthority": "Authority",
+      "colMerchant": "Merchant",
+      "colGateway": "Gateway",
+      "colAmount": "Amount",
+      "colStatus": "Status",
+      "colCreatedAt": "Created At",
+      "viewDetails": "View Details",
+      "verify": "Verify Payment",
+      "copyLink": "Copy Payment Link",
+      "empty": "No transactions found.",
+      "total": "Total Transactions",
+      "successCount": "Success",
+      "failedCount": "Failed",
+      "pendingCount": "Pending",
+      "verifySuccess": "Transaction verified successfully.",
+      "verifyError": "Error verifying transaction.",
+      "linkCopied": "Payment link copied."
+    },
+    "detail": {
+      "title": "Transaction Details",
+      "authority": "Payment Authority",
+      "status": "Status",
+      "amount": "Amount",
+      "merchant": "Merchant",
+      "gateway": "Gateway",
+      "description": "Description",
+      "referenceNumber": "Reference Number",
+      "trackingCode": "Tracking Code",
+      "paymentUrl": "Payment URL",
+      "callbackUrl": "Callback URL",
+      "createdAt": "Created At",
+      "paidAt": "Paid At",
+      "verify": "Verify Payment"
+    }
   },
   "shell": {
     "tagline": "Payment admin console",
@@ -670,6 +748,7 @@
       "add": "Add Terminal",
       "empty": "No terminals configured.",
       "newTitle": "New Terminal",
+      "editTitle": "Edit Terminal",
       "terminalId": "Terminal ID",
       "acceptorId": "Acceptor ID",
       "merchantId": "Merchant ID",
@@ -688,11 +767,67 @@
       "enable": "Enable",
       "disable": "Disable",
       "created": "Terminal created",
+      "updated": "Terminal updated",
+      "operations": "Operations",
+      "fixFields": "Please fix the highlighted fields before saving.",
       "createError": "Failed to create terminal",
       "updateError": "Failed to update terminal",
       "deleteTitle": "Delete Terminal",
       "deleteMessage": "Are you sure you want to delete terminal \"{{id}}\"?",
       "deleteError": "Failed to delete terminal"
+    },
+    "terminal": {
+      "noProvider": "No provider selected for this gateway.",
+      "sections": {
+        "information": "Provider Information",
+        "credentials": "Provider Credentials",
+        "internal": "Internal Settings",
+        "advanced": "Advanced"
+      },
+      "fields": {
+        "terminalName": "Terminal Name",
+        "terminalId": "Terminal ID",
+        "username": "Username",
+        "password": "Password",
+        "environment": "Environment",
+        "status": "Status",
+        "priority": "Priority",
+        "weight": "Weight",
+        "dailyLimit": "Daily Limit",
+        "acceptorId": "Acceptor ID",
+        "merchantId": "Merchant ID",
+        "bankTerminalCode": "Bank Terminal Code"
+      },
+      "help": {
+        "terminalName": "A friendly name to identify this terminal in the admin panel.",
+        "terminalId": "The terminal identifier assigned by the provider (numeric).",
+        "username": "The username used to authenticate with the provider.",
+        "password": "The secret password used to authenticate with the provider.",
+        "environment": "Production or sandbox endpoint used for this terminal.",
+        "status": "Internal routing status of the terminal.",
+        "priority": "Routing priority relative to other terminals (higher = preferred).",
+        "weight": "Relative traffic weight when using weighted routing.",
+        "dailyLimit": "Maximum allowed transaction volume per day (0 = unlimited).",
+        "acceptorId": "Acceptor identifier (optional, provider-specific).",
+        "merchantId": "Merchant identifier (optional, provider-specific).",
+        "bankTerminalCode": "Bank terminal code (optional, provider-specific)."
+      },
+      "validation": {
+        "required": "This field is required.",
+        "maxLength": "Maximum length is {{n}} characters.",
+        "minLength": "Minimum length is {{n}} characters.",
+        "min": "Minimum value is {{n}}.",
+        "max": "Maximum value is {{n}}.",
+        "format": "Invalid format.",
+        "numeric": "Only numeric characters are allowed.",
+        "invalid": "Invalid value."
+      }
+    },
+    "providers": {
+      "mellat": "Mellat",
+      "auth": {
+        "username_password": "Username / Password"
+      }
     },
     "ops": {
       "eyebrow": "Gateway Operations Center",
@@ -719,7 +854,8 @@
         "dailyTransactions": "Daily Transactions",
         "successRate": "Success Rate",
         "failureRate": "Failure Rate",
-        "terminal": "Terminal"
+        "terminal": "Terminal",
+        "selectedTerminal": "Selected Terminal (read-only)"
       },
       "operations": {
         "connection_test": "Connection Test",
@@ -755,6 +891,14 @@
         "timeout": "Timeout (ms)",
         "description": "Description",
         "advancedPayload": "Advanced JSON Payload",
+        "callbackUrl": "Callback URL",
+        "callbackUrlPlaceholder": "https://example.com/callback",
+        "metadata": "Metadata",
+        "authority": "Authority",
+        "token": "Token",
+        "transactionId": "Transaction ID",
+        "refundAmount": "Refund Amount",
+        "refundReason": "Refund Reason",
         "jsonPlaceholder": "{}"
       },
       "currency": {

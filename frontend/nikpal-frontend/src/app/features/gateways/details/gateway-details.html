@@ -88,6 +88,41 @@
     <!-- CONFIGURATION -->
     @if (activeTab() === 'configuration') {
       <div class="overview-grid">
+        <mat-card class="info-card settings-card">
+          <h3><mat-icon>tune</mat-icon> تنظیمات درگاه</h3>
+          <div class="mode-toggle-row">
+            <div class="mode-info">
+              <span class="mode-label">حالت عملیاتی</span>
+              <span class="mode-desc" [class.sandbox]="g.environment === 'sandbox'">
+                {{ g.environment === 'sandbox' ? 'آزمایشی (Sandbox)' : 'عملیاتی (Production)' }}
+              </span>
+            </div>
+            <button mat-stroked-button (click)="toggleMode()" [color]="g.environment === 'sandbox' ? 'warn' : 'primary'">
+              <mat-icon>{{ g.environment === 'sandbox' ? 'science' : 'rocket_launch' }}</mat-icon>
+              {{ g.environment === 'sandbox' ? 'تبدیل به Production' : 'تبدیل به Sandbox' }}
+            </button>
+          </div>
+          <div class="test-connection-row">
+            <button mat-flat-button color="primary" (click)="testConnection()" [disabled]="testing()">
+              @if (testing()) {
+                <mat-spinner diameter="18"></mat-spinner>
+              } @else {
+                <mat-icon>wifi_tethering</mat-icon>
+              }
+              تست اتصال
+            </button>
+            @if (testResult()) {
+              <div class="test-result" [class.success]="testResult()!.success" [class.failed]="!testResult()!.success">
+                <mat-icon>{{ testResult()!.success ? 'check_circle' : 'error' }}</mat-icon>
+                <span>{{ testResult()!.message }}</span>
+                @if (testResult()!.details) {
+                  <small>· {{ testResult()!.details.provider }} · {{ testResult()!.details.driver }} · {{ testResult()!.details.mode }}</small>
+                }
+              </div>
+            }
+          </div>
+        </mat-card>
+
         <mat-card class="info-card">
           <h3>{{ 'gateway.details.endpoints' | translate }}</h3>
           <div class="info-grid">
@@ -120,7 +155,7 @@
 
     <!-- TERMINALS -->
     @if (activeTab() === 'terminals') {
-      <gateway-terminal-manager [gatewayId]="g._id" [terminals]="terminals()" (changed)="loadTerminals()" />
+      <gateway-terminal-manager [gatewayId]="g._id" [providerCode]="g.providerCode" [terminals]="terminals()" (changed)="loadTerminals()" />
     }
 
     <!-- ROUTING -->

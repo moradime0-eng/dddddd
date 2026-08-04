@@ -74,6 +74,18 @@ export class GatewaysController {
     return sendSuccess(res, 200, 'وضعیت سلامت دریافت شد.', snapshot);
   }
 
+  private terminalError(err: unknown, res: Response): Response {
+    const msg = (err as Error).message;
+    if (msg === 'TERMINAL_ID_REQUIRED') return sendError(res, 422, 'شناسه پایانه الزامی است.');
+    if (msg === 'MELLAT_USERNAME_REQUIRED') return sendError(res, 422, 'نام کاربری Mellat الزامی است.');
+    if (msg === 'MELLAT_PASSWORD_REQUIRED') return sendError(res, 422, 'گذرواژه Mellat الزامی است.');
+    if (msg.startsWith('TERMINAL_VALIDATION_FAILED:')) {
+      const fields = msg.split(':')[1] || '';
+      return sendError(res, 422, `خطا در ذخیره پایانه. فیلدهای نامعتبر: ${fields}`);
+    }
+    return sendError(res, 500, 'خطا در ایجاد پایانه.');
+  }
+
   async analytics(req: Request, res: Response): Promise<Response> {
     const data = await gatewayService.analytics(String(req.params.id));
     if (!data) return sendError(res, 404, 'درگاه یافت نشد.');
@@ -126,24 +138,36 @@ export class GatewaysController {
   async addTerminal(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
-    const terminal = await gatewayService.addTerminal(String(req.params.id), req.body, actorId);
-    return sendSuccess(res, 201, 'پایانه ایجاد شد.', { terminal });
+    try {
+      const terminal = await gatewayService.addTerminal(String(req.params.id), req.body, actorId);
+      return sendSuccess(res, 201, 'پایانه ایجاد شد.', { terminal });
+    } catch (err) {
+      return this.terminalError(err, res);
+    }
   }
 
   async updateTerminal(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
-    const terminal = await gatewayService.updateTerminal(String(req.params.id), String(req.params.terminalId), req.body, actorId);
-    if (!terminal) return sendError(res, 404, 'پایانه یافت نشد.');
-    return sendSuccess(res, 200, 'پایانه بروزرسانی شد.', { terminal });
+    try {
+      const terminal = await gatewayService.updateTerminal(String(req.params.id), String(req.params.terminalId), req.body, actorId);
+      if (!terminal) return sendError(res, 404, 'پایانه یافت نشد.');
+      return sendSuccess(res, 200, 'پایانه بروزرسانی شد.', { terminal });
+    } catch (err) {
+      return this.terminalError(err, res);
+    }
   }
 
   async removeTerminal(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
-    const terminal = await gatewayService.removeTerminal(String(req.params.id), String(req.params.terminalId), actorId);
-    if (!terminal) return sendError(res, 404, 'پایانه یافت نشد.');
-    return sendSuccess(res, 200, 'پایانه حذف شد.');
+    try {
+      const terminal = await gatewayService.removeTerminal(String(req.params.id), String(req.params.terminalId), actorId);
+      if (!terminal) return sendError(res, 404, 'پایانه یافت نشد.');
+      return sendSuccess(res, 200, 'پایانه حذف شد.');
+    } catch (err) {
+      return this.terminalError(err, res);
+    }
   }
 
   // Routing rules
@@ -180,6 +204,14 @@ export class GatewaysController {
     const config = await gatewayService.getSettlement(String(req.params.id));
     if (!config) return sendError(res, 404, 'درگاه یافت نشد.');
     return sendSuccess(res, 200, 'تنظیمات تسویه دریافت شد.', config);
+  }
+
+  async testConnection(req: Request, res: Response): Promise<Response> {
+    const result = await gatewayService.testConnection(String(req.params.id));
+    if (result.success) {
+      return sendSuccess(res, 200, result.message, result.details);
+    }
+    return sendError(res, 400, result.message);
   }
 
   async updateSettlement(req: Request, res: Response): Promise<Response> {

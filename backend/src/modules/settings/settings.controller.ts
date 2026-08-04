@@ -4,13 +4,16 @@ import { SettingsModel } from './settings.model';
 
 export class SettingsController {
   async get(_req: Request, res: Response): Promise<Response> {
-    const doc = await SettingsModel.findOne();
+    let doc = await SettingsModel.findOne();
+    if (!doc) {
+      doc = await SettingsModel.create({});
+    }
     return sendSuccess(res, 200, 'تنظیمات دریافت شد.', { settings: doc });
   }
 
   async upsert(req: Request, res: Response): Promise<Response> {
     const update = req.body;
-    const doc = await SettingsModel.findOneAndUpdate({}, update, { upsert: true, new: true, setDefaultsOnInsert: true });
+    const doc = await SettingsModel.findOneAndUpdate({}, { $set: update }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
     return sendSuccess(res, 200, 'تنظیمات ذخیره شد.', { settings: doc });
   }
 }

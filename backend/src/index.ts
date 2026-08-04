@@ -17,6 +17,8 @@ import { settingsRouter } from './modules/settings/settings.routes';
 import { featureFlagsRouter } from './modules/feature-flags/feature-flags.routes';
 import { merchantsRouter } from './modules/merchants/merchant.routes';
 import { gatewaysRouter } from './modules/gateways/gateway.routes';
+import { paymentRouter } from './modules/payment/payment.routes';
+import { sandboxRouter } from './modules/payment/sandbox.routes';
 import { AuthError } from './modules/auth/auth.service';
 import { sendError } from './shared/api-response';
 import { cacheService } from './platform/redis/cache';
@@ -81,6 +83,8 @@ app.use('/api/settings', settingsRouter);
 app.use('/api/feature-flags', featureFlagsRouter);
 app.use('/api/merchants', merchantsRouter);
 app.use('/api/gateways', gatewaysRouter);
+app.use('/api/v1/payment', paymentRouter);
+app.use('/sandbox', sandboxRouter);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   appLog.error(err.message, { stack: err.stack });

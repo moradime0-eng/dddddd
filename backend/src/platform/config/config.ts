@@ -27,6 +27,7 @@ const securitySchema = z.object({
   passwordResetMinutes: z.coerce.number().int().nonnegative().default(15),
   rateLimitWindowMs: z.coerce.number().int().positive().default(15 * 60 * 1000),
   rateLimitMax: z.coerce.number().int().positive().default(100),
+  credentialSecret: z.string().min(10).default('dev-only-insecure-secret-change-me'),
 });
 
 const redisSchema = z.object({
@@ -90,7 +91,9 @@ const storageSchema = z.object({
   }).default({}),
 });
 
-const paymentSchema = z.object({}).default({});
+const paymentSchema = z.object({
+  defaultGateway: z.string().default('dummy'),
+}).default({ defaultGateway: 'dummy' });
 const settlementSchema = z.object({
   hour: z.string().default('02:00'),
 });
@@ -243,6 +246,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     gateway: {
       codePrefix: env.GATEWAY_CODE_PREFIX,
       codePadLength: env.GATEWAY_CODE_PAD_LENGTH,
+    },
+    payment: {
+      defaultGateway: env.PAYMENT_DEFAULT_GATEWAY,
     },
     logging: {
       level: env.LOG_LEVEL as any,

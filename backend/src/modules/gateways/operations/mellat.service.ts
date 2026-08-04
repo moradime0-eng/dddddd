@@ -32,8 +32,8 @@ export interface MellatTerminalContext {
 }
 
 const ENDPOINTS = {
-  production: 'https://bpm.shaparak.ir/pgwchannel/services/channel?wsdl',
-  sandbox: 'https://bpm.shaparak.ir/pgwchannel/services/channel?wsdl'
+  production: 'https://bpm.shaparak.ir/pgwchannel/services/pgw?wsdl',
+  sandbox: 'https://bpm.shaparak.ir/pgwchannel/services/pgw?wsdl'
 };
 
 const NAMESPACE = 'http://interfaces.core.sw.bps.com/';
@@ -59,6 +59,7 @@ const RESULT_MESSAGES: Record<string, string> = {
   '34': 'خطای سیستمی در پردازش.',
   '41': 'داده ارسالی مربوط به AdditionalData نامعتبر است.',
   '42': 'یافت نشد MerchantId متد فراخوانی شده.',
+  '421': 'شناسه پایانه نامعتبر است.',
   '43': 'پارامترهای ارسالی نامعتبر است.',
   '44': 'درخواست مورد نظر یافت نشد.',
   '45': 'زمان مجاز برای انجام درخواست به پایان رسیده است.',
@@ -106,6 +107,7 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
   const url = new URL(endpoint);
   const payload = soapEnvelope(method, body);
   const lib = url.protocol === 'https:' ? https : http;
+  console.log(`[MELLAT_SOAP] Calling ${method} on ${endpoint}`);
   return new Promise((resolve, reject) => {
     const req = lib.request(
       {
@@ -123,7 +125,10 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
       (res) => {
         let data = '';
         res.on('data', (c) => (data += c));
-        res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started }));
+        res.on('end', () => {
+          console.log(`[MELLAT_SOAP] Response status: ${res.statusCode}, body length: ${data.length}`);
+          resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started });
+        });
       }
     );
     req.on('timeout', () => {
@@ -284,6 +289,7 @@ export class MellatService {
       <callBackUrl>${esc(params.callbackUrl ?? 'https://example.com/callback')}</callBackUrl>
       <payerId>0</payerId>`;
     try {
+      console.log(`[MELLAT_PURCHASE_BODY] terminalId=${ctx.credentials.terminalId}, orderId=${params.orderId}, amount=${params.amount}, callbackUrl=${params.callbackUrl}`);
       const res = await soapCall(this.endpoint(ctx.environment), 'bpPayRequest', body, params.timeoutMs ?? 30000);
       this.markDone(steps, 'call');
       this.markDone(steps, 'wait');
@@ -293,6 +299,7 @@ export class MellatService {
       this.markRunning(steps, 'parse');
       // Mellat returns "0,RefId" on success.
       const [code, refId] = raw.split(',');
+      console.log(`[MELLAT_PURCHASE] Raw return: "${raw}" -> code: "${code}", refId: "${refId}"`);
       this.markDone(steps, 'parse');
       this.markDone(steps, 'finish');
       const success = code === '0' && !!refId;

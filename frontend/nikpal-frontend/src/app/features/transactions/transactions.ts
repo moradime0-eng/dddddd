@@ -1,12 +1,338 @@
-import { Component } from '@angular/core';
-import { FeaturePreview } from '../../shared/components/feature-preview/feature-preview';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatCardModule } from '@angular/material/card';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+
+import { PaymentService, Transaction } from '../payment/payment.service';
+import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
 
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [FeaturePreview],
+  imports: [
+    CommonModule, FormsModule, TranslatePipe,
+    MatTableModule, MatPaginatorModule, MatButtonModule,
+    MatIconModule, MatCardModule, MatProgressSpinnerModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule,
+    MatTooltipModule, MatDialogModule, MatSnackBarModule,
+  ],
+  styles: [`
+    :host { display: block; direction: rtl; padding: 24px; }
+    .page-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    .page-header__left { display: flex; align-items: center; gap: 12px; }
+    .page-header h1 { font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; }
+    .page-header mat-icon { color: #00a86b; font-size: 32px; width: 32px; height: 32px; }
+
+    .filters-bar {
+      display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;
+    }
+    .filters-bar mat-form-field { min-width: 160px; }
+    .search-field { min-width: 240px !important; }
+
+    .table-card { border-radius: 16px; overflow: hidden; }
+    table { width: 100%; direction: rtl; }
+    th { background: #f8fafc; font-weight: 600; color: #475569; padding: 12px 16px; text-align: right; }
+    td { padding: 12px 16px; color: #1e293b; }
+    .status-chip { font-size: 0.75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; white-space: nowrap; }
+    .status-CREATED { background: #e0e0e0; color: #424242; }
+    .status-PENDING { background: #fff3e0; color: #e65100; }
+    .status-SUCCESS { background: #e8f5e9; color: #2e7d32; }
+    .status-FAILED { background: #ffebee; color: #c62828; }
+    .status-CANCELED { background: #f3e5f5; color: #6a1b9a; }
+    .status-VERIFIED { background: #e3f2fd; color: #1565c0; }
+    .amount-cell { font-weight: 600; font-family: monospace; }
+    .authority-cell { font-family: monospace; font-size: 0.85rem; }
+    .actions-cell { white-space: nowrap; }
+    .actions-cell button { min-width: 0; padding: 0 8px; }
+    .empty-state { text-align: center; padding: 48px; color: #64748b; }
+    .empty-state mat-icon { font-size: 48px; width: 48px; height: 48px; color: #cbd5e1; }
+    .empty-state p { margin-top: 16px; }
+    .loading { display: flex; justify-content: center; padding: 48px; }
+    .summary-bar {
+      display: flex; gap: 20px; margin-bottom: 16px; padding: 12px 16px;
+      background: #f8fafc; border-radius: 12px; border: 1px solid #e8ecf1;
+      flex-wrap: wrap;
+    }
+    .summary-item { display: flex; flex-direction: column; gap: 2px; }
+    .summary-item small { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; }
+    .summary-item span { font-size: 0.9rem; font-weight: 700; color: #0f172a; }
+    .summary-item span.success { color: #16a34a; }
+    .summary-item span.failed { color: #dc2626; }
+    .summary-item span.pending { color: #ea580c; }
+  `],
   template: `
-    <app-feature-preview titleKey="pages.transactions.title" descriptionKey="pages.transactions.description" icon="payments"></app-feature-preview>
-  `
+    <div class="page-header">
+      <div class="page-header__left">
+        <mat-icon>payments</mat-icon>
+        <h1>{{ 'payment.list.title' | translate }}</h1>
+      </div>
+      <button mat-flat-button color="primary" (click)="goToCreate()">
+        <mat-icon>add</mat-icon> {{ 'payment.list.newPayment' | translate }}
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-bar">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>{{ 'payment.list.searchAuthority' | translate }}</mat-label>
+        <input matInput [(ngModel)]="searchAuthority" (keyup.enter)="applyFilters()" placeholder="شناسه تراکنش..." />
+        <button mat-icon-button matSuffix (click)="applyFilters()" [matTooltip]="'common.search' | translate">
+          <mat-icon>search</mat-icon>
+        </button>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'payment.list.statusFilter' | translate }}</mat-label>
+        <mat-select [(ngModel)]="filterStatus" (selectionChange)="applyFilters()">
+          <mat-option value="">{{ 'payment.list.allStatuses' | translate }}</mat-option>
+          <mat-option value="CREATED">{{ 'payment.status.CREATED' | translate }}</mat-option>
+          <mat-option value="PENDING">{{ 'payment.status.PENDING' | translate }}</mat-option>
+          <mat-option value="SUCCESS">{{ 'payment.status.SUCCESS' | translate }}</mat-option>
+          <mat-option value="FAILED">{{ 'payment.status.FAILED' | translate }}</mat-option>
+          <mat-option value="CANCELED">{{ 'payment.status.CANCELED' | translate }}</mat-option>
+          <mat-option value="VERIFIED">{{ 'payment.status.VERIFIED' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <button mat-stroked-button (click)="resetFilters()">
+        <mat-icon>refresh</mat-icon> {{ 'common.reset' | translate }}
+      </button>
+    </div>
+
+    <!-- Summary -->
+    @if (!loading() && transactions().length > 0) {
+      <div class="summary-bar">
+        <div class="summary-item">
+          <small>{{ 'payment.list.total' | translate }}</small>
+          <span>{{ total() | number }}</span>
+        </div>
+        <div class="summary-item">
+          <small>{{ 'payment.list.successCount' | translate }}</small>
+          <span class="success">{{ successCount() | number }}</span>
+        </div>
+        <div class="summary-item">
+          <small>{{ 'payment.list.failedCount' | translate }}</small>
+          <span class="failed">{{ failedCount() | number }}</span>
+        </div>
+        <div class="summary-item">
+          <small>{{ 'payment.list.pendingCount' | translate }}</small>
+          <span class="pending">{{ pendingCount() | number }}</span>
+        </div>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="loading">
+        <mat-spinner diameter="40"></mat-spinner>
+      </div>
+    } @else if (transactions().length === 0) {
+      <mat-card class="empty-state">
+        <mat-icon>receipt_long</mat-icon>
+        <p>{{ 'payment.list.empty' | translate }}</p>
+        <button mat-flat-button color="primary" (click)="goToCreate()" style="margin-top: 16px;">
+          <mat-icon>add</mat-icon> {{ 'payment.list.newPayment' | translate }}
+        </button>
+      </mat-card>
+    } @else {
+      <mat-card class="table-card">
+        <table mat-table [dataSource]="transactions()">
+          <ng-container matColumnDef="authority">
+            <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colAuthority' | translate }}</th>
+            <td mat-cell *matCellDef="let tx" class="authority-cell">{{ tx.authority }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="merchantId">
+            <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colMerchant' | translate }}</th>
+            <td mat-cell *matCellDef="let tx">{{ tx.merchantId }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="gatewayId">
+            <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colGateway' | translate }}</th>
+            <td mat-cell *matCellDef="let tx">{{ tx.gatewayId }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="amount">
+            <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colAmount' | translate }}</th>
+            <td mat-cell *matCellDef="let tx" class="amount-cell">{{ tx.amount | number }} {{ 'common.rial' | translate }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colStatus' | translate }}</th>
+            <td mat-cell *matCellDef="let tx">
+              <span class="status-chip" [ngClass]="'status-' + tx.status">{{ 'payment.status.' + tx.status | translate }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="createdAt">
+            <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colCreatedAt' | translate }}</th>
+            <td mat-cell *matCellDef="let tx">{{ tx.createdAt | date:'jy/jm/jd HH:mm' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let tx" class="actions-cell">
+              <button mat-icon-button [matTooltip]="'payment.list.viewDetails' | translate" (click)="viewDetail(tx)">
+                <mat-icon>visibility</mat-icon>
+              </button>
+              @if (tx.status === 'SUCCESS') {
+                <button mat-icon-button color="primary" [matTooltip]="'payment.list.verify' | translate" (click)="verify(tx)">
+                  <mat-icon>verified</mat-icon>
+                </button>
+              }
+              @if (tx.paymentUrl && (tx.status === 'CREATED' || tx.status === 'PENDING')) {
+                <button mat-icon-button [matTooltip]="'payment.list.copyLink' | translate" (click)="copyLink(tx)">
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+        </table>
+
+        <mat-paginator
+          [length]="total()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[10, 20, 50]"
+          (page)="onPageChange($event)"
+          showFirstLastButtons
+          dir="rtl"
+        />
+      </mat-card>
+    }
+  `,
 })
-export class Transactions {}
+export class Transactions implements OnInit {
+  private readonly paymentService = inject(PaymentService);
+  private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(MatSnackBar);
+  private readonly translate = inject(TranslateService);
+
+  displayedColumns = ['authority', 'merchantId', 'gatewayId', 'amount', 'status', 'createdAt', 'actions'];
+  transactions = signal<Transaction[]>([]);
+  total = signal(0);
+  successCount = signal(0);
+  failedCount = signal(0);
+  pendingCount = signal(0);
+  page = signal(1);
+  pageSize = signal(20);
+  loading = signal(true);
+
+  searchAuthority = '';
+  filterStatus = '';
+
+  ngOnInit(): void {
+    this.loadTransactions();
+  }
+
+  loadTransactions(): void {
+    this.loading.set(true);
+    this.paymentService.listTransactions({
+      page: this.page(),
+      pageSize: this.pageSize(),
+      status: this.filterStatus || undefined,
+      authority: this.searchAuthority || undefined,
+    }).subscribe({
+      next: (res) => {
+        this.transactions.set(res.data.items);
+        this.total.set(res.data.total);
+        this.computeSummary(res.data.items);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+      },
+    });
+  }
+
+  computeSummary(items: Transaction[]): void {
+    let success = 0, failed = 0, pending = 0;
+    for (const tx of items) {
+      if (tx.status === 'SUCCESS' || tx.status === 'VERIFIED') success++;
+      else if (tx.status === 'FAILED' || tx.status === 'CANCELED') failed++;
+      else if (tx.status === 'PENDING' || tx.status === 'CREATED') pending++;
+    }
+    this.successCount.set(success);
+    this.failedCount.set(failed);
+    this.pendingCount.set(pending);
+  }
+
+  applyFilters(): void {
+    this.page.set(1);
+    this.loadTransactions();
+  }
+
+  resetFilters(): void {
+    this.searchAuthority = '';
+    this.filterStatus = '';
+    this.page.set(1);
+    this.loadTransactions();
+  }
+
+  onPageChange(event: PageEvent): void {
+    this.page.set(event.pageIndex + 1);
+    this.pageSize.set(event.pageSize);
+    this.loadTransactions();
+  }
+
+  goToCreate(): void {
+    this.router.navigate(['/payments/new']);
+  }
+
+  viewDetail(tx: Transaction): void {
+    const dialogRef = this.dialog.open(TransactionDetailDialog, {
+      data: { transaction: tx },
+      width: '560px',
+      direction: 'rtl',
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result?.action === 'verify') {
+        this.verify(tx);
+      }
+    });
+  }
+
+  verify(tx: Transaction): void {
+    this.paymentService.verifyPayment(tx.authority).subscribe({
+      next: () => {
+        this.snack.open(this.translate.instant('payment.list.verifySuccess'), '', {
+          duration: 3000, direction: 'rtl',
+        });
+        this.loadTransactions();
+      },
+      error: (err) => {
+        const msg = err?.error?.message || this.translate.instant('payment.list.verifyError');
+        this.snack.open(msg, '', { duration: 5000, direction: 'rtl' });
+      }
+    });
+  }
+
+  copyLink(tx: Transaction): void {
+    if (tx.paymentUrl) {
+      navigator.clipboard.writeText(tx.paymentUrl).then(() => {
+        this.snack.open(this.translate.instant('payment.list.linkCopied'), '', {
+          duration: 2000, direction: 'rtl',
+        });
+      });
+    }
+  }
+}

@@ -122,10 +122,10 @@ export class OperationsService {
         break;
       case 'purchase':
         response = await mellatService.purchase(ctx, {
-          amount: num(payload['amount'], 0),
-          orderId: str(payload['orderId']),
-          description: str(payload['description']),
-          callbackUrl: str(payload['callbackUrl']),
+          amount: num(payload['amount'], 1000),
+          orderId: str(payload['orderId']) || String(Date.now()),
+          description: str(payload['description']) || 'خرید آزمایشی',
+          callbackUrl: str(payload['callbackUrl']) || 'https://example.com/callback',
           timeoutMs: num(payload['timeout'], 30000)
         });
         break;
@@ -157,6 +157,9 @@ export class OperationsService {
     const paymentUrl = operation === 'purchase' && response.result.token
       ? buildPaymentUrl(ctx.providerCode, response.result.token)
       : undefined;
+    if (operation === 'purchase') {
+      console.log(`[PAYMENT_URL] Token: ${response.result.token}, URL: ${paymentUrl ?? 'N/A'}, Status: ${response.result.status}`);
+    }
     recordHistory({
       gatewayId,
       gatewayName: ctx.gatewayName,

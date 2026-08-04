@@ -32,7 +32,8 @@ export class OperationsController {
       );
 
       // Enrich purchase operations with payment debug info
-      if (operation === 'purchase' && data.result.status === 'success' && data.result.token && actorId) {
+      // Payment link is shown even if the operation failed, as long as a token exists
+      if (operation === 'purchase' && data.result.token && actorId) {
         const gateway = await GatewayModel.findOne({ _id: req.params.id, deletedAt: { $exists: false } });
         if (gateway) {
           const debugContext: PaymentDebugContext = {
@@ -45,8 +46,10 @@ export class OperationsController {
             orderId: String(req.body.orderId ?? ''),
             callbackUrl: String(req.body.callbackUrl ?? ''),
             description: String(req.body.description ?? ''),
+            environment: gateway.environment,
           };
           const enriched = await paymentDebugService.enrichPaymentResponse(data, debugContext, actorId);
+          console.log(`[DEBUG_RESPONSE] Has debugResponse: ${!!enriched.debugResponse}, paymentUrl: ${enriched.debugResponse?.paymentUrl}`);
           if (enriched.debugResponse) {
             return sendSuccess(res, 200, 'عملیات اجرا شد.', {
               ...data,

@@ -32,6 +32,7 @@ export interface PaymentDebugContext {
   orderId: string;
   callbackUrl: string;
   description?: string;
+  environment: 'production' | 'sandbox';
 }
 
 /**
@@ -105,14 +106,15 @@ export class PaymentDebugService {
 
     const result = executionResponse.result;
     const token = result.token ?? '';
-    const environment = 'production'; // Could be derived from context
 
-    // Only enrich successful purchase operations
-    if (result.status !== 'success' || !token) {
+    // Only enrich purchase operations that have a token
+    if (!token) {
       return { response: executionResponse };
     }
 
-    const paymentUrl = buildPaymentUrl(context.providerCode, token, environment);
+    const paymentUrl = showPaymentUrl
+      ? buildPaymentUrl(context.providerCode, token, context.environment)
+      : undefined;
     const sandboxUrl = enableSandbox ? buildSandboxUrl(context.providerCode, token) : undefined;
 
     const debugResponse: PaymentDebugResponse = {
@@ -121,7 +123,7 @@ export class PaymentDebugService {
       gateway: context.providerCode.toUpperCase(),
       merchantCode: context.merchantCode,
       amount: context.amount,
-      paymentUrl,
+      paymentUrl: paymentUrl ?? '',
       sandboxUrl,
       expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 min expiry
     };
@@ -168,11 +170,8 @@ export class PaymentDebugService {
       success: true,
     });
 
-    // When dev mode is off, only expose the payment URL if showPaymentUrl is enabled
-    if (!devMode && !showPaymentUrl) {
-      return { response: executionResponse };
-    }
-
+    // Always return the payment URL. The debug section (request/response details)
+    // is only included when developer mode is enabled.
     return { response: executionResponse, debugResponse };
   }
 }

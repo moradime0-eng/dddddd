@@ -169,13 +169,17 @@ export class DeveloperSettings implements OnInit {
   private loadSettings(): void {
     this.http.get<{ data: { settings: Record<string, any> } }>('/api/settings').subscribe({
       next: (res) => {
-        const s = res.data.settings;
+        const s = res.data?.settings;
+        if (!s) return;
         this.developerMode.set(s['developerMode'] ?? false);
         this.paymentDebug.set(s['paymentDebug'] ?? false);
         this.showPaymentUrl.set(s['showPaymentUrl'] ?? false);
         this.showGatewayRequests.set(s['showGatewayRequests'] ?? false);
         this.showGatewayResponses.set(s['showGatewayResponses'] ?? false);
         this.enableSandboxViewer.set(s['enableSandboxViewer'] ?? false);
+      },
+      error: () => {
+        console.warn('Failed to load developer settings');
       },
     });
   }

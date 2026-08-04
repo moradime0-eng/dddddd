@@ -9,6 +9,7 @@ import {
 } from './gateway.model';
 import { RoutingRuleModel, RoutingRuleAttrs } from './routing-rule.model';
 import { getConfig } from '../../platform/config/config';
+import { encryptJSON, decryptJSON } from '../../platform/security/crypto';
 import { auditService } from '../audit/audit.service';
 
 function pad(n: number, width: number): string {
@@ -172,29 +173,52 @@ export class GatewayService {
   }
 
   async addTerminal(gatewayId: string, data: Partial<GatewayTerminalAttrs>, actorId: string) {
-    const terminal = await GatewayTerminalModel.create({
-      gatewayId,
-      terminalId: data.terminalId ?? '',
-      acceptorId: data.acceptorId ?? '',
-      merchantId: data.merchantId ?? '',
-      bankTerminalCode: data.bankTerminalCode ?? '',
-      psp: data.psp ?? '',
-      status: data.status ?? 'active',
-      priority: data.priority ?? 1,
-      weight: data.weight ?? 1,
-      dailyLimit: data.dailyLimit ?? 0,
-      successRate: data.successRate ?? 0,
-      responseTime: data.responseTime ?? 0,
-    });
-    await this.recountTerminals(gatewayId);
-    await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(gatewayId), metadata: { event: 'gateway_terminal_added', terminalId: (terminal as any).terminalId }, success: true });
-    return terminal;
+    if (!data.terminalId || !data.terminalId.trim()) {
+      throw new Error('TERMINAL_ID_REQUIRED');
+    }
+    // Provider-specific required credentials (Mellat today).
+    const creds = (data.credentials ?? {}) as Record<string, unknown>;
+    if (data.psp === 'mellat') {
+      if (!creds['username'] || !String(creds['username']).trim()) throw new Error('MELLAT_USERNAME_REQUIRED');
+      if (!creds['password'] || !String(creds['password']).trim()) throw new Error('MELLAT_PASSWORD_REQUIRED');
+    }
+    const credentials = data.credentials ? encryptJSON(data.credentials) : undefined;
+    try {
+      const terminal = await GatewayTerminalModel.create({
+        gatewayId,
+        terminalId: data.terminalId,
+        terminalName: data.terminalName ?? '',
+        acceptorId: data.acceptorId ?? '',
+        merchantId: data.merchantId ?? '',
+        bankTerminalCode: data.bankTerminalCode ?? '',
+        psp: data.psp ?? '',
+        status: data.status ?? 'active',
+        priority: data.priority ?? 1,
+        weight: data.weight ?? 1,
+        dailyLimit: data.dailyLimit ?? 0,
+        successRate: data.successRate ?? 0,
+        responseTime: data.responseTime ?? 0,
+        credentials,
+        config: data.config ?? {},
+      });
+      await this.recountTerminals(gatewayId);
+      await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(gatewayId), metadata: { event: 'gateway_terminal_added', terminalId: (terminal as any).terminalId }, success: true });
+      return terminal;
+    } catch (err) {
+      if ((err as any).name === 'ValidationError') {
+        const fields = Object.keys((err as any).errors ?? {}).join('، ');
+        throw new Error(`TERMINAL_VALIDATION_FAILED:${fields}`);
+      }
+      throw err;
+    }
   }
 
   async updateTerminal(gatewayId: string, terminalId: string, data: Partial<GatewayTerminalAttrs>, actorId: string) {
+    const set: Record<string, unknown> = { ...data };
+    if (data.credentials) set.credentials = encryptJSON(data.credentials);
     const updated = await GatewayTerminalModel.findOneAndUpdate(
       { _id: terminalId, gatewayId, deletedAt: { $exists: false } },
-      { $set: { ...data } },
+      { $set: set },
       { new: true },
     );
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(gatewayId), metadata: { event: 'gateway_terminal_updated' }, success: true });
@@ -318,6 +342,98 @@ export class GatewayService {
       peakHours: Array.from({ length: 24 }, (_, h) => ({ hour: h, count: Math.round(20 + 80 * Math.sin((h / 24) * Math.PI)) })),
       successRate: doc.successRate,
     };
+  }
+
+  /**
+   * Test connection to a gateway.
+   * Sandbox mode: always succeeds (dummy driver).
+   * Production mode: attempts a real API call using the gateway's driver.
+   */
+  async testConnection(gatewayId: string): Promise<{ success: boolean; message: string; details?: any }> {
+    const gateway = await GatewayModel.findOne({ _id: gatewayId, deletedAt: { $exists: false } });
+    if (!gateway) {
+      return { success: false, message: 'درگاه یافت نشد.' };
+    }
+
+    // Sandbox mode — always succeeds (dummy driver)
+    if (gateway.environment === 'sandbox') {
+      await auditService.record({
+        action: 'security_event',
+        actor: new Types.ObjectId(),
+        target: gateway._id as Types.ObjectId,
+        metadata: { event: 'gateway_test_connection', mode: 'sandbox', success: true },
+        success: true,
+      });
+      return {
+        success: true,
+        message: 'اتصال موفق (حالت آزمایشی). درگاه در حالت sandbox فعال است.',
+        details: { mode: 'sandbox', provider: gateway.providerCode, driver: 'dummy' },
+      };
+    }
+
+    // Production mode — attempt real connection
+    let credentials: Record<string, any> = {};
+    if (gateway.terminalIds?.length) {
+      const terminal = await GatewayTerminalModel.findOne({
+        gatewayId: String(gateway._id),
+        status: 'active',
+      });
+      if (terminal?.credentials) {
+        const decrypted = decryptJSON<Record<string, any>>(terminal.credentials);
+        if (decrypted) credentials = decrypted;
+      }
+    }
+
+    const cfg = getConfig();
+    const { createDriver } = await import('../payment/drivers/index.js');
+    const driver = createDriver({
+      providerCode: gateway.providerCode,
+      environment: gateway.environment,
+      credentials,
+      baseUrl: `http://localhost:${cfg.server?.port ?? 3000}`,
+    });
+
+    try {
+      const result = await driver.verifyPayment({ authority: 'TEST-CONNECTION', amount: 1000 });
+
+      await auditService.record({
+        action: 'security_event',
+        actor: new Types.ObjectId(),
+        target: gateway._id as Types.ObjectId,
+        metadata: { event: 'gateway_test_connection', mode: 'production', success: result.success, message: result.message },
+        success: result.success,
+      });
+
+      if (result.success) {
+        return {
+          success: true,
+          message: 'اتصال موفق. درگاه پرداخت فعال و قابل استفاده است.',
+          details: { mode: 'production', provider: gateway.providerCode, driver: gateway.providerCode },
+        };
+      }
+
+      return {
+        success: false,
+        message: `اتصال ناموفق: ${result.message ?? 'خطا در اتصال به درگاه پرداخت.'}`,
+        details: { mode: 'production', provider: gateway.providerCode, error: result.message },
+      };
+    } catch (error) {
+      const errMsg = (error as Error).message ?? 'خطای غیرمنتظره در اتصال به درگاه.';
+
+      await auditService.record({
+        action: 'security_event',
+        actor: new Types.ObjectId(),
+        target: gateway._id as Types.ObjectId,
+        metadata: { event: 'gateway_test_connection', mode: 'production', success: false, error: errMsg },
+        success: false,
+      });
+
+      return {
+        success: false,
+        message: `اتصال ناموفق: ${errMsg}`,
+        details: { mode: 'production', provider: gateway.providerCode, error: errMsg },
+      };
+    }
   }
 
   // Dashboard summary (synthesized aggregates)

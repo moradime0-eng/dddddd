@@ -66,6 +66,7 @@ export const terminalValidators = {
   create: [
     param('id').isString().notEmpty(),
     body('terminalId').isString().trim().notEmpty(),
+    body('terminalName').optional().isString().trim(),
     body('acceptorId').optional().isString().trim(),
     body('merchantId').optional().isString().trim(),
     body('bankTerminalCode').optional().isString().trim(),
@@ -74,9 +75,41 @@ export const terminalValidators = {
     body('priority').optional().isInt({ min: 0 }),
     body('weight').optional().isInt({ min: 0 }),
     body('dailyLimit').optional().isNumeric(),
+    body('credentials').optional().isObject(),
+    body('config').optional().isObject(),
   ],
   update: [param('id').isString().notEmpty(), param('terminalId').isString().notEmpty()],
   remove: [param('id').isString().notEmpty(), param('terminalId').isString().notEmpty()],
+};
+
+export const operationsValidators = {
+  catalog: [param('id').isString().notEmpty()],
+  execute: [
+    param('id').isString().notEmpty(),
+    param('operation').isString().notEmpty(),
+    body('terminalId').optional().isString().trim(),
+    body('terminal_id').optional().isString().trim(),
+    body('amount').optional().isNumeric(),
+    body('orderId').optional().isString().trim(),
+    body('authority').optional().isString().trim(),
+    body('referenceNumber').optional().isString().trim(),
+    body('transactionId').optional().isString().trim(),
+    body('description').optional().isString().trim(),
+    body('callbackUrl').optional().isString().trim(),
+    body('timeout').optional().isInt({ min: 0 }),
+    body('advancedPayload').optional(),
+  ],
+  history: [
+    param('id').isString().notEmpty(),
+    query('terminalId').optional().isString().trim(),
+    query('operation').optional().isString().trim(),
+    query('result').optional().isIn(['success', 'failed', 'warning']),
+    query('q').optional().isString().trim(),
+    query('page').optional().toInt().isInt({ min: 1 }),
+    query('pageSize').optional().toInt().isInt({ min: 1, max: 100 }),
+  ],
+  health: [param('id').isString().notEmpty()],
+  logs: [param('id').isString().notEmpty()],
 };
 
 export const routingValidators = {

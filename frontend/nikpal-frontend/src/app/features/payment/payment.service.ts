@@ -86,16 +86,26 @@ export class PaymentService {
     pageSize?: number;
     merchantId?: string;
     gatewayId?: string;
+    terminalId?: string;
     status?: string;
     authority?: string;
+    amountMin?: number;
+    amountMax?: number;
+    from?: string;
+    to?: string;
   }): Observable<{ data: TransactionListResponse }> {
     const queryParams: any = {};
     if (params.page) queryParams.page = params.page;
     if (params.pageSize) queryParams.pageSize = params.pageSize;
     if (params.merchantId) queryParams.merchantId = params.merchantId;
     if (params.gatewayId) queryParams.gatewayId = params.gatewayId;
+    if (params.terminalId) queryParams.terminalId = params.terminalId;
     if (params.status) queryParams.status = params.status;
     if (params.authority) queryParams.authority = params.authority;
+    if (params.amountMin !== undefined) queryParams.amountMin = params.amountMin;
+    if (params.amountMax !== undefined) queryParams.amountMax = params.amountMax;
+    if (params.from) queryParams.from = params.from;
+    if (params.to) queryParams.to = params.to;
 
     return this.http.get<{ data: TransactionListResponse }>(`${this.baseUrl}/transactions`, { params: queryParams });
   }

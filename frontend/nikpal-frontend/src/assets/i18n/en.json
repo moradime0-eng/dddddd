@@ -89,6 +89,16 @@
       "title": "Transactions",
       "newPayment": "New Payment",
       "searchAuthority": "Search Authority",
+      "merchantFilter": "Merchant",
+      "allMerchants": "All Merchants",
+      "gatewayFilter": "Gateway",
+      "terminalFilter": "Terminal",
+      "allGateways": "All Gateways",
+      "allTerminals": "All Terminals",
+      "amountMin": "Min amount",
+      "amountMax": "Max amount",
+      "fromDate": "From date",
+      "toDate": "To date",
       "statusFilter": "Status",
       "allStatuses": "All Statuses",
       "colAuthority": "Authority",
@@ -987,6 +997,103 @@
         "health": "Health",
         "logs": "Logs"
       }
+    }
+  },
+  "settings": {
+    "title": "System Settings",
+    "saved": "Settings saved successfully.",
+    "saveError": "Error saving settings.",
+    "settlement": {
+      "title": "Settlement Configuration",
+      "info": "Configure the automatic daily settlement schedule. You can always run settlement manually at any time.",
+      "enabled": "Enable Automatic Settlement",
+      "enabledHint": "When disabled, settlement will not run automatically.",
+      "time": "Settlement Time",
+      "timezone": "Timezone"
+    },
+    "general": {
+      "title": "General Settings",
+      "language": "Default Language",
+      "currency": "Currency",
+      "maintenance": "Maintenance Mode",
+      "maintenanceHint": "When enabled, users will be redirected to a maintenance page.",
+      "developerMode": "Developer Mode",
+      "developerModeHint": "Show additional information for developers."
+    }
+  },
+  "settlement": {
+    "status": {
+      "PREPARED": "Prepared",
+      "PROCESSING": "Processing",
+      "SETTLED": "Settled",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled"
+    },
+    "page": {
+      "title": "Settlement",
+      "runNow": "Run Today's Settlement",
+      "prepared": "Prepared",
+      "processing": "Processing",
+      "settledToday": "Settled Today",
+      "pendingAmount": "Pending Amount",
+      "merchantFilter": "Merchant",
+      "statusFilter": "Status",
+      "allStatuses": "All Statuses",
+      "dateFrom": "From Date",
+      "dateTo": "To Date",
+      "empty": "No settlement batches found.",
+      "colMerchant": "Merchant",
+      "colDate": "Date",
+      "colAmount": "Amount",
+      "colTxCount": "Transactions",
+      "colStatus": "Status",
+      "colCreatedAt": "Created",
+      "colSettledAt": "Settled At",
+      "colRef": "Reference",
+      "confirmBtn": "Confirm Settlement",
+      "viewDetails": "View Details",
+      "markFailed": "Mark Failed",
+      "alreadyPrepared": "Settlement already prepared for this date.",
+      "runSuccess": "{{count}} settlement batches created.",
+      "runError": "Error running settlement.",
+      "confirmSuccess": "Settlement confirmed successfully.",
+      "confirmError": "Error confirming settlement.",
+      "failSuccess": "Settlement marked as failed.",
+      "failError": "Error marking settlement as failed."
+    },
+    "confirm": {
+      "title": "Confirm Settlement",
+      "merchant": "Merchant",
+      "amount": "Amount",
+      "txCount": "Transactions",
+      "date": "Date",
+      "refLabel": "Reference Number (Optional)",
+      "refPlaceholder": "Bank reference number",
+      "question": "Have you completed the manual bank transfer for this amount?",
+      "confirmBtn": "Confirm",
+      "cancel": "Cancel"
+    },
+    "fail": {
+      "title": "Mark as Failed",
+      "merchant": "Merchant",
+      "amount": "Amount",
+      "reasonLabel": "Failure Reason",
+      "reasonPlaceholder": "Enter the reason for failure...",
+      "confirmBtn": "Mark Failed",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "title": "Settlement Details",
+      "merchant": "Merchant",
+      "date": "Date",
+      "amount": "Amount",
+      "txCount": "Transactions",
+      "status": "Status",
+      "ref": "Reference Number",
+      "failureReason": "Failure Reason",
+      "createdAt": "Created At",
+      "processingAt": "Processing Started",
+      "settledAt": "Settled At"
     }
   }
 }

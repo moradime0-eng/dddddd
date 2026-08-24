@@ -343,8 +343,11 @@ export class PaymentCreate implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
+        console.error('Payment request failed:', err);
+        if (err.error) console.error('Server error body:', err.error);
+        if (err.error?.errors) console.error('Server validation/errors:', err.error.errors);
         const msg = err?.error?.message || this.translate.instant('payment.create.error');
-        this.snack.open(msg, '', { duration: 5000, direction: 'rtl' });
+        this.snack.open(msg, '', { duration: 8000, direction: 'rtl' });
       }
     });
   }

@@ -53,6 +53,10 @@ export interface GatewayTerminal {
   successRate: number;
   responseTime: number;
   createdAt: string;
+  /** Decrypted credentials returned by the backend for edit mode. */
+  username?: string;
+  password?: string;
+  environment?: string;
 }
 
 export interface GatewayDto {

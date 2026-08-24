@@ -89,6 +89,16 @@
       "title": "تراکنش‌ها",
       "newPayment": "پرداخت جدید",
       "searchAuthority": "جستجوی شناسه",
+      "merchantFilter": "پذیرنده",
+      "allMerchants": "همه پذیرندگان",
+      "gatewayFilter": "درگاه",
+      "terminalFilter": "پایانه",
+      "allGateways": "همه درگاه‌ها",
+      "allTerminals": "همه پایانه‌ها",
+      "amountMin": "حداقل مبلغ",
+      "amountMax": "حداکثر مبلغ",
+      "fromDate": "از تاریخ",
+      "toDate": "تا تاریخ",
       "statusFilter": "وضعیت",
       "allStatuses": "همه وضعیت‌ها",
       "colAuthority": "شناسه",
@@ -985,6 +995,103 @@
         "health": "سلامت",
         "logs": "لاگ‌ها"
       }
+    }
+  },
+  "settings": {
+    "title": "تنظیمات سیستم",
+    "saved": "تنظیمات با موفقیت ذخیره شد.",
+    "saveError": "خطا در ذخیره تنظیمات.",
+    "settlement": {
+      "title": "تنظیمات تسویه حساب",
+      "info": "زمان اجرای خودکار تسویه روزانه را در این بخش تنظیم کنید. در هر زمان می‌توانید تسویه را به صورت دستی اجرا کنید.",
+      "enabled": "فعال‌سازی تسویه خودکار",
+      "enabledHint": "در صورت غیرفعال بودن، تسویه به صورت خودکار اجرا نمی‌شود.",
+      "time": "ساعت اجرای تسویه",
+      "timezone": "منطقه زمانی"
+    },
+    "general": {
+      "title": "تنظیمات عمومی",
+      "language": "زبان پیش‌فرض",
+      "currency": "واحد پول",
+      "maintenance": "حالت تعمیرات",
+      "maintenanceHint": "در صورت فعال بودن، کاربران به صفحه تعمیرات هدایت می‌شوند.",
+      "developerMode": "حالت توسعه‌دهنده",
+      "developerModeHint": "نمایش اطلاعات اضافی برای توسعه‌دهندگان."
+    }
+  },
+  "settlement": {
+    "status": {
+      "PREPARED": "آماده تسویه",
+      "PROCESSING": "در حال تسویه",
+      "SETTLED": "تسویه شده",
+      "FAILED": "ناموفق",
+      "CANCELLED": "لغو شده"
+    },
+    "page": {
+      "title": "تسویه حساب",
+      "runNow": "اجرای تسویه امروز",
+      "prepared": "آماده تسویه",
+      "processing": "در حال تسویه",
+      "settledToday": "تسویه شده امروز",
+      "pendingAmount": "مبلغ قابل تسویه",
+      "merchantFilter": "پذیرنده",
+      "statusFilter": "وضعیت",
+      "allStatuses": "همه وضعیت‌ها",
+      "dateFrom": "از تاریخ",
+      "dateTo": "تا تاریخ",
+      "empty": "دسته تسویه‌ای یافت نشد.",
+      "colMerchant": "پذیرنده",
+      "colDate": "تاریخ",
+      "colAmount": "مبلغ",
+      "colTxCount": "تعداد تراکنش",
+      "colStatus": "وضعیت",
+      "colCreatedAt": "تاریخ ایجاد",
+      "colSettledAt": "تاریخ تسویه",
+      "colRef": "شماره پیگیری",
+      "confirmBtn": "تسویه انجام شد",
+      "viewDetails": "مشاهده جزئیات",
+      "markFailed": "تسویه ناموفق",
+      "alreadyPrepared": "تسویه قبلاً برای این تاریخ آماده شده است.",
+      "runSuccess": "{{count}} دسته تسویه ایجاد شد.",
+      "runError": "خطا در اجرای تسویه.",
+      "confirmSuccess": "تسویه با موفقیت تایید شد.",
+      "confirmError": "خطا در تایید تسویه.",
+      "failSuccess": "تسویه ناموفق ثبت شد.",
+      "failError": "خطا در ثبت تسویه ناموفق."
+    },
+    "confirm": {
+      "title": "تأیید تسویه",
+      "merchant": "پذیرنده",
+      "amount": "مبلغ",
+      "txCount": "تعداد تراکنش",
+      "date": "تاریخ",
+      "refLabel": "شماره پیگیری (اختیاری)",
+      "refPlaceholder": "شماره پیگیری بانکی",
+      "question": "آیا تسویه این مبلغ را به صورت دستی انجام داده‌اید؟",
+      "confirmBtn": "تأیید تسویه",
+      "cancel": "انصراف"
+    },
+    "fail": {
+      "title": "تسویه ناموفق",
+      "merchant": "پذیرنده",
+      "amount": "مبلغ",
+      "reasonLabel": "دلیل ناموفقی",
+      "reasonPlaceholder": "دلیل ناموفقی تسویه را وارد کنید...",
+      "confirmBtn": "ثبت ناموفق",
+      "cancel": "انصراف"
+    },
+    "detail": {
+      "title": "جزئیات تسویه",
+      "merchant": "پذیرنده",
+      "date": "تاریخ",
+      "amount": "مبلغ",
+      "txCount": "تعداد تراکنش",
+      "status": "وضعیت",
+      "ref": "شماره پیگیری",
+      "failureReason": "دلیل ناموفقی",
+      "createdAt": "زمان ایجاد",
+      "processingAt": "زمان شروع تسویه",
+      "settledAt": "زمان نهایی شدن"
     }
   }
 }

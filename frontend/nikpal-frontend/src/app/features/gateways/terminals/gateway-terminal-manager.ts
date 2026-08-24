@@ -166,7 +166,21 @@ export class GatewayTerminalManager {
 
   /** Cast terminal to Record for the config form's model input. */
   asRecord(t: GatewayTerminal): Record<string, unknown> {
-    return { ...t } as Record<string, unknown>;
+    return {
+      ...t,
+      terminalId: t.terminalId,
+      terminalName: t.terminalName,
+      username: t.username ?? '',
+      password: t.password ?? '',
+      environment: t.environment ?? 'production',
+      status: t.status,
+      priority: t.priority,
+      weight: t.weight,
+      dailyLimit: t.dailyLimit,
+      acceptorId: t.acceptorId,
+      merchantId: t.merchantId,
+      bankTerminalCode: t.bankTerminalCode,
+    } as Record<string, unknown>;
   }
 
   save(cfg: TerminalConfigForm): void {

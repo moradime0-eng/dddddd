@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -16,7 +16,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { PaymentService, Transaction } from '../payment/payment.service';
+import { PaymentService, Transaction, GatewayWithTerminals } from '../payment/payment.service';
 import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
 
 @Component({
@@ -43,7 +43,11 @@ import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
       display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;
     }
     .filters-bar mat-form-field { min-width: 160px; }
+    .filters-bar mat-form-field.wide { min-width: 240px; }
+    .filters-bar .range-field { max-width: 160px; }
     .search-field { min-width: 240px !important; }
+
+    .multiselect-field { min-width: 220px; }
 
     .table-card { border-radius: 16px; overflow: hidden; }
     table { width: 100%; direction: rtl; }
@@ -89,12 +93,77 @@ import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
 
     <!-- Filters -->
     <div class="filters-bar">
-      <mat-form-field appearance="outline" class="search-field">
+      <mat-form-field appearance="outline" class="search-field wide">
         <mat-label>{{ 'payment.list.searchAuthority' | translate }}</mat-label>
         <input matInput [(ngModel)]="searchAuthority" (keyup.enter)="applyFilters()" placeholder="شناسه تراکنش..." />
         <button mat-icon-button matSuffix (click)="applyFilters()" [matTooltip]="'common.search' | translate">
           <mat-icon>search</mat-icon>
         </button>
+      </mat-form-field>
+
+      <!-- Merchant multiselect with search -->
+      <mat-form-field appearance="outline" class="multiselect-field">
+        <mat-label>{{ 'payment.list.merchantFilter' | translate }}</mat-label>
+        <mat-select [(ngModel)]="selectedMerchantIds" multiple (selectionChange)="onMerchantFilterChange()" [compareWith]="compareById" panelWidth="300px">
+          <mat-option disabled class="search-in-panel">
+            <input matInput placeholder="جستجو..." [(ngModel)]="merchantSearch" (ngModelChange)="onMerchantSearchChange()" (click)="$event.stopPropagation()" style="width:100%;padding:6px 8px;border:1px solid #e2e8f0;border-radius:6px;font-size:0.85rem;direction:rtl" />
+          </mat-option>
+          @for (m of filteredMerchants(); track m.merchantId) {
+            <mat-option [value]="m.merchantId">
+              {{ m.businessName }} <span style="font-size:0.7rem;color:#94a3b8;margin-inline-start:4px">({{ m.code }})</span>
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <!-- Gateway multiselect with search -->
+      <mat-form-field appearance="outline" class="multiselect-field">
+        <mat-label>{{ 'payment.list.gatewayFilter' | translate }}</mat-label>
+        <mat-select [(ngModel)]="selectedGatewayIds" multiple (selectionChange)="onGatewayFilterChange()" [compareWith]="compareById" panelWidth="300px">
+          <mat-option disabled class="search-in-panel">
+            <input matInput placeholder="جستجو..." [(ngModel)]="gatewaySearch" (ngModelChange)="onGatewaySearchChange()" (click)="$event.stopPropagation()" style="width:100%;padding:6px 8px;border:1px solid #e2e8f0;border-radius:6px;font-size:0.85rem;direction:rtl" />
+          </mat-option>
+          @for (g of filteredGateways(); track g.gatewayId) {
+            <mat-option [value]="g.gatewayId">
+              {{ g.displayName }} <span style="font-size:0.7rem;color:#94a3b8;margin-inline-start:4px">({{ g.providerCode }})</span>
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <!-- Terminal multiselect with search -->
+      <mat-form-field appearance="outline" class="multiselect-field">
+        <mat-label>{{ 'payment.list.terminalFilter' | translate }}</mat-label>
+        <mat-select [(ngModel)]="selectedTerminalIds" multiple (selectionChange)="onTerminalFilterChange()" [compareWith]="compareById" panelWidth="300px">
+          <mat-option disabled class="search-in-panel">
+            <input matInput placeholder="جستجو..." [(ngModel)]="terminalSearch" (ngModelChange)="onTerminalSearchChange()" (click)="$event.stopPropagation()" style="width:100%;padding:6px 8px;border:1px solid #e2e8f0;border-radius:6px;font-size:0.85rem;direction:rtl" />
+          </mat-option>
+          @for (t of filteredTerminals(); track t.terminalId) {
+            <mat-option [value]="t.terminalId">
+              {{ t.terminalName || t.terminalNumber }} <span style="font-size:0.7rem;color:#94a3b8;margin-inline-start:4px">({{ t.gatewayDisplayName }})</span>
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="range-field">
+        <mat-label>{{ 'payment.list.amountMin' | translate }}</mat-label>
+        <input matInput type="number" [(ngModel)]="filterAmountMin" (keyup.enter)="applyFilters()" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="range-field">
+        <mat-label>{{ 'payment.list.amountMax' | translate }}</mat-label>
+        <input matInput type="number" [(ngModel)]="filterAmountMax" (keyup.enter)="applyFilters()" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="range-field">
+        <mat-label>{{ 'payment.list.fromDate' | translate }}</mat-label>
+        <input matInput type="date" [(ngModel)]="filterFrom" (change)="applyFilters()" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="range-field">
+        <mat-label>{{ 'payment.list.toDate' | translate }}</mat-label>
+        <input matInput type="date" [(ngModel)]="filterTo" (change)="applyFilters()" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -164,7 +233,7 @@ import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
 
           <ng-container matColumnDef="gatewayId">
             <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colGateway' | translate }}</th>
-            <td mat-cell *matCellDef="let tx">{{ tx.gatewayId }}</td>
+            <td mat-cell *matCellDef="let tx">{{ getGatewayName(tx.gatewayId) }}</td>
           </ng-container>
 
           <ng-container matColumnDef="amount">
@@ -236,11 +305,131 @@ export class Transactions implements OnInit {
   pageSize = signal(20);
   loading = signal(true);
 
+  // Gateway & terminal dropdown data
+  allGateways = signal<GatewayWithTerminals[]>([]);
+  selectedGatewayIds: string[] = [];
+  selectedTerminalIds: string[] = [];
+  gatewaySearch = '';
+  terminalSearch = '';
+
+  // Merchant dropdown data
+  allMerchants = signal<{ merchantId: string; businessName: string; code: string }[]>([]);
+  selectedMerchantIds: string[] = [];
+  merchantSearch = '';
+
+  /** Derived: flat list of terminal options from the selected gateways (or all if none selected). */
+  readonly terminalOptions = computed(() => {
+    const gateways = this.selectedGatewayIds.length > 0
+      ? this.allGateways().filter(g => this.selectedGatewayIds.includes(g.gatewayId))
+      : this.allGateways();
+    const options: { terminalId: string; terminalName: string; terminalNumber: string; gatewayDisplayName: string }[] = [];
+    for (const g of gateways) {
+      for (const t of g.terminals) {
+        options.push({
+          terminalId: t._id,
+          gatewayDisplayName: g.displayName,
+          terminalName: t.terminalName,
+          terminalNumber: t.terminalId,
+        });
+      }
+    }
+    return options;
+  });
+
+  /** Filtered gateways based on search text */
+  readonly filteredGateways = computed(() => {
+    const q = this.gatewaySearch.toLowerCase();
+    if (!q) return this.allGateways();
+    return this.allGateways().filter(g =>
+      g.displayName.toLowerCase().includes(q) || g.providerCode.toLowerCase().includes(q)
+    );
+  });
+
+  /** Filtered terminals based on search text */
+  readonly filteredTerminals = computed(() => {
+    const q = this.terminalSearch.toLowerCase();
+    const opts = this.terminalOptions();
+    if (!q) return opts;
+    return opts.filter(t =>
+      t.terminalName.toLowerCase().includes(q) ||
+      t.terminalNumber.toLowerCase().includes(q) ||
+      t.gatewayDisplayName.toLowerCase().includes(q)
+    );
+  });
+
+  readonly allGatewaysSelected = computed(() =>
+    this.filteredGateways().length > 0 && this.filteredGateways().every(g => this.selectedGatewayIds.includes(g.gatewayId))
+  );
+
+  readonly allTerminalsSelected = computed(() =>
+    this.filteredTerminals().length > 0 && this.filteredTerminals().every(t => this.selectedTerminalIds.includes(t.terminalId))
+  );
+
   searchAuthority = '';
+  filterAmountMin: number | null = null;
+  filterAmountMax: number | null = null;
+  filterFrom = '';
+  filterTo = '';
   filterStatus = '';
 
   ngOnInit(): void {
+    this.loadGateways();
+    this.loadMerchants();
     this.loadTransactions();
+  }
+
+  loadGateways(): void {
+    this.paymentService.listGateways().subscribe({
+      next: (res) => this.allGateways.set(res.data),
+      error: () => {},
+    });
+  }
+
+  loadMerchants(): void {
+    this.paymentService.listMerchants().subscribe({
+      next: (res) => this.allMerchants.set(res.data),
+      error: () => {},
+    });
+  }
+
+  /** Filtered merchants based on search text */
+  readonly filteredMerchants = computed(() => {
+    const q = this.merchantSearch.toLowerCase();
+    if (!q) return this.allMerchants();
+    return this.allMerchants().filter(m =>
+      m.businessName.toLowerCase().includes(q) || m.code.toLowerCase().includes(q) || m.merchantId.toLowerCase().includes(q)
+    );
+  });
+
+  getGatewayName(gatewayId: string): string {
+    const g = this.allGateways().find(x => x.gatewayId === gatewayId);
+    return g?.displayName ?? gatewayId;
+  }
+
+  compareById(a: string, b: string): boolean { return a === b; }
+
+  // ── Merchant filter helpers ──
+  onMerchantSearchChange(): void { /* reactive via computed */ }
+
+  onMerchantFilterChange(): void {
+    this.applyFilters();
+  }
+
+  // ── Gateway filter helpers ──
+  onGatewaySearchChange(): void { /* reactive via computed */ }
+
+  onGatewayFilterChange(): void {
+    // When gateway selection changes, prune terminal selection to only terminals that still belong to selected gateways
+    const validTerminalIds = new Set(this.terminalOptions().map(t => t.terminalId));
+    this.selectedTerminalIds = this.selectedTerminalIds.filter(id => validTerminalIds.has(id));
+    this.applyFilters();
+  }
+
+  // ── Terminal filter helpers ──
+  onTerminalSearchChange(): void { /* reactive via computed */ }
+
+  onTerminalFilterChange(): void {
+    this.applyFilters();
   }
 
   loadTransactions(): void {
@@ -250,6 +439,13 @@ export class Transactions implements OnInit {
       pageSize: this.pageSize(),
       status: this.filterStatus || undefined,
       authority: this.searchAuthority || undefined,
+      merchantId: this.selectedMerchantIds.length > 0 ? this.selectedMerchantIds.join(',') : undefined,
+      gatewayId: this.selectedGatewayIds.length > 0 ? this.selectedGatewayIds.join(',') : undefined,
+      terminalId: this.selectedTerminalIds.length > 0 ? this.selectedTerminalIds.join(',') : undefined,
+      amountMin: this.filterAmountMin ?? undefined,
+      amountMax: this.filterAmountMax ?? undefined,
+      from: this.filterFrom || undefined,
+      to: this.filterTo || undefined,
     }).subscribe({
       next: (res) => {
         this.transactions.set(res.data.items);
@@ -282,6 +478,16 @@ export class Transactions implements OnInit {
 
   resetFilters(): void {
     this.searchAuthority = '';
+    this.selectedMerchantIds = [];
+    this.merchantSearch = '';
+    this.selectedGatewayIds = [];
+    this.selectedTerminalIds = [];
+    this.gatewaySearch = '';
+    this.terminalSearch = '';
+    this.filterAmountMin = null;
+    this.filterAmountMax = null;
+    this.filterFrom = '';
+    this.filterTo = '';
     this.filterStatus = '';
     this.page.set(1);
     this.loadTransactions();

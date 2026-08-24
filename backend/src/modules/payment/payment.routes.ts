@@ -24,13 +24,13 @@ paymentRouter.post(
   [
     body('merchantId').notEmpty().withMessage('شناسه پذیرنده الزامی است.'),
     body('amount').isNumeric().withMessage('مبلغ باید عدد باشد.'),
-    body('callbackUrl').isURL().withMessage('آدرس callback معتبر نیست.'),
+    body('callbackUrl').isURL({ require_tld: false }).withMessage('آدرس callback معتبر نیست.'),
     body('description').optional().isString(),
     body('terminalId').optional().isString().trim(),
     body('sandbox').optional().isBoolean(),
   ],
   validateRequest,
-  (req: Request, res: Response) => paymentController.requestPayment(req, res)
+  asyncHandler((req: Request, res: Response) => paymentController.requestPayment(req, res))
 );
 
 // GET /payment/callback — public, no auth

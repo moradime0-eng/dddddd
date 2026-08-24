@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { validationResult, ValidationError } from 'express-validator';
 import { sendError } from './api-response';
+import { appLog } from '../platform/logging/logger';
 
 const FIELD_LABELS: Record<string, string> = {
   name: 'نام درگاه',
@@ -54,6 +55,7 @@ export function validateRequest(req: Request, res: Response, next: NextFunction)
     const errors = result.array();
     const decorated = errors.map((e) => ({ ...e, msg: toReadableMessage(e) }));
     const firstMsg = decorated[0]?.msg || 'داده‌های ارسالی معتبر نیستند.';
+    appLog.warn('Validation failed', { path: req.path, body: req.body, errors: decorated });
     sendError(res, 422, firstMsg, decorated);
     return;
   }

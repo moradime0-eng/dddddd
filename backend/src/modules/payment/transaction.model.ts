@@ -1,6 +1,7 @@
 import { Schema, model, HydratedDocument } from 'mongoose';
 
 export type TransactionStatus = 'CREATED' | 'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELED' | 'VERIFIED';
+export type SettlementStatus = 'UNSETTLED' | 'SETTLING' | 'SETTLED';
 
 export interface TransactionAttrs {
   merchantId: string;
@@ -9,6 +10,8 @@ export interface TransactionAttrs {
   authority: string;
   amount: number;
   status: TransactionStatus;
+  settlementStatus: SettlementStatus;
+  settlementBatchId?: string;
   paymentUrl?: string;
   callbackUrl: string;
   description?: string;
@@ -32,6 +35,13 @@ const transactionSchema = new Schema<TransactionAttrs>(
       default: 'CREATED',
       index: true,
     },
+    settlementStatus: {
+      type: String,
+      enum: ['UNSETTLED', 'SETTLING', 'SETTLED'],
+      default: 'UNSETTLED',
+      index: true,
+    },
+    settlementBatchId: { type: String, index: true },
     paymentUrl: { type: String },
     callbackUrl: { type: String, required: true },
     description: { type: String },
@@ -41,5 +51,10 @@ const transactionSchema = new Schema<TransactionAttrs>(
   },
   { timestamps: true }
 );
+
+// Compound indexes for settlement queries
+transactionSchema.index({ settlementStatus: 1, createdAt: 1 });
+transactionSchema.index({ merchantId: 1, settlementStatus: 1 });
+transactionSchema.index({ settlementBatchId: 1 });
 
 export const TransactionModel = model<TransactionAttrs>('Transaction', transactionSchema);

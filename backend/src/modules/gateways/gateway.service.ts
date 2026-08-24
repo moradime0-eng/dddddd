@@ -169,7 +169,18 @@ export class GatewayService {
 
   // Terminals
   async listTerminals(gatewayId: string) {
-    return GatewayTerminalModel.find({ gatewayId, deletedAt: { $exists: false } }).lean();
+    const terminals = await GatewayTerminalModel.find({ gatewayId, deletedAt: { $exists: false } }).lean();
+    return terminals.map((t) => {
+      const doc: any = { ...t };
+      if (doc.credentials) {
+        const decrypted = decryptJSON<Record<string, unknown>>(doc.credentials);
+        if (decrypted) {
+          // Spread decrypted credentials into the top level so the frontend form can populate them
+          Object.assign(doc, decrypted);
+        }
+      }
+      return doc;
+    });
   }
 
   async addTerminal(gatewayId: string, data: Partial<GatewayTerminalAttrs>, actorId: string) {

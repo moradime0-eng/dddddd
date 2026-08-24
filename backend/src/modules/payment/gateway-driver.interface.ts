@@ -10,6 +10,7 @@ export interface CreatePaymentResult {
   paymentUrl: string;
   token?: string;
   message?: string;
+  details?: unknown;
 }
 
 export interface VerifyPaymentInput {

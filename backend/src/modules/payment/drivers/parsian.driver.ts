@@ -98,7 +98,16 @@ export class ParsianDriver implements GatewayDriver {
       return { success: true, paymentUrl, token, message: 'درخواست پرداخت با موفقیت ایجاد شد.' };
     }
 
-    return { success: false, paymentUrl: '', message: `خطای Parsian: ${status}` };
+    return {
+      success: false,
+      paymentUrl: '',
+      message: `خطای Parsian: ${status}`,
+      details: {
+        providerCode: 'parsian',
+        statusCode: status,
+        rawResponse: res.xml,
+      },
+    };
   }
 
   async verifyPayment(input: VerifyPaymentInput): Promise<VerifyPaymentResult> {

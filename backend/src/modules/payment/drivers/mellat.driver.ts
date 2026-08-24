@@ -32,7 +32,9 @@ function soapEnvelope(method: string, body: string): string {
 }
 
 function extractTag(xml: string, tag: string): string | null {
-  const m = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
+  // Match <return>...</return> or <ns:return>...</ns:return> — any namespace prefix
+  const re = new RegExp(`<[^>]*\\b${tag}\\b[^>]*>([\\s\\S]*?)</[^>]*\\b${tag}\\b[^>]*>`, 'i');
+  const m = xml.match(re);
   return m ? m[1].trim() : null;
 }
 
@@ -79,6 +81,33 @@ function localTime(): string {
   return `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+let orderIdCounter = 1000;
+
+function generateNumericOrderId(): string {
+  orderIdCounter++;
+  return String(orderIdCounter);
+}
+
+/**
+ * Parses the raw <return> value from a Mellat SOAP response.
+ *
+ * Rules:
+ * - If the value contains a comma: split into [statusCode, refId].
+ * - If the value contains no comma: statusCode = entire value, refId = null.
+ *
+ * Examples:
+ *   "421"          -> { statusCode: "421", refId: null }
+ *   "0,123456789"  -> { statusCode: "0",   refId: "123456789" }
+ */
+export function parseMellatReturn(raw: string): { statusCode: string; refId: string | null } {
+  const trimmed = raw.trim();
+  if (trimmed.includes(',')) {
+    const [statusCode, ...rest] = trimmed.split(',');
+    return { statusCode: statusCode || '', refId: rest.join(',') || null };
+  }
+  return { statusCode: trimmed, refId: null };
+}
+
 export interface MellatDriverConfig {
   terminalId: string;
   username: string;
@@ -100,11 +129,41 @@ export class MellatDriver implements GatewayDriver {
   }
 
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
-    const body = `
+    try {
+      // Validate required fields before sending SOAP
+      const errors: string[] = [];
+      if (!this.config.terminalId || !this.config.terminalId.trim()) {
+        errors.push('Terminal ID is not configured.');
+      }
+      if (!this.config.username || !this.config.username.trim()) {
+        errors.push('Username is not configured.');
+      }
+      if (!this.config.password || !this.config.password.trim()) {
+        errors.push('Password is not configured.');
+      }
+      if (!input.amount || input.amount <= 0) {
+        errors.push('Amount is invalid.');
+      }
+      if (!input.callbackUrl || !input.callbackUrl.trim()) {
+        errors.push('Callback URL is missing.');
+      }
+
+      if (errors.length > 0) {
+        const msg = errors.join(' ');
+        console.log('=== MELLAT VALIDATION ERROR ===');
+        console.log(msg);
+        console.log('===============================');
+        return { success: false, paymentUrl: '', message: msg, details: { errors } };
+      }
+
+      // Generate numeric orderId (Mellat requires a Long integer)
+      const numericOrderId = generateNumericOrderId();
+
+      const body = `
       <terminalId>${esc(this.config.terminalId)}</terminalId>
       <userName>${esc(this.config.username)}</userName>
       <userPassword>${esc(this.config.password)}</userPassword>
-      <orderId>${esc(input.authority)}</orderId>
+      <orderId>${esc(numericOrderId)}</orderId>
       <amount>${esc(Math.round(input.amount))}</amount>
       <localDate>${esc(localDate())}</localDate>
       <localTime>${esc(localTime())}</localTime>
@@ -112,20 +171,77 @@ export class MellatDriver implements GatewayDriver {
       <callBackUrl>${esc(input.callbackUrl)}</callBackUrl>
       <payerId>0</payerId>`;
 
-    const res = await soapCall(this.endpoint, 'bpPayRequest', body, 30000);
-    const raw = extractTag(res.xml, 'return') ?? '';
-    const [code, refId] = raw.split(',');
+      console.log('=== MELLAT SOAP REQUEST ===');
+      console.log(soapEnvelope('bpPayRequest', body));
+      console.log('============================');
+      const res = await soapCall(this.endpoint, 'bpPayRequest', body, 30000);
+      console.log('=== MELLAT SOAP RESPONSE ===');
+      console.log(res.xml);
+      console.log('=============================');
+      const rawTag = extractTag(res.xml, 'return');
+      if (rawTag === null) {
+        const msg = `<return> tag not found in SOAP response. HTTP status: ${res.statusCode}`;
+        console.log('=== MELLAT PARSE ERROR ===');
+        console.log(msg);
+        console.log('==========================');
+        return {
+          success: false,
+          paymentUrl: '',
+          message: `خطای Mellat: ${msg}`,
+          details: {
+            providerCode: 'mellat',
+            statusCode: '',
+            rawResponse: res.xml,
+          },
+        };
+      }
+      const raw = rawTag;
+      const parsed = parseMellatReturn(raw);
+      const code = parsed.statusCode;
+      const refId = parsed.refId;
 
-    if (code === '0' && refId) {
-      const paymentUrl = `https://bpm.shaparak.ir/pgwchannel/startpay.mellat?RefId=${refId}`;
-      return { success: true, paymentUrl, token: refId, message: 'درخواست پرداخت با موفقیت ایجاد شد.' };
+      console.log('=== MELLAT PARSED RESPONSE ===');
+      console.log(`rawReturn: "${raw}"`);
+      console.log(`statusCode: "${code}"`);
+      console.log(`refId: ${refId === null ? 'null' : `"${refId}"`}`);
+      console.log('==============================');
+
+      if (code === '0' && refId) {
+        const paymentUrl = `https://bpm.shaparak.ir/pgwchannel/startpay.mellat?RefId=${refId}`;
+        return { success: true, paymentUrl, token: refId, message: 'درخواست پرداخت با موفقیت ایجاد شد.' };
+      }
+
+      return {
+        success: false,
+        paymentUrl: '',
+        message: `خطای Mellat: ${code}`,
+        details: {
+          providerCode: 'mellat',
+          statusCode: code,
+          rawResponse: res.xml,
+        },
+      };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      console.log('=== MELLAT NETWORK ERROR ===');
+      console.log(errorMsg);
+      console.log('============================');
+      return {
+        success: false,
+        paymentUrl: '',
+        message: `خطای شبکه Mellat: ${errorMsg}`,
+        details: {
+          providerCode: 'mellat',
+          statusCode: '',
+          error: errorMsg,
+        },
+      };
     }
-
-    return { success: false, paymentUrl: '', message: `خطای Mellat: ${code}` };
   }
 
   async verifyPayment(input: VerifyPaymentInput): Promise<VerifyPaymentResult> {
-    const body = `
+    try {
+      const body = `
       <terminalId>${esc(this.config.terminalId)}</terminalId>
       <userName>${esc(this.config.username)}</userName>
       <userPassword>${esc(this.config.password)}</userPassword>
@@ -133,13 +249,22 @@ export class MellatDriver implements GatewayDriver {
       <saleOrderId>0</saleOrderId>
       <saleReferenceId>${esc(input.authority)}</saleReferenceId>`;
 
-    const res = await soapCall(this.endpoint, 'bpVerifyRequest', body, 30000);
-    const code = extractTag(res.xml, 'return') ?? '';
+      const res = await soapCall(this.endpoint, 'bpVerifyRequest', body, 30000);
+      const rawTag = extractTag(res.xml, 'return');
+      if (rawTag === null) {
+        return { success: false, message: `<return> not found in verify response. HTTP ${res.statusCode}` };
+      }
+      const parsed = parseMellatReturn(rawTag);
+      const code = parsed.statusCode;
 
-    if (code === '0') {
-      return { success: true, referenceNumber: input.authority, message: 'تراکنش تایید شد.' };
+      if (code === '0') {
+        return { success: true, referenceNumber: input.authority, message: 'تراکنش تایید شد.' };
+      }
+
+      return { success: false, message: `خطای تایید: ${code}` };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return { success: false, message: `خطای شبکه در تایید: ${errorMsg}` };
     }
-
-    return { success: false, message: `خطای تایید: ${code}` };
   }
 }

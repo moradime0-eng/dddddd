@@ -1,11 +1,16 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../../shared/api-response';
 import { paymentService } from './payment.service';
+import { appLog } from '../../platform/logging/logger';
+import { getConfig } from '../../platform/config/config';
 
 export class PaymentController {
   async requestPayment(req: Request, res: Response): Promise<Response> {
     try {
       const { merchantId, amount, callbackUrl, description, terminalId, sandbox } = req.body;
+      const cfg = getConfig();
+      const isDev = cfg.nodeEnv === 'development';
+      appLog.info('Payment request received', { merchantId, amount, callbackUrl, terminalId, sandbox });
       const result = await paymentService.requestPayment({ merchantId, amount, callbackUrl, description, terminalId, sandbox });
       if (result.success) {
         return sendSuccess(res, 201, 'درخواست پرداخت ایجاد شد.', {
@@ -13,9 +18,15 @@ export class PaymentController {
           paymentUrl: result.paymentUrl,
         });
       }
-      return sendError(res, 400, result.message ?? 'خطا در ایجاد درخواست پرداخت.');
+      appLog.warn('Payment request failed', { message: result.message, details: result.details });
+      const errorDetails = isDev ? { details: result.details } : undefined;
+      return sendError(res, 400, result.message ?? 'خطا در ایجاد درخواست پرداخت.', errorDetails);
     } catch (err) {
-      return sendError(res, 500, 'خطای داخلی سرور.');
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+      const stack = err instanceof Error ? err.stack : undefined;
+      appLog.error('Payment request threw exception', { error: errorMsg, stack });
+      const errorDetails = process.env.NODE_ENV === 'development' ? { error: errorMsg, stack } : undefined;
+      return sendError(res, 500, 'خطای داخلی سرور.', errorDetails);
     }
   }
 
@@ -75,8 +86,13 @@ export class PaymentController {
       const filter: any = {};
       if (req.query.merchantId) filter.merchantId = String(req.query.merchantId);
       if (req.query.gatewayId) filter.gatewayId = String(req.query.gatewayId);
+      if (req.query.terminalId) filter.terminalId = String(req.query.terminalId);
       if (req.query.status) filter.status = String(req.query.status);
       if (req.query.authority) filter.authority = String(req.query.authority);
+      if (req.query.amountMin !== undefined) filter.amountMin = String(req.query.amountMin);
+      if (req.query.amountMax !== undefined) filter.amountMax = String(req.query.amountMax);
+      if (req.query.from) filter.from = String(req.query.from);
+      if (req.query.to) filter.to = String(req.query.to);
 
       const data = await paymentService.list(filter, page, pageSize);
       return sendSuccess(res, 200, 'تراکنش‌ها دریافت شدند.', data);

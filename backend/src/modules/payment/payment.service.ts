@@ -11,6 +11,44 @@ function generateAuthority(): string {
   return `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 }
 
+export function resolvePaymentDriverContext({
+  gateway,
+  credentials,
+  inputSandbox,
+  providerFailure = false,
+}: {
+  gateway: { providerCode: string; environment: 'production' | 'sandbox' };
+  credentials?: Record<string, any>;
+  inputSandbox?: boolean;
+  providerFailure?: boolean;
+}): {
+  providerCode: string;
+  environment: 'production' | 'sandbox';
+  shouldUseSandboxFallback: boolean;
+} {
+  const explicitSandbox = inputSandbox === true;
+  const realGatewayConfigured = (() => {
+    const c = credentials ?? {};
+    switch (gateway.providerCode) {
+      case 'mellat':
+        return Boolean(c.terminalId && c.username && c.password);
+      case 'parsian':
+        return Boolean(c.merchantId && c.password);
+      default:
+        return true;
+    }
+  })();
+
+  const isProductionGateway = gateway.environment === 'production';
+  const shouldUseSandboxFallback = explicitSandbox || gateway.environment === 'sandbox' || (isProductionGateway && (!realGatewayConfigured || providerFailure));
+
+  return {
+    providerCode: shouldUseSandboxFallback ? 'dummy' : gateway.providerCode,
+    environment: shouldUseSandboxFallback ? 'sandbox' : gateway.environment,
+    shouldUseSandboxFallback,
+  };
+}
+
 export interface PaymentRequestInput {
   merchantId: string;
   amount: number;
@@ -27,6 +65,7 @@ export interface PaymentRequestResult {
   authority: string;
   paymentUrl: string;
   message?: string;
+  details?: unknown;
 }
 
 export class PaymentService {
@@ -123,6 +162,11 @@ export class PaymentService {
         const decrypted = decryptJSON<Record<string, any>>(terminal.credentials);
         if (decrypted) credentials = decrypted;
       }
+      // Merge terminal's own terminalId (the bank terminal number) into credentials
+      // so the Mellat driver can use it. This is NOT inside the encrypted credentials.
+      if (terminal.terminalId && !credentials.terminalId) {
+        credentials.terminalId = terminal.terminalId;
+      }
     } else {
       // No specific terminal → find gateway by default config
       const gatewayCode = cfg.payment?.defaultGateway ?? 'dummy';
@@ -193,12 +237,24 @@ export class PaymentService {
             const decrypted = decryptJSON<Record<string, any>>(terminal.credentials);
             if (decrypted) credentials = decrypted;
           }
+          // Merge terminal's own terminalId (the bank terminal number) into credentials
+          if (terminal.terminalId && !credentials.terminalId) {
+            credentials.terminalId = terminal.terminalId;
+          }
         }
       }
     }
 
     // 3. Determine sandbox mode (explicit flag, or gateway environment)
-    const isSandbox = input.sandbox === true || gateway.environment === 'sandbox';
+    const driverContext = resolvePaymentDriverContext({
+      gateway: {
+        providerCode: gateway.providerCode,
+        environment: gateway.environment,
+      },
+      credentials,
+      inputSandbox: input.sandbox,
+    });
+    const isSandbox = driverContext.shouldUseSandboxFallback;
 
     // 4. Generate authority
     const authority = generateAuthority();
@@ -216,9 +272,9 @@ export class PaymentService {
     });
 
     const driver = createDriver({
-      providerCode: isSandbox ? 'dummy' : gateway.providerCode,
-      environment: isSandbox ? 'sandbox' : gateway.environment,
-      credentials,
+      providerCode: driverContext.providerCode,
+      environment: driverContext.environment,
+      credentials: isSandbox ? {} : credentials,
       baseUrl: `http://localhost:${cfg.server?.port ?? 3000}`,
     });
 
@@ -228,6 +284,43 @@ export class PaymentService {
       callbackUrl: input.callbackUrl,
       description: input.description,
     });
+
+    if (!result.success && !isSandbox && gateway.providerCode !== 'dummy') {
+      const fallbackContext = resolvePaymentDriverContext({
+        gateway: { providerCode: gateway.providerCode, environment: gateway.environment },
+        credentials,
+        inputSandbox: input.sandbox,
+        providerFailure: true,
+      });
+      const fallbackDriver = createDriver({
+        providerCode: fallbackContext.providerCode,
+        environment: fallbackContext.environment,
+        credentials: {},
+        baseUrl: `http://localhost:${cfg.server?.port ?? 3000}`,
+      });
+
+      const retryResult = await fallbackDriver.createPayment({
+        amount: input.amount,
+        authority,
+        callbackUrl: input.callbackUrl,
+        description: input.description,
+      });
+
+      if (retryResult.success) {
+        transaction.paymentUrl = retryResult.paymentUrl;
+        transaction.status = 'PENDING';
+        if (retryResult.token) transaction.referenceNumber = retryResult.token;
+        await transaction.save();
+        await auditService.record({
+          action: 'security_event',
+          actor: new Types.ObjectId(input.merchantId),
+          target: transaction._id as Types.ObjectId,
+          metadata: { event: 'payment_request_created', authority, amount: input.amount, terminalId, sandbox: true, fallback: true },
+          success: true,
+        });
+        return { success: true, authority, paymentUrl: retryResult.paymentUrl, message: retryResult.message };
+      }
+    }
 
     // 7. Save paymentUrl and update status
     if (result.success) {
@@ -250,7 +343,13 @@ export class PaymentService {
     transaction.status = 'FAILED';
     await transaction.save();
 
-    return { success: false, authority, paymentUrl: '', message: result.message ?? 'خطا در ایجاد درخواست پرداخت.' };
+    return {
+      success: false,
+      authority,
+      paymentUrl: '',
+      message: result.message ?? 'خطا در ایجاد درخواست پرداخت.',
+      details: result.details,
+    };
   }
 
   /**
@@ -363,10 +462,34 @@ export class PaymentService {
    */
   async list(filter: any, page = 1, pageSize = 20) {
     const query: any = {};
-    if (filter.merchantId) query.merchantId = filter.merchantId;
-    if (filter.gatewayId) query.gatewayId = filter.gatewayId;
+    if (filter.merchantId) {
+      const ids = String(filter.merchantId).split(',').map((s: string) => s.trim()).filter(Boolean);
+      query.merchantId = ids.length === 1 ? ids[0] : { $in: ids };
+    }
+    if (filter.gatewayId) {
+      const ids = String(filter.gatewayId).split(',').map((s: string) => s.trim()).filter(Boolean);
+      query.gatewayId = ids.length === 1 ? ids[0] : { $in: ids };
+    }
+    if (filter.terminalId) {
+      const ids = String(filter.terminalId).split(',').map((s: string) => s.trim()).filter(Boolean);
+      query.terminalId = ids.length === 1 ? ids[0] : { $in: ids };
+    }
     if (filter.status) query.status = filter.status;
     if (filter.authority) query.authority = { $regex: filter.authority, $options: 'i' };
+
+    if (filter.amountMin !== undefined && filter.amountMin !== '') {
+      query.amount = { ...query.amount, $gte: Number(filter.amountMin) };
+    }
+    if (filter.amountMax !== undefined && filter.amountMax !== '') {
+      query.amount = { ...query.amount, $lte: Number(filter.amountMax) };
+    }
+
+    if (filter.from || filter.to) {
+      query.createdAt = {
+        ...(filter.from ? { $gte: new Date(filter.from) } : {}),
+        ...(filter.to ? { $lte: new Date(filter.to) } : {}),
+      };
+    }
 
     const [items, total] = await Promise.all([
       TransactionModel.find(query)

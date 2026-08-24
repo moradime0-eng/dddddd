@@ -5,6 +5,7 @@ export interface SettingsAttrs {
   defaultCurrency: string;
   timeZone: string;
   settlementHour: string; // HH:mm
+  settlementEnabled: boolean;
   maintenanceMode: boolean;
   passwordPolicy: string; // key of defined policy
   sessionTimeoutMinutes: number;
@@ -29,6 +30,7 @@ const settingsSchema = new Schema<SettingsAttrs>(
     defaultCurrency: { type: String, default: 'IRR' },
     timeZone: { type: String, default: 'Asia/Tehran' },
     settlementHour: { type: String, default: '02:00' },
+    settlementEnabled: { type: Boolean, default: true },
     maintenanceMode: { type: Boolean, default: false },
     passwordPolicy: { type: String, default: 'strong' },
     sessionTimeoutMinutes: { type: Number, default: 60 },

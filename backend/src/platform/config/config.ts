@@ -96,7 +96,9 @@ const paymentSchema = z.object({
 }).default({ defaultGateway: 'dummy' });
 const settlementSchema = z.object({
   hour: z.string().default('02:00'),
-});
+  timezone: z.string().default('Asia/Tehran'),
+  enabled: z.coerce.boolean().default(true),
+}).default({ hour: '02:00', timezone: 'Asia/Tehran', enabled: true });
 
 const webhookSchema = z.object({
   timeoutMs: z.coerce.number().int().positive().default(5_000),
@@ -232,6 +234,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     settlement: {
       hour: env.SETTLEMENT_HOUR,
+      timezone: env.SETTLEMENT_TIMEZONE ?? 'Asia/Tehran',
+      enabled: env.SETTLEMENT_ENABLED ?? true,
     },
     webhook: {
       timeoutMs: env.WEBHOOK_TIMEOUT_MS,

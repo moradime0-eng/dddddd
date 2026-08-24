@@ -19,11 +19,13 @@ import { merchantsRouter } from './modules/merchants/merchant.routes';
 import { gatewaysRouter } from './modules/gateways/gateway.routes';
 import { paymentRouter } from './modules/payment/payment.routes';
 import { sandboxRouter } from './modules/payment/sandbox.routes';
+import { settlementRouter } from './modules/settlements/settlement.routes';
 import { AuthError } from './modules/auth/auth.service';
 import { sendError } from './shared/api-response';
 import { cacheService } from './platform/redis/cache';
 import { storageProvider } from './platform/storage/storage';
 import { scheduler } from './platform/scheduler/scheduler';
+import { settlementJob, getSettlementSchedule } from './modules/settlements/settlement.job';
 
 const app = express();
 const cfg = getConfig();
@@ -84,6 +86,7 @@ app.use('/api/feature-flags', featureFlagsRouter);
 app.use('/api/merchants', merchantsRouter);
 app.use('/api/gateways', gatewaysRouter);
 app.use('/api/v1/payment', paymentRouter);
+app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
@@ -103,6 +106,18 @@ if (require.main === module) {
         appLog.info(`NikPal backend listening on port ${port}`);
         // start scheduler after server is up
         scheduler.start();
+        // Register and schedule settlement job dynamically
+        getSettlementSchedule()
+          .then((schedule) => {
+            scheduler.register('prepare_daily_settlements', schedule, settlementJob);
+            // Re-start to pick up the new job
+            scheduler.start();
+          })
+          .catch((err) => {
+            appLog.error('Failed to get settlement schedule, using default 02:00', { error: err });
+            scheduler.register('prepare_daily_settlements', '0 2 * * *', settlementJob);
+            scheduler.start();
+          });
       });
     })
     .catch((error) => {

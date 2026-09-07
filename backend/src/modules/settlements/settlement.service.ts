@@ -4,6 +4,7 @@ import { MerchantModel } from '../merchants/merchant.model';
 import {
   SettlementBatchModel,
   BatchStatus,
+  ReconciliationStatus,
 } from './settlement-batch.model';
 import { getConfig } from '../../platform/config/config';
 import { appLog } from '../../platform/logging/logger';
@@ -150,6 +151,7 @@ export async function runSettlementPreparation(
       merchantId,
       businessDate,
       amount: data.amount,
+      expectedAmount: data.amount,
       transactionCount: data.count,
       status: 'PREPARED',
     });
@@ -194,6 +196,8 @@ export async function runSettlementPreparation(
 export async function confirmSettlement(
   batchId: string,
   referenceNumber?: string,
+  actualSettledAmount?: number,
+  actorId?: string,
 ): Promise<{ success: boolean; message: string }> {
   const batch = await SettlementBatchModel.findById(batchId);
   if (!batch) {
@@ -210,7 +214,27 @@ export async function confirmSettlement(
   // Update batch
   batch.status = 'SETTLED';
   batch.settledAt = new Date();
+  batch.settledBy = actorId ? new Types.ObjectId(actorId) : undefined;
   if (referenceNumber) batch.referenceNumber = referenceNumber;
+  const actualAmount = actualSettledAmount ?? batch.expectedAmount ?? batch.amount;
+  const discrepancyAmount = actualAmount - batch.amount;
+  const reconciliationStatus: ReconciliationStatus = discrepancyAmount === 0 ? 'MATCHED' : 'PENDING_REVIEW';
+  batch.expectedAmount = batch.amount;
+  batch.actualSettledAmount = actualAmount;
+  batch.discrepancyAmount = discrepancyAmount;
+  batch.reconciliationStatus = reconciliationStatus;
+  if (actorId) {
+    batch.reconciliationHistory = [
+      ...(batch.reconciliationHistory ?? []),
+      {
+        action: 'SETTLEMENT_CONFIRMED',
+        actorId: new Types.ObjectId(actorId),
+        status: reconciliationStatus,
+        discrepancyAmount,
+        createdAt: new Date(),
+      },
+    ];
+  }
   await batch.save();
 
   // Update transactions
@@ -227,6 +251,66 @@ export async function confirmSettlement(
   });
 
   return { success: true, message: 'تسویه با موفقیت تایید شد.' };
+}
+
+export async function getReconciliationDetails(batchId: string) {
+  const batch = await SettlementBatchModel.findById(batchId).lean();
+  if (!batch) return null;
+  const transactions = await TransactionModel.find({ settlementBatchId: batchId }).lean();
+  return { batch, transactions };
+}
+
+export async function listReconciliations(
+  filter: { merchantId?: string; status?: string; dateFrom?: string; dateTo?: string },
+  page = 1,
+  pageSize = 20,
+) {
+  const query: Record<string, any> = { status: 'SETTLED' };
+  if (filter.merchantId) query.merchantId = { $in: String(filter.merchantId).split(',').map((id) => id.trim()).filter(Boolean) };
+  if (filter.status) query.reconciliationStatus = filter.status;
+  if (filter.dateFrom || filter.dateTo) {
+    query.businessDate = {
+      ...(filter.dateFrom ? { $gte: filter.dateFrom } : {}),
+      ...(filter.dateTo ? { $lte: filter.dateTo } : {}),
+    };
+  }
+  const [items, total] = await Promise.all([
+    SettlementBatchModel.find(query).sort({ settledAt: -1, createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+    SettlementBatchModel.countDocuments(query),
+  ]);
+  return { items, total, page, pageSize };
+}
+
+export async function resolveReconciliation(
+  batchId: string,
+  input: { mismatchReason?: string; reviewerNotes?: string; reviewResult: string },
+  reviewerId: string,
+): Promise<{ success: boolean; message: string }> {
+  const batch = await SettlementBatchModel.findById(batchId);
+  if (!batch) return { success: false, message: 'دسته تسویه یافت نشد.' };
+  if (batch.status !== 'SETTLED' || batch.reconciliationStatus !== 'PENDING_REVIEW') {
+    return { success: false, message: 'این مغایرت در انتظار بررسی نیست.' };
+  }
+  batch.mismatchReason = input.mismatchReason;
+  batch.reviewerNotes = input.reviewerNotes;
+  batch.reviewResult = input.reviewResult;
+  batch.reviewedBy = new Types.ObjectId(reviewerId);
+  batch.reviewedAt = new Date();
+  batch.reconciliationStatus = 'RESOLVED';
+  batch.reconciliationHistory = [
+    ...(batch.reconciliationHistory ?? []),
+    {
+      action: 'REVIEW_RESOLVED',
+      actorId: new Types.ObjectId(reviewerId),
+      status: 'RESOLVED',
+      discrepancyAmount: batch.discrepancyAmount ?? 0,
+      note: input.reviewResult,
+      createdAt: new Date(),
+    },
+  ];
+  await batch.save();
+  appLog.info('Settlement reconciliation resolved', { batchId, reviewerId });
+  return { success: true, message: 'مغایرت با موفقیت تعیین تکلیف شد.' };
 }
 
 /**

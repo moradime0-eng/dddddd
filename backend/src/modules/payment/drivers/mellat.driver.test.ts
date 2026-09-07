@@ -1,4 +1,5 @@
 import { parseMellatReturn } from './mellat.driver';
+import { extractSoapProviderCode } from '../../gateways/operations/provider-communication-log';
 
 describe('parseMellatReturn', () => {
   it('parses a plain error code without comma: "421"', () => {
@@ -41,5 +42,25 @@ describe('parseMellatReturn', () => {
     const result = parseMellatReturn('');
     expect(result.statusCode).toBe('');
     expect(result.refId).toBeNull();
+  });
+});
+
+describe('extractSoapProviderCode', () => {
+  it('captures providerCode 421 and retains raw SOAP response', () => {
+    const xml = `
+      <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+        <soap:Body>
+          <ns:bpPayRequestResponse xmlns:ns="http://interfaces.core.sw.bps.com/">
+            <return>421</return>
+          </ns:bpPayRequestResponse>
+        </soap:Body>
+      </soap:Envelope>
+    `;
+
+    const result = extractSoapProviderCode(xml);
+
+    expect(result.providerCode).toBe('421');
+    expect(result.providerMessage).toBe('شناسه پایانه نامعتبر است.');
+    expect(result.rawResponse).toContain('<return>421</return>');
   });
 });

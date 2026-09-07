@@ -3,6 +3,8 @@ export interface CreatePaymentInput {
   authority: string;
   callbackUrl: string;
   description?: string;
+  /** Server-generated numeric orderId for the provider (e.g. Mellat orderId). */
+  orderId?: string;
 }
 
 export interface CreatePaymentResult {
@@ -22,7 +24,11 @@ export interface VerifyPaymentResult {
   success: boolean;
   referenceNumber?: string;
   gatewayTrackingCode?: string;
+  providerCode?: string;
+  statusCode?: string;
+  rawResponse?: string;
   message?: string;
+  details?: Record<string, unknown>;
 }
 
 export interface GatewayDriver {

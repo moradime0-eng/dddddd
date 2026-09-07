@@ -5,6 +5,8 @@ import { asyncHandler } from '../../shared/async-handler';
 import { settlementController } from './settlement.controller';
 import { scheduler } from '../../platform/scheduler/scheduler';
 import { sendSuccess } from '../../shared/api-response';
+import { authGuard, permissionGuard } from '../auth/auth.middleware';
+import { AuthenticatedRequest } from '../auth/auth.types';
 
 export const settlementRouter = Router();
 
@@ -38,6 +40,42 @@ settlementRouter.get(
   }),
 );
 
+settlementRouter.get(
+  '/reconciliation',
+  authGuard,
+  permissionGuard(['settlement.reconciliation.view']),
+  [
+    query('page').optional().isInt({ min: 1 }),
+    query('pageSize').optional().isInt({ min: 1, max: 100 }),
+    query('merchantId').optional().isString(),
+    query('status').optional().isIn(['MATCHED', 'MISMATCH', 'PENDING_REVIEW', 'RESOLVED']),
+    query('dateFrom').optional().isISO8601(),
+    query('dateTo').optional().isISO8601(),
+  ],
+  validateRequest,
+  asyncHandler((req: Request, res: Response) => settlementController.reconciliationList(req, res)),
+);
+
+settlementRouter.get(
+  '/reconciliation/:id',
+  authGuard,
+  permissionGuard(['settlement.reconciliation.view']),
+  asyncHandler((req: Request, res: Response) => settlementController.reconciliationDetails(req, res)),
+);
+
+settlementRouter.post(
+  '/reconciliation/:id/resolve',
+  authGuard,
+  permissionGuard(['settlement.reconciliation.review']),
+  [
+    body('mismatchReason').optional().isString().trim().isLength({ max: 2000 }),
+    body('reviewerNotes').optional().isString().trim().isLength({ max: 5000 }),
+    body('reviewResult').isString().trim().isLength({ min: 1, max: 5000 }),
+  ],
+  validateRequest,
+  asyncHandler((req: AuthenticatedRequest, res: Response) => settlementController.resolveReconciliation(req, res)),
+);
+
 // GET /api/v1/settlements/:id — get batch details
 settlementRouter.get(
   '/:id',
@@ -53,8 +91,11 @@ settlementRouter.post(
 // POST /api/v1/settlements/:id/confirm — confirm settlement
 settlementRouter.post(
   '/:id/confirm',
+  authGuard,
+  permissionGuard(['settlement.confirm']),
   [
     body('referenceNumber').optional().isString().trim(),
+    body('actualSettledAmount').optional().isFloat({ min: 0 }).toFloat(),
   ],
   validateRequest,
   asyncHandler((req: Request, res: Response) => settlementController.confirm(req, res)),

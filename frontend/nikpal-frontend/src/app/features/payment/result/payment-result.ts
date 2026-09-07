@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { TranslatePipe } from '@ngx-translate/core';
 import { PaymentService, Transaction } from '../payment.service';
 
 @Component({
@@ -16,6 +17,7 @@ import { PaymentService, Transaction } from '../payment.service';
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    TranslatePipe,
   ],
   styles: [`
     :host { display: block; direction: rtl; min-height: 100vh; background: #f0f4f8; }
@@ -83,16 +85,6 @@ import { PaymentService, Transaction } from '../payment.service';
       justify-content: center; min-height: 60vh; gap: 16px;
     }
     .loading-text { color: #64748b; font-size: 0.95rem; }
-    .error-container {
-      display: flex; flex-direction: column; align-items: center;
-      justify-content: center; min-height: 60vh; gap: 16px;
-    }
-    .error-text { color: #c62828; font-size: 1rem; font-weight: 600; }
-    .sandbox-badge {
-      display: inline-block; background: #ff9800; color: white;
-      padding: 4px 14px; border-radius: 20px; font-size: 0.75rem;
-      font-weight: 600; margin-bottom: 16px;
-    }
     .refund-note {
       text-align: center; color: #94a3b8; font-size: 0.8rem;
       padding: 0 32px 24px;
@@ -102,19 +94,19 @@ import { PaymentService, Transaction } from '../payment.service';
     @if (loading()) {
       <div class="loading-container">
         <mat-spinner diameter="48"></mat-spinner>
-        <span class="loading-text">در حال بارگذاری نتیجه پرداخت...</span>
+        <span class="loading-text">{{ 'payment.result.loading' | translate }}</span>
       </div>
     } @else if (error()) {
       <div class="result-container">
         <mat-card class="result-card">
           <div class="card-header failed">
             <div class="status-icon failed">✕</div>
-            <h1 class="status-title failed">خطا در دریافت اطلاعات</h1>
+            <h1 class="status-title failed">{{ 'payment.result.errorTitle' | translate }}</h1>
             <p class="status-subtitle">{{ error() }}</p>
           </div>
           <div class="card-actions">
             <button mat-flat-button color="primary" (click)="goBack()">
-              <mat-icon>arrow_forward</mat-icon> بازگشت
+              <mat-icon>arrow_forward</mat-icon> {{ 'common.back' | translate }}
             </button>
           </div>
         </mat-card>
@@ -123,57 +115,51 @@ import { PaymentService, Transaction } from '../payment.service';
       <div class="result-container">
         <mat-card class="result-card">
           <div class="card-header" [class]="statusClass()">
-            <span class="sandbox-badge">محیط آزمایشی</span>
             <div class="status-icon" [class]="statusClass()">
               {{ statusIcon() }}
             </div>
-            <h1 class="status-title" [class]="statusClass()">{{ statusTitle() }}</h1>
-            <p class="status-subtitle">{{ statusMessage() }}</p>
+            <h1 class="status-title" [class]="statusClass()">{{ statusTitleKey() | translate }}</h1>
+            <p class="status-subtitle">{{ statusMessageKey() | translate }}</p>
           </div>
 
           <div class="card-body">
             <div class="info-grid">
               <div class="info-row">
-                <span class="info-label">شناسه پرداخت</span>
+                <span class="info-label">{{ 'payment.result.authority' | translate }}</span>
                 <span class="info-value">{{ tx()!.authority }}</span>
               </div>
+              @if (tx()!.referenceNumber) {
+                <div class="info-row">
+                  <span class="info-label">{{ 'payment.result.referenceNumber' | translate }}</span>
+                  <span class="info-value">{{ tx()!.referenceNumber }}</span>
+                </div>
+              }
               <div class="info-row">
-                <span class="info-label">شماره مرجع</span>
-                <span class="info-value">{{ tx()!.referenceNumber || '—' }}</span>
+                <span class="info-label">{{ 'payment.result.amount' | translate }}</span>
+                <span class="info-value amount">{{ tx()!.amount | number }} {{ 'common.rial' | translate }}</span>
               </div>
               <div class="info-row">
-                <span class="info-label">مبلغ</span>
-                <span class="info-value amount">{{ tx()!.amount | number }} ریال</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">درگاه</span>
-                <span class="info-value">{{ tx()!.gatewayId }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">وضعیت تراکنش</span>
+                <span class="info-label">{{ 'payment.result.status' | translate }}</span>
                 <span class="info-value status-badge" [class]="statusClass()">
-                  {{ statusIcon() }} {{ statusTitle() }}
+                  {{ statusIcon() }} {{ statusTitleKey() | translate }}
                 </span>
               </div>
               @if (tx()!.paidAt) {
                 <div class="info-row">
-                  <span class="info-label">تاریخ پرداخت</span>
-                  <span class="info-value">{{ tx()!.paidAt | date:'medium' }}</span>
+                  <span class="info-label">{{ 'payment.result.paidAt' | translate }}</span>
+                  <span class="info-value">{{ tx()!.paidAt | date:'yyyy/MM/dd HH:mm' }}</span>
                 </div>
               }
             </div>
           </div>
 
           <div class="card-actions">
-            <button mat-stroked-button (click)="goBack()">
-              <mat-icon>arrow_forward</mat-icon> بازگشت
-            </button>
-            <button mat-stroked-button disabled>
-              <mat-icon>download</mat-icon> دانلود رسید
+            <button mat-flat-button color="primary" (click)="goBack()">
+              <mat-icon>arrow_forward</mat-icon> {{ 'payment.result.backToTransactions' | translate }}
             </button>
           </div>
 
-          <p class="refund-note">رسید پرداخت شما ذخیره شده و قابل پیگیری است.</p>
+          <p class="refund-note">{{ 'payment.result.receiptNote' | translate }}</p>
         </mat-card>
       </div>
     }
@@ -201,18 +187,33 @@ export class PaymentResult implements OnInit {
         return;
       }
 
-      this.fetchTransaction(authority);
+      this.fetchAndVerify(authority);
     });
   }
 
-  private fetchTransaction(authority: string): void {
+  private fetchAndVerify(authority: string): void {
     this.paymentService.getByAuthority(authority).subscribe({
       next: (res) => {
-        this.tx.set(res.data);
-        this.loading.set(false);
+        const transaction = res.data;
+        this.tx.set(transaction);
+
+        // Auto-verify if callback was successful but not yet verified
+        if (transaction.status === 'CALLBACK_RECEIVED' || transaction.status === 'REDIRECTED_TO_BANK') {
+          this.paymentService.verifyPayment(authority).subscribe({
+            next: (verifyRes) => {
+              this.tx.set(verifyRes.data.transaction);
+              this.loading.set(false);
+            },
+            error: () => {
+              // Verification failed, but we still show the transaction as-is
+              this.loading.set(false);
+            },
+          });
+        } else {
+          this.loading.set(false);
+        }
       },
       error: () => {
-        // Fallback: construct minimal data from query params
         this.tx.set({
           _id: '',
           merchantId: '',
@@ -220,6 +221,7 @@ export class PaymentResult implements OnInit {
           authority,
           amount: 0,
           status: this.queryStatus() === 'success' ? 'VERIFIED' : this.queryStatus() === 'canceled' ? 'CANCELED' : 'FAILED',
+          settlementStatus: 'UNSETTLED',
           callbackUrl: '',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -232,31 +234,31 @@ export class PaymentResult implements OnInit {
   statusClass(): string {
     const s = this.tx()?.status;
     if (s === 'VERIFIED' || s === 'SUCCESS') return 'success';
-    if (s === 'CANCELED') return 'canceled';
+    if (s === 'CANCELED' || s === 'CANCELLED') return 'canceled';
     return 'failed';
   }
 
   statusIcon(): string {
     const s = this.tx()?.status;
     if (s === 'VERIFIED' || s === 'SUCCESS') return '✓';
-    if (s === 'CANCELED') return '⛔';
+    if (s === 'CANCELED' || s === 'CANCELLED') return '⛔';
     return '✕';
   }
 
-  statusTitle(): string {
+  statusTitleKey(): string {
     const s = this.tx()?.status;
-    if (s === 'VERIFIED') return 'پرداخت موفق (تایید شده)';
-    if (s === 'SUCCESS') return 'پرداخت موفق';
-    if (s === 'CANCELED') return 'پرداخت لغو شد';
-    return 'پرداخت ناموفق';
+    if (s === 'VERIFIED') return 'payment.result.statusVerified';
+    if (s === 'SUCCESS') return 'payment.result.statusSuccess';
+    if (s === 'CANCELED' || s === 'CANCELLED') return 'payment.result.statusCanceled';
+    return 'payment.result.statusFailed';
   }
 
-  statusMessage(): string {
+  statusMessageKey(): string {
     const s = this.tx()?.status;
-    if (s === 'VERIFIED') return 'تراکنش شما با موفقیت تایید و ثبت شد.';
-    if (s === 'SUCCESS') return 'تراکنش شما با موفقیت انجام شد.';
-    if (s === 'CANCELED') return 'شما از پرداخت انصراف دادید.';
-    return 'پرداخت با خطا مواجه شد.';
+    if (s === 'VERIFIED') return 'payment.result.msgVerified';
+    if (s === 'SUCCESS') return 'payment.result.msgSuccess';
+    if (s === 'CANCELED' || s === 'CANCELLED') return 'payment.result.msgCanceled';
+    return 'payment.result.msgFailed';
   }
 
   goBack(): void {

@@ -9,6 +9,8 @@ export interface PaymentRequestPayload {
   description?: string;
   terminalId?: string;
   sandbox?: boolean;
+  idempotencyKey?: string;
+  resultRedirectUrl?: string;
 }
 
 export interface PaymentRequestResponse {
@@ -23,6 +25,7 @@ export interface Transaction {
   authority: string;
   amount: number;
   status: string;
+  settlementStatus: 'UNSETTLED' | 'SETTLING' | 'SETTLED';
   paymentUrl?: string;
   callbackUrl: string;
   description?: string;
@@ -31,6 +34,31 @@ export interface Transaction {
   paidAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PaymentEvent {
+  _id?: string;
+  transactionId: string;
+  merchantId?: string;
+  terminalId?: string;
+  provider?: string;
+  eventType: string;
+  status?: string;
+  providerCode?: string;
+  providerMessage?: string;
+  errorType?: string;
+  errorMessage?: string;
+  metadata?: Record<string, unknown>;
+  durationMs?: number;
+  createdAt?: string;
+}
+
+export interface ProviderError {
+  category: 'PROVIDER_ERROR' | 'NETWORK_ERROR' | 'SOAP_ERROR' | 'APPLICATION_ERROR' | 'VALIDATION_ERROR' | string;
+  code?: string;
+  message?: string;
+  timestamp?: string;
+  durationMs?: number;
 }
 
 export interface TransactionListResponse {
@@ -112,5 +140,9 @@ export class PaymentService {
 
   getByAuthority(authority: string): Observable<{ data: Transaction }> {
     return this.http.get<{ data: Transaction }>(`${this.baseUrl}/transactions/${authority}`);
+  }
+
+  listPaymentEvents(transactionId: string): Observable<{ data: PaymentEvent[] }> {
+    return this.http.get<{ data: PaymentEvent[] }>(`${this.baseUrl}/events/${transactionId}`);
   }
 }

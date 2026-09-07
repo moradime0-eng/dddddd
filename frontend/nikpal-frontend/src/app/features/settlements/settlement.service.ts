@@ -14,6 +14,35 @@ export interface SettlementBatch {
   createdAt: string;
   processingStartedAt?: string;
   settledAt?: string;
+  expectedAmount: number;
+  actualSettledAmount?: number;
+  discrepancyAmount?: number;
+  reconciliationStatus?: 'MATCHED' | 'MISMATCH' | 'PENDING_REVIEW' | 'RESOLVED';
+  mismatchReason?: string;
+  reviewerNotes?: string;
+  reviewResult?: string;
+  settledBy?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reconciliationHistory?: Array<{
+    action: string;
+    actorId: string;
+    status: string;
+    discrepancyAmount: number;
+    note?: string;
+    createdAt: string;
+  }>;
+}
+
+export interface SettlementTransaction {
+  _id: string;
+  authority: string;
+  amount: number;
+  status: string;
+  settlementStatus: string;
+  createdAt: string;
+  paidAt?: string;
+  referenceNumber?: string;
 }
 
 export interface SettlementSummary {
@@ -84,9 +113,10 @@ export class SettlementService {
     return this.http.post<{ data: SettlementRunResult }>(`${this.baseUrl}/run`, {});
   }
 
-  confirm(id: string, referenceNumber?: string): Observable<{ message: string }> {
+  confirm(id: string, referenceNumber?: string, actualSettledAmount?: number): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/${id}/confirm`, {
       referenceNumber: referenceNumber || undefined,
+      actualSettledAmount,
     });
   }
 
@@ -94,5 +124,28 @@ export class SettlementService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/${id}/fail`, {
       reason: reason || undefined,
     });
+  }
+
+  listReconciliations(params: {
+    page?: number;
+    pageSize?: number;
+    merchantId?: string;
+    status?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }): Observable<{ data: SettlementListResponse }> {
+    let httpParams = new HttpParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') httpParams = httpParams.set(key, String(value));
+    });
+    return this.http.get<{ data: SettlementListResponse }>(`${this.baseUrl}/reconciliation`, { params: httpParams });
+  }
+
+  reconciliationDetails(id: string): Observable<{ data: { batch: SettlementBatch; transactions: SettlementTransaction[] } }> {
+    return this.http.get<{ data: { batch: SettlementBatch; transactions: SettlementTransaction[] } }>(`${this.baseUrl}/reconciliation/${id}`);
+  }
+
+  resolveReconciliation(id: string, input: { mismatchReason?: string; reviewerNotes?: string; reviewResult: string }): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/reconciliation/${id}/resolve`, input);
   }
 }

@@ -4,6 +4,7 @@ import {
   failSettlement,
   listSettlements,
   getSettlementSummary,
+  resolveReconciliation,
 } from './settlement.service';
 import { TransactionModel } from '../payment/transaction.model';
 import { SettlementBatchModel } from './settlement-batch.model';
@@ -207,6 +208,55 @@ describe('Settlement Service', () => {
       const result = await confirmSettlement('batch1');
 
       expect(result.success).toBe(false);
+    });
+
+    it('records a mismatch for the actual settled amount', async () => {
+      const mockBatch: any = {
+        _id: 'batch1',
+        status: 'PREPARED',
+        merchantId: 'm1',
+        amount: 5000,
+        expectedAmount: 5000,
+        reconciliationHistory: [],
+        save: jest.fn(),
+      };
+      mockBatchFindById.mockResolvedValue(mockBatch);
+      mockUpdateMany.mockResolvedValue({});
+
+      await confirmSettlement('batch1', 'REF-456', 4800, '507f1f77bcf86cd799439011');
+
+      expect(mockBatch.actualSettledAmount).toBe(4800);
+      expect(mockBatch.discrepancyAmount).toBe(-200);
+      expect(mockBatch.reconciliationStatus).toBe('PENDING_REVIEW');
+      expect(mockBatch.settledBy.toString()).toBe('507f1f77bcf86cd799439011');
+      expect(mockBatch.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('resolveReconciliation', () => {
+    it('stores review data and marks a pending mismatch as resolved', async () => {
+      const mockBatch: any = {
+        _id: 'batch1',
+        status: 'SETTLED',
+        reconciliationStatus: 'PENDING_REVIEW',
+        discrepancyAmount: -200,
+        reconciliationHistory: [],
+        save: jest.fn(),
+      };
+      mockBatchFindById.mockResolvedValue(mockBatch);
+
+      const result = await resolveReconciliation('batch1', {
+        mismatchReason: 'کارمزد بانکی',
+        reviewerNotes: 'بررسی رسید بانکی انجام شد.',
+        reviewResult: 'مغایرت ناشی از کارمزد است.',
+      }, '507f1f77bcf86cd799439011');
+
+      expect(result.success).toBe(true);
+      expect(mockBatch.reconciliationStatus).toBe('RESOLVED');
+      expect(mockBatch.reviewResult).toBe('مغایرت ناشی از کارمزد است.');
+      expect(mockBatch.reviewedAt).toBeInstanceOf(Date);
+      expect(mockBatch.reconciliationHistory).toHaveLength(1);
+      expect(mockBatch.save).toHaveBeenCalled();
     });
   });
 

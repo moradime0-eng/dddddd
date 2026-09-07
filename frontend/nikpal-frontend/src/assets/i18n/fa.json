@@ -38,6 +38,7 @@
     "transactions": "تراکنش‌ها",
     "newPayment": "پرداخت جدید",
     "settlements": "تسویه‌ها",
+    "settlementReconciliation": "مغایرت تسویه",
     "settlementRequests": "درخواست‌های تسویه",
     "reports": "گزارش‌ها",
     "settings": "تنظیمات",
@@ -83,7 +84,9 @@
       "terminal": "پایانه",
       "noTerminal": "انتخاب خودکار پایانه",
       "sandboxLabel": "حالت آزمایشی (Sandbox)",
-      "sandboxHint": "اجبار به استفاده از درایور آزمایشی بدون توجه به محیط درگاه"
+      "sandboxHint": "اجبار به استفاده از درایور آزمایشی بدون توجه به محیط درگاه",
+      "internalResultLabel": "استفاده از صفحه نتیجه نیک‌پال",
+      "internalResultHint": "پس از بازگشت از بانک، نتیجه پرداخت به‌صورت خودکار تایید و نمایش داده می‌شود"
     },
     "list": {
       "title": "تراکنش‌ها",
@@ -121,6 +124,19 @@
     },
     "detail": {
       "title": "جزئیات تراکنش",
+      "summary": "خلاصه تراکنش",
+      "communication": "ارتباط با درگاه",
+      "timeline": "رویدادها",
+      "technical": "جزئیات فنی",
+      "providerCode": "کد ارائه‌دهنده",
+      "emptyTimeline": "هیچ رویدادی ثبت نشده است.",
+      "bankError": "خطای بانک",
+      "bank": "بانک",
+      "code": "کد",
+      "message": "پیام",
+      "type": "نوع",
+      "time": "زمان",
+      "viewTechnical": "مشاهده جزئیات فنی",
       "authority": "شناسه پرداخت",
       "status": "وضعیت",
       "amount": "مبلغ",
@@ -134,6 +150,25 @@
       "createdAt": "تاریخ ایجاد",
       "paidAt": "تاریخ پرداخت",
       "verify": "تایید پرداخت"
+    },
+    "result": {
+      "loading": "در حال بررسی نتیجه پرداخت...",
+      "errorTitle": "خطا در دریافت اطلاعات",
+      "authority": "شناسه پرداخت",
+      "referenceNumber": "شماره مرجع",
+      "amount": "مبلغ",
+      "status": "وضعیت",
+      "paidAt": "تاریخ پرداخت",
+      "statusVerified": "پرداخت موفق",
+      "statusSuccess": "پرداخت موفق",
+      "statusCanceled": "پرداخت لغو شد",
+      "statusFailed": "پرداخت ناموفق",
+      "msgVerified": "تراکنش شما با موفقیت تایید و ثبت شد.",
+      "msgSuccess": "تراکنش شما با موفقیت انجام شد.",
+      "msgCanceled": "شما از پرداخت انصراف دادید.",
+      "msgFailed": "پرداخت با خطا مواجه شد.",
+      "backToTransactions": "بازگشت به تراکنش‌ها",
+      "receiptNote": "رسید پرداخت شما ذخیره شده و قابل پیگیری است."
     }
   },
   "shell": {
@@ -1065,6 +1100,7 @@
       "amount": "مبلغ",
       "txCount": "تعداد تراکنش",
       "date": "تاریخ",
+      "actualAmount": "مبلغ واقعی تسویه‌شده",
       "refLabel": "شماره پیگیری (اختیاری)",
       "refPlaceholder": "شماره پیگیری بانکی",
       "question": "آیا تسویه این مبلغ را به صورت دستی انجام داده‌اید؟",
@@ -1092,6 +1128,39 @@
       "createdAt": "زمان ایجاد",
       "processingAt": "زمان شروع تسویه",
       "settledAt": "زمان نهایی شدن"
+    },
+    "reconciliation": {
+      "title": "مغایرت تسویه",
+      "merchant": "پذیرنده",
+      "expected": "مبلغ مورد انتظار",
+      "actual": "مبلغ واقعی",
+      "discrepancy": "مبلغ مغایرت",
+      "statusLabel": "وضعیت",
+      "settledAt": "تاریخ تسویه",
+      "reference": "مرجع بانکی",
+      "dateFrom": "از تاریخ",
+      "dateTo": "تا تاریخ",
+      "empty": "موردی برای تطبیق تسویه یافت نشد.",
+      "details": "مشاهده جزئیات",
+      "transactions": "تراکنش‌های Settlement",
+      "authority": "شناسه تراکنش",
+      "amount": "مبلغ",
+      "transactionStatus": "وضعیت تراکنش",
+      "reason": "علت مغایرت",
+      "notes": "توضیحات بررسی‌کننده",
+      "result": "نتیجه بررسی",
+      "history": "تاریخچه تغییرات",
+      "action": "عملیات",
+      "date": "تاریخ",
+      "resolve": "تعیین تکلیف و بستن مغایرت",
+      "resolved": "مغایرت با موفقیت تعیین تکلیف شد.",
+      "status": {
+        "MATCHED": "مطابقت دارد",
+        "MISMATCH": "مغایرت",
+        "PENDING_REVIEW": "در انتظار بررسی",
+        "RESOLVED": "تعیین تکلیف شده"
+      },
+      "detail": { "title": "جزئیات مغایرت تسویه" }
     }
   }
 }

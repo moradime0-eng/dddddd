@@ -123,17 +123,29 @@ import { PaymentDialog, PaymentDialogData } from '../payment-dialog';
             }
           </mat-form-field>
 
-          <mat-form-field appearance="outline">
-            <mat-label>{{ 'payment.create.callbackUrl' | translate }}</mat-label>
-            <input matInput formControlName="callbackUrl" placeholder="https://example.com/callback" />
-            <mat-icon matSuffix>link</mat-icon>
-            @if (form.get('callbackUrl')?.hasError('required') && form.get('callbackUrl')?.touched) {
-              <mat-error>{{ 'payment.create.callbackUrlRequired' | translate }}</mat-error>
-            }
-            @if (form.get('callbackUrl')?.hasError('pattern') && form.get('callbackUrl')?.touched) {
-              <mat-error>{{ 'payment.create.callbackUrlInvalid' | translate }}</mat-error>
-            }
-          </mat-form-field>
+          <!-- Callback Mode Toggle -->
+          <div class="sandbox-row">
+            <mat-icon>dns</mat-icon>
+            <div>
+              <div class="sandbox-label">{{ 'payment.create.internalResultLabel' | translate }}</div>
+              <div class="sandbox-hint">{{ 'payment.create.internalResultHint' | translate }}</div>
+            </div>
+            <mat-slide-toggle formControlName="useInternalResult" color="primary" style="margin-inline-start: auto;" (change)="onInternalResultToggle()"></mat-slide-toggle>
+          </div>
+
+          @if (!form.get('useInternalResult')?.value) {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'payment.create.callbackUrl' | translate }}</mat-label>
+              <input matInput formControlName="callbackUrl" placeholder="https://example.com/callback" />
+              <mat-icon matSuffix>link</mat-icon>
+              @if (form.get('callbackUrl')?.hasError('required') && form.get('callbackUrl')?.touched) {
+                <mat-error>{{ 'payment.create.callbackUrlRequired' | translate }}</mat-error>
+              }
+              @if (form.get('callbackUrl')?.hasError('pattern') && form.get('callbackUrl')?.touched) {
+                <mat-error>{{ 'payment.create.callbackUrlInvalid' | translate }}</mat-error>
+              }
+            </mat-form-field>
+          }
 
           <mat-form-field appearance="outline">
             <mat-label>{{ 'payment.create.description' | translate }}</mat-label>
@@ -239,14 +251,12 @@ export class PaymentCreate implements OnInit {
     merchantId: new FormControl('', { validators: [Validators.required] }),
     amount: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(1000)] }),
     callbackUrl: new FormControl('', {
-      validators: [
-        Validators.required,
-        Validators.pattern(/^https?:\/\/.+/)
-      ]
+      validators: []
     }),
     description: new FormControl(''),
     terminalId: new FormControl(''),
     sandbox: new FormControl(false),
+    useInternalResult: new FormControl(true),
   });
 
   readonly amountPreview = signal('');
@@ -299,6 +309,31 @@ export class PaymentCreate implements OnInit {
     this.router.navigate(['/transactions']);
   }
 
+  /** Resets the form and clears any prior payment result so the user can start another payment. */
+  resetForm(): void {
+    this.form.reset({
+      merchantId: '',
+      amount: null,
+      callbackUrl: '',
+      description: '',
+      terminalId: '',
+      sandbox: false,
+      useInternalResult: true,
+    });
+    this.amountPreview.set('');
+  }
+
+  onInternalResultToggle(): void {
+    const ctrl = this.form.get('callbackUrl');
+    if (this.form.get('useInternalResult')?.value) {
+      ctrl?.clearValidators();
+      ctrl?.setValue('');
+    } else {
+      ctrl?.setValidators([Validators.required, Validators.pattern(/^https?:\/\/.+/)]);
+    }
+    ctrl?.updateValueAndValidity();
+  }
+
   submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -306,16 +341,25 @@ export class PaymentCreate implements OnInit {
     }
 
     this.loading.set(true);
-    const { merchantId, amount, callbackUrl, description, terminalId, sandbox } = this.form.value;
+    const { merchantId, amount, callbackUrl, description, terminalId, sandbox, useInternalResult } = this.form.value;
     const sel = this.selectedTerminal();
+    // Each intentional submit gets a FRESH idempotency key so that a new payment
+    // request is always created. Reusing a single key across submits would make the
+    // backend treat every later attempt as a duplicate ("درخواست پرداخت قبلاً ثبت شده است").
+    const idempotencyKey = this.newIdempotencyKey();
+    const origin = window.location.origin;
+    const effectiveCallbackUrl = useInternalResult ? `${origin}/api/v1/payment/callback` : callbackUrl!;
+    const resultRedirectUrl = useInternalResult ? `${origin}/payment/result` : undefined;
 
     this.paymentService.requestPayment({
       merchantId: merchantId!,
       amount: amount!,
-      callbackUrl: callbackUrl!,
+      callbackUrl: effectiveCallbackUrl,
       description: description || undefined,
       terminalId: terminalId || undefined,
       sandbox: sandbox ?? false,
+      idempotencyKey,
+      resultRedirectUrl,
     }).subscribe({
       next: (res) => {
         this.loading.set(false);
@@ -332,8 +376,15 @@ export class PaymentCreate implements OnInit {
           direction: 'rtl',
         });
 
-        dialogRef.afterClosed().subscribe(() => {
-          this.router.navigate(['/transactions']);
+        dialogRef.afterClosed().subscribe((result) => {
+          // Only an explicit user action may navigate. Generic close (undefined / X / ESC / backdrop)
+          // must keep the user on /payments/new with the form unchanged.
+          if (result === 'create-another') {
+            this.resetForm();
+          } else if (result === 'go-to-transactions') {
+            this.router.navigate(['/transactions']);
+          }
+          // 'close' or undefined: do nothing — remain on the same page.
         });
 
         this.snack.open(this.translate.instant('payment.create.success'), '', {
@@ -350,5 +401,11 @@ export class PaymentCreate implements OnInit {
         this.snack.open(msg, '', { duration: 8000, direction: 'rtl' });
       }
     });
+  }
+
+  private newIdempotencyKey(): string {
+    return typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 }

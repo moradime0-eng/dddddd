@@ -6,8 +6,12 @@ import {
   failSettlement,
   listSettlements,
   getSettlementSummary,
+  getReconciliationDetails,
+  listReconciliations,
+  resolveReconciliation,
 } from './settlement.service';
 import { SettlementBatchModel } from './settlement-batch.model';
+import { AuthenticatedRequest } from '../auth/auth.types';
 
 export class SettlementController {
   async list(req: Request, res: Response): Promise<Response> {
@@ -61,15 +65,39 @@ export class SettlementController {
     }
   }
 
-  async confirm(req: Request, res: Response): Promise<Response> {
+  async confirm(req: AuthenticatedRequest, res: Response): Promise<Response> {
     try {
-      const { referenceNumber } = req.body as { referenceNumber?: string };
-      const result = await confirmSettlement(String(req.params.id), referenceNumber);
+      const { referenceNumber, actualSettledAmount } = req.body as { referenceNumber?: string; actualSettledAmount?: number };
+      const result = await confirmSettlement(String(req.params.id), referenceNumber, actualSettledAmount, req.user?.id);
       if (!result.success) return sendError(res, 400, result.message);
       return sendSuccess(res, 200, result.message);
     } catch (err) {
       return sendError(res, 500, 'خطای داخلی سرور.');
     }
+  }
+
+  async reconciliationList(req: Request, res: Response): Promise<Response> {
+    const data = await listReconciliations({
+      merchantId: req.query.merchantId ? String(req.query.merchantId) : undefined,
+      status: req.query.status ? String(req.query.status) : undefined,
+      dateFrom: req.query.dateFrom ? String(req.query.dateFrom) : undefined,
+      dateTo: req.query.dateTo ? String(req.query.dateTo) : undefined,
+    }, req.query.page ? Number(req.query.page) : 1, req.query.pageSize ? Number(req.query.pageSize) : 20);
+    return sendSuccess(res, 200, 'فهرست مغایرت‌های تسویه دریافت شد.', data);
+  }
+
+  async reconciliationDetails(req: Request, res: Response): Promise<Response> {
+    const data = await getReconciliationDetails(String(req.params.id));
+    if (!data) return sendError(res, 404, 'دسته تسویه یافت نشد.');
+    return sendSuccess(res, 200, 'جزئیات مغایرت تسویه دریافت شد.', data);
+  }
+
+  async resolveReconciliation(req: AuthenticatedRequest, res: Response): Promise<Response> {
+    const reviewerId = req.user?.id;
+    if (!reviewerId) return sendError(res, 401, 'احراز هویت لازم است.');
+    const result = await resolveReconciliation(String(req.params.id), req.body, reviewerId);
+    if (!result.success) return sendError(res, 400, result.message);
+    return sendSuccess(res, 200, result.message);
   }
 
   async fail(req: Request, res: Response): Promise<Response> {

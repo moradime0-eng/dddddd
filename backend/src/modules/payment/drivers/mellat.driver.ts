@@ -81,11 +81,16 @@ function localTime(): string {
   return `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-let orderIdCounter = 1000;
-
-function generateNumericOrderId(): string {
-  orderIdCounter++;
-  return String(orderIdCounter);
+/**
+ * Returns the server-generated numeric orderId, falling back to a timestamp-based
+ * value only if the caller did not provide one (defensive — normally the payment
+ * service always supplies a unique orderId from the MongoDB counter).
+ */
+function resolveNumericOrderId(orderId?: string): string {
+  if (orderId && /^\d+$/.test(orderId)) {
+    return orderId;
+  }
+  return String(Date.now());
 }
 
 /**
@@ -156,8 +161,8 @@ export class MellatDriver implements GatewayDriver {
         return { success: false, paymentUrl: '', message: msg, details: { errors } };
       }
 
-      // Generate numeric orderId (Mellat requires a Long integer)
-      const numericOrderId = generateNumericOrderId();
+      // Use the server-generated numeric orderId (Mellat requires a Long integer)
+      const numericOrderId = resolveNumericOrderId(input.orderId);
 
       const body = `
       <terminalId>${esc(this.config.terminalId)}</terminalId>
@@ -167,7 +172,7 @@ export class MellatDriver implements GatewayDriver {
       <amount>${esc(Math.round(input.amount))}</amount>
       <localDate>${esc(localDate())}</localDate>
       <localTime>${esc(localTime())}</localTime>
-      <additionalData>${esc(input.description ?? '')}</additionalData>
+      <additionalData></additionalData>
       <callBackUrl>${esc(input.callbackUrl)}</callBackUrl>
       <payerId>0</payerId>`;
 
@@ -252,19 +257,48 @@ export class MellatDriver implements GatewayDriver {
       const res = await soapCall(this.endpoint, 'bpVerifyRequest', body, 30000);
       const rawTag = extractTag(res.xml, 'return');
       if (rawTag === null) {
-        return { success: false, message: `<return> not found in verify response. HTTP ${res.statusCode}` };
+        return {
+          success: false,
+          providerCode: 'mellat',
+          statusCode: '',
+          rawResponse: res.xml,
+          message: `<return> not found in verify response. HTTP ${res.statusCode}`,
+          details: { providerCode: 'mellat', statusCode: '', rawResponse: res.xml },
+        };
       }
       const parsed = parseMellatReturn(rawTag);
       const code = parsed.statusCode;
 
       if (code === '0') {
-        return { success: true, referenceNumber: input.authority, message: 'تراکنش تایید شد.' };
+        return {
+          success: true,
+          referenceNumber: input.authority,
+          providerCode: 'mellat',
+          statusCode: code,
+          rawResponse: res.xml,
+          message: 'تراکنش تایید شد.',
+          details: { providerCode: 'mellat', statusCode: code, rawResponse: res.xml },
+        };
       }
 
-      return { success: false, message: `خطای تایید: ${code}` };
+      return {
+        success: false,
+        providerCode: 'mellat',
+        statusCode: code,
+        rawResponse: res.xml,
+        message: `خطای تایید: ${code}`,
+        details: { providerCode: 'mellat', statusCode: code, rawResponse: res.xml },
+      };
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      return { success: false, message: `خطای شبکه در تایید: ${errorMsg}` };
+      return {
+        success: false,
+        providerCode: 'mellat',
+        statusCode: 'TIMEOUT',
+        rawResponse: errorMsg,
+        message: `خطای شبکه در تایید: ${errorMsg}`,
+        details: { providerCode: 'mellat', statusCode: 'TIMEOUT', rawResponse: errorMsg },
+      };
     }
   }
 }

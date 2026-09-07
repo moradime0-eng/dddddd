@@ -38,6 +38,7 @@
     "transactions": "Transactions",
     "newPayment": "New Payment",
     "settlements": "Settlements",
+    "settlementReconciliation": "Settlement Reconciliation",
     "settlementRequests": "Settlement requests",
     "reports": "Reports",
     "settings": "Settings",
@@ -83,7 +84,9 @@
       "terminal": "Terminal",
       "noTerminal": "Auto-select terminal",
       "sandboxLabel": "Sandbox Mode",
-      "sandboxHint": "Force sandbox driver regardless of gateway environment"
+      "sandboxHint": "Force sandbox driver regardless of gateway environment",
+      "internalResultLabel": "Use NikPal Internal Result Page",
+      "internalResultHint": "After returning from the bank, the payment result is automatically verified and displayed"
     },
     "list": {
       "title": "Transactions",
@@ -121,6 +124,19 @@
     },
     "detail": {
       "title": "Transaction Details",
+      "summary": "Transaction Summary",
+      "communication": "Gateway Communication",
+      "timeline": "Event Timeline",
+      "technical": "Technical Details",
+      "providerCode": "Provider Code",
+      "emptyTimeline": "No events recorded yet.",
+      "bankError": "Bank Error",
+      "bank": "Bank",
+      "code": "Code",
+      "message": "Message",
+      "type": "Type",
+      "time": "Time",
+      "viewTechnical": "View Technical Details",
       "authority": "Payment Authority",
       "status": "Status",
       "amount": "Amount",
@@ -134,6 +150,25 @@
       "createdAt": "Created At",
       "paidAt": "Paid At",
       "verify": "Verify Payment"
+    },
+    "result": {
+      "loading": "Verifying payment result...",
+      "errorTitle": "Error Loading Information",
+      "authority": "Payment Authority",
+      "referenceNumber": "Reference Number",
+      "amount": "Amount",
+      "status": "Status",
+      "paidAt": "Paid At",
+      "statusVerified": "Payment Successful",
+      "statusSuccess": "Payment Successful",
+      "statusCanceled": "Payment Canceled",
+      "statusFailed": "Payment Failed",
+      "msgVerified": "Your transaction has been successfully verified and recorded.",
+      "msgSuccess": "Your transaction was completed successfully.",
+      "msgCanceled": "You canceled the payment.",
+      "msgFailed": "The payment encountered an error.",
+      "backToTransactions": "Back to Transactions",
+      "receiptNote": "Your payment receipt has been saved and is trackable."
     }
   },
   "shell": {
@@ -1067,6 +1102,7 @@
       "amount": "Amount",
       "txCount": "Transactions",
       "date": "Date",
+      "actualAmount": "Actual Settled Amount",
       "refLabel": "Reference Number (Optional)",
       "refPlaceholder": "Bank reference number",
       "question": "Have you completed the manual bank transfer for this amount?",
@@ -1094,6 +1130,39 @@
       "createdAt": "Created At",
       "processingAt": "Processing Started",
       "settledAt": "Settled At"
+    },
+    "reconciliation": {
+      "title": "Settlement Reconciliation",
+      "merchant": "Merchant",
+      "expected": "Expected Amount",
+      "actual": "Actual Amount",
+      "discrepancy": "Discrepancy",
+      "statusLabel": "Status",
+      "settledAt": "Settlement Date",
+      "reference": "Bank Reference",
+      "dateFrom": "From Date",
+      "dateTo": "To Date",
+      "empty": "No settlements found for reconciliation.",
+      "details": "View Details",
+      "transactions": "Settlement Transactions",
+      "authority": "Transaction ID",
+      "amount": "Amount",
+      "transactionStatus": "Transaction Status",
+      "reason": "Mismatch Reason",
+      "notes": "Reviewer Notes",
+      "result": "Review Result",
+      "history": "Change History",
+      "action": "Action",
+      "date": "Date",
+      "resolve": "Resolve Mismatch",
+      "resolved": "Reconciliation resolved successfully.",
+      "status": {
+        "MATCHED": "Matched",
+        "MISMATCH": "Mismatch",
+        "PENDING_REVIEW": "Pending Review",
+        "RESOLVED": "Resolved"
+      },
+      "detail": { "title": "Settlement Reconciliation Details" }
     }
   }
 }

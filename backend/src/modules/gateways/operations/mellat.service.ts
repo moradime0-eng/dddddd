@@ -2,6 +2,7 @@ import https from 'https';
 import http from 'http';
 import { URL } from 'url';
 import { decryptJSON } from '../../../platform/security/crypto';
+import { createProviderCommunicationLog } from './provider-communication-log';
 import { ExecutionStep, OperationExecutionResponse } from './operations.models';
 
 // ============================================================================
@@ -100,6 +101,7 @@ interface SoapCallResult {
   statusCode: number;
   xml: string;
   durationMs: number;
+  communicationLog: ReturnType<typeof createProviderCommunicationLog>;
 }
 
 function soapCall(endpoint: string, method: string, body: string, timeoutMs: number): Promise<SoapCallResult> {
@@ -127,7 +129,18 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
         res.on('data', (c) => (data += c));
         res.on('end', () => {
           console.log(`[MELLAT_SOAP] Response status: ${res.statusCode}, body length: ${data.length}`);
-          resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started });
+          const communicationLog = createProviderCommunicationLog({
+            provider: 'mellat',
+            method,
+            endpoint,
+            soapAction: `"${NAMESPACE}${method}"`,
+            startedAt: started,
+            durationMs: Date.now() - started,
+            httpStatus: res.statusCode ?? 0,
+            request: { method, body },
+            rawResponse: data,
+          });
+          resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started, communicationLog });
         });
       }
     );
@@ -246,7 +259,8 @@ export class MellatService {
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
           rawResponse: res.xml,
-          formattedResponse: { return: code }
+          formattedResponse: { return: code, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog }
         },
         steps
       };
@@ -285,7 +299,7 @@ export class MellatService {
       <amount>${esc(Math.round(params.amount))}</amount>
       <localDate>${esc(this.localDate())}</localDate>
       <localTime>${esc(this.localTime())}</localTime>
-      <additionalData>${esc(params.description ?? '')}</additionalData>
+      <additionalData></additionalData>
       <callBackUrl>${esc(params.callbackUrl ?? 'https://example.com/callback')}</callBackUrl>
       <payerId>0</payerId>`;
     try {
@@ -314,7 +328,8 @@ export class MellatService {
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
           rawResponse: res.xml,
-          formattedResponse: { return: raw, refId }
+          formattedResponse: { return: raw, refId, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog }
         },
         steps
       };
@@ -366,7 +381,8 @@ export class MellatService {
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
           rawResponse: res.xml,
-          formattedResponse: { return: code }
+          formattedResponse: { return: code, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog }
         },
         steps
       };
@@ -418,7 +434,8 @@ export class MellatService {
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
           rawResponse: res.xml,
-          formattedResponse: { return: code }
+          formattedResponse: { return: code, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog }
         },
         steps
       };
@@ -471,7 +488,8 @@ export class MellatService {
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
           rawResponse: res.xml,
-          formattedResponse: { return: code }
+          formattedResponse: { return: code, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog }
         },
         steps
       };

@@ -27,6 +27,11 @@ export interface ConfirmDialogData {
         <div><strong>{{ 'settlement.confirm.txCount' | translate }}:</strong> {{ data.batch.transactionCount }}</div>
         <div><strong>{{ 'settlement.confirm.date' | translate }}:</strong> {{ data.batch.businessDate }}</div>
         <mat-form-field appearance="outline" style="margin-top:8px">
+          <mat-label>{{ 'settlement.confirm.actualAmount' | translate }}</mat-label>
+          <input matInput type="number" [(ngModel)]="actualSettledAmount" min="0" required />
+          <mat-icon matSuffix>payments</mat-icon>
+        </mat-form-field>
+        <mat-form-field appearance="outline" style="margin-top:8px">
           <mat-label>{{ 'settlement.confirm.refLabel' | translate }}</mat-label>
           <input matInput [(ngModel)]="referenceNumber" placeholder="{{ 'settlement.confirm.refPlaceholder' | translate }}" />
           <mat-icon matSuffix>confirmation_number</mat-icon>
@@ -36,7 +41,7 @@ export interface ConfirmDialogData {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-stroked-button mat-dialog-close>{{ 'settlement.confirm.cancel' | translate }}</button>
-      <button mat-flat-button color="primary" (click)="confirm()">{{ 'settlement.confirm.confirmBtn' | translate }}</button>
+      <button mat-flat-button color="primary" (click)="confirm()" [disabled]="actualSettledAmount === null || actualSettledAmount < 0">{{ 'settlement.confirm.confirmBtn' | translate }}</button>
     </mat-dialog-actions>
   `,
 })
@@ -44,8 +49,9 @@ export class ConfirmDialog {
   dialogRef = inject(MatDialogRef<ConfirmDialog>);
   data: ConfirmDialogData = inject(MAT_DIALOG_DATA);
   referenceNumber = '';
+  actualSettledAmount: number | null = null;
 
   confirm(): void {
-    this.dialogRef.close({ confirmed: true, referenceNumber: this.referenceNumber || undefined });
+    this.dialogRef.close({ confirmed: true, referenceNumber: this.referenceNumber || undefined, actualSettledAmount: this.actualSettledAmount ?? this.data.batch.amount });
   }
 }

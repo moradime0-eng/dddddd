@@ -38,6 +38,7 @@ export const routes: Routes = [
       { path: 'gateways/:id/settlement', loadComponent: () => import('./features/gateways/settlement/gateway-settlement').then((m) => m.GatewaySettlement) },
       { path: 'transactions', loadComponent: () => import('./features/transactions/transactions').then((m) => m.Transactions) },
       { path: 'payments/new', loadComponent: () => import('./features/payment/create/payment-create').then((m) => m.PaymentCreate) },
+      { path: 'settlements/reconciliation', loadComponent: () => import('./features/settlements/reconciliation').then((m) => m.Reconciliation) },
       { path: 'settlements', loadComponent: () => import('./features/settlements/settlements').then((m) => m.Settlements) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.Reports) },
       { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },

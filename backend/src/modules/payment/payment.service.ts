@@ -6,46 +6,136 @@ import { createDriver } from './drivers';
 import { decryptJSON } from '../../platform/security/crypto';
 import { getConfig } from '../../platform/config/config';
 import { auditService } from '../audit/audit.service';
+import { PaymentEventModel, PaymentEventType } from './payment-event.model';
+import { OrderCounterModel } from './order-counter.model';
 
 function generateAuthority(): string {
   return `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 }
 
+/**
+ * Atomically increments a MongoDB counter to produce a unique numeric orderId.
+ * This is the single source of truth for Mellat (and other numeric-orderId)
+ * providers — distinct from idempotency, which is keyed separately.
+ */
+async function generateNumericOrderId(): Promise<string> {
+  const counter = await OrderCounterModel.findOneAndUpdate(
+    { key: 'payment_order_id' },
+    { $inc: { seq: 1 }, $setOnInsert: { key: 'payment_order_id' } },
+    { upsert: true, new: true },
+  );
+  return String(counter.seq);
+}
+
+const paymentLocks = new Map<string, Promise<unknown>>();
+
+async function withPaymentLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const previous = paymentLocks.get(key) ?? Promise.resolve();
+  const current = previous.then(work, work);
+  paymentLocks.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (paymentLocks.get(key) === current) paymentLocks.delete(key);
+  }
+}
+
+function isRetryableVerificationFailure(statusCode?: string, message?: string): boolean {
+  const value = `${statusCode ?? ''} ${message ?? ''}`.toLowerCase();
+  return /timeout|timed out|etimedout|econn|network|socket/.test(value);
+}
+
+const PAYMENT_STATE_ALIASES: Record<string, TransactionStatus> = {
+  PENDING: 'PAYMENT_REQUESTED',
+  FAILED: 'REQUEST_FAILED',
+  CANCELED: 'CANCELLED',
+  CANCELLED: 'CANCELLED',
+  VERIFICATION_FAILED: 'VERIFY_FAILED',
+  CALLBACK_FAILED: 'CALLBACK_FAILED',
+  REQUEST_FAILED: 'REQUEST_FAILED',
+  PAYMENT_REQUESTED: 'PAYMENT_REQUESTED',
+  REDIRECTED_TO_BANK: 'REDIRECTED_TO_BANK',
+  CALLBACK_RECEIVED: 'CALLBACK_RECEIVED',
+  VERIFYING: 'VERIFYING',
+  VERIFIED: 'VERIFIED',
+  SUCCESS: 'SUCCESS',
+  CREATED: 'CREATED',
+  EXPIRED: 'EXPIRED',
+  UNKNOWN: 'UNKNOWN',
+};
+
+const PAYMENT_STATE_GRAPH: Record<TransactionStatus, TransactionStatus[]> = {
+  CREATED: ['PAYMENT_REQUESTED', 'REQUEST_FAILED', 'EXPIRED', 'UNKNOWN'],
+  PAYMENT_REQUESTED: ['REDIRECTED_TO_BANK', 'REQUEST_FAILED', 'EXPIRED', 'UNKNOWN'],
+  REDIRECTED_TO_BANK: ['CALLBACK_RECEIVED', 'CANCELLED', 'EXPIRED', 'UNKNOWN'],
+  CALLBACK_RECEIVED: ['VERIFYING', 'CALLBACK_FAILED', 'CANCELLED', 'UNKNOWN'],
+  VERIFYING: ['VERIFIED', 'VERIFY_FAILED', 'UNKNOWN'],
+  VERIFIED: ['SUCCESS', 'UNKNOWN'],
+  SUCCESS: [],
+  REQUEST_FAILED: [],
+  CALLBACK_FAILED: [],
+  VERIFY_FAILED: [],
+  CANCELLED: [],
+  CANCELED: [],
+  EXPIRED: [],
+  UNKNOWN: [],
+  PENDING: ['PAYMENT_REQUESTED', 'REQUEST_FAILED', 'EXPIRED', 'UNKNOWN'],
+  FAILED: ['REQUEST_FAILED', 'EXPIRED', 'UNKNOWN'],
+};
+
+export function normalizePaymentState(state?: string | null): TransactionStatus | null {
+  if (!state) {
+    return null;
+  }
+
+  const key = String(state).trim().toUpperCase();
+  return PAYMENT_STATE_ALIASES[key] ?? (key as TransactionStatus);
+}
+
+export function canTransitionPaymentState(currentState?: string | null, nextState?: string | null): boolean {
+  const current = normalizePaymentState(currentState);
+  const next = normalizePaymentState(nextState);
+
+  if (!current || !next) {
+    return false;
+  }
+
+  if (current === next) {
+    return true;
+  }
+
+  return PAYMENT_STATE_GRAPH[current]?.includes(next) ?? false;
+}
+
 export function resolvePaymentDriverContext({
   gateway,
-  credentials,
   inputSandbox,
-  providerFailure = false,
 }: {
   gateway: { providerCode: string; environment: 'production' | 'sandbox' };
-  credentials?: Record<string, any>;
   inputSandbox?: boolean;
-  providerFailure?: boolean;
 }): {
   providerCode: string;
   environment: 'production' | 'sandbox';
   shouldUseSandboxFallback: boolean;
 } {
   const explicitSandbox = inputSandbox === true;
-  const realGatewayConfigured = (() => {
-    const c = credentials ?? {};
-    switch (gateway.providerCode) {
-      case 'mellat':
-        return Boolean(c.terminalId && c.username && c.password);
-      case 'parsian':
-        return Boolean(c.merchantId && c.password);
-      default:
-        return true;
-    }
-  })();
 
-  const isProductionGateway = gateway.environment === 'production';
-  const shouldUseSandboxFallback = explicitSandbox || gateway.environment === 'sandbox' || (isProductionGateway && (!realGatewayConfigured || providerFailure));
+  // The selected environment is immutable for this payment attempt. A provider failure
+  // must remain a provider failure and must NEVER silently degrade to sandbox.
+  // Sandbox is used ONLY when the user explicitly requests it (inputSandbox === true)
+  // or the gateway itself is configured as sandbox.
+  if (explicitSandbox || gateway.environment === 'sandbox') {
+    return {
+      providerCode: 'dummy',
+      environment: 'sandbox',
+      shouldUseSandboxFallback: true,
+    };
+  }
 
   return {
-    providerCode: shouldUseSandboxFallback ? 'dummy' : gateway.providerCode,
-    environment: shouldUseSandboxFallback ? 'sandbox' : gateway.environment,
-    shouldUseSandboxFallback,
+    providerCode: gateway.providerCode,
+    environment: gateway.environment,
+    shouldUseSandboxFallback: false,
   };
 }
 
@@ -58,6 +148,8 @@ export interface PaymentRequestInput {
   terminalId?: string;
   /** Optional: force sandbox mode regardless of gateway environment */
   sandbox?: boolean;
+  idempotencyKey?: string;
+  resultRedirectUrl?: string;
 }
 
 export interface PaymentRequestResult {
@@ -68,7 +160,123 @@ export interface PaymentRequestResult {
   details?: unknown;
 }
 
+export interface CreatePaymentEventInput {
+  transactionId: string;
+  merchantId?: string;
+  terminalId?: string;
+  provider?: string;
+  eventType: PaymentEventType;
+  status?: TransactionStatus | string;
+  providerCode?: string;
+  providerMessage?: string;
+  errorType?: string;
+  errorMessage?: string;
+  metadata?: Record<string, unknown>;
+  durationMs?: number;
+}
+
+function normalizePaymentEventStatus(status?: TransactionStatus | string): string | undefined {
+  if (!status) return undefined;
+  const normalized = String(status).trim().toUpperCase();
+  if (normalized === 'CANCELED') return 'CANCELLED';
+  if (normalized === 'FAILED') return 'REQUEST_FAILED';
+  if (normalized === 'PENDING') return 'PAYMENT_REQUESTED';
+  return normalized;
+}
+
+function maskSensitiveData(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return value;
+    if (/^(?:[A-Za-z0-9+/=]{32,}|[A-Fa-f0-9]{32,})$/.test(trimmed)) {
+      return `${trimmed.slice(0, 4)}${'*'.repeat(Math.min(12, trimmed.length - 4))}`;
+    }
+    return value.replace(
+      /(<(?:password|userPassword|apiKey|secret|token|authorization|cardNumber|pan|cvv|cvc|pin|privateKey|sessionKey|signature)\b[^>]*>)[\s\S]*?(<\/[^>]+>)/gi,
+      '$1********$2',
+    );
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => maskSensitiveData(item));
+  }
+
+  if (value && typeof value === 'object') {
+    const clone: Record<string, unknown> = {};
+    Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+      if (/(password|secret|token|key|authorization|card|pan|cvv|privateKey)/i.test(key)) {
+        clone[key] = '[REDACTED]';
+      } else {
+        clone[key] = maskSensitiveData(item);
+      }
+      return;
+    });
+    return clone;
+  }
+
+  return value;
+}
+
 export class PaymentService {
+  async recordPaymentEvent(input: CreatePaymentEventInput): Promise<any> {
+    const sanitizedMetadata = input.metadata ? maskSensitiveData(input.metadata) as Record<string, unknown> : undefined;
+    const event = await PaymentEventModel.create({
+      transactionId: input.transactionId,
+      merchantId: input.merchantId,
+      terminalId: input.terminalId,
+      provider: input.provider,
+      eventType: input.eventType,
+      status: normalizePaymentEventStatus(input.status) as any,
+      providerCode: input.providerCode,
+      providerMessage: input.providerMessage,
+      errorType: input.errorType,
+      errorMessage: input.errorMessage,
+      metadata: sanitizedMetadata,
+      durationMs: input.durationMs,
+    });
+
+    return (event as any).toObject ? (event as any).toObject() : event;
+  }
+
+  async listPaymentEventsByTransactionId(transactionId: string): Promise<any[]> {
+    return PaymentEventModel.find({ transactionId })
+      .sort({ createdAt: 1 })
+      .lean();
+  }
+
+  async transitionPaymentState(
+    transactionId: string,
+    newState: TransactionStatus,
+    updates: Partial<Record<'referenceNumber' | 'gatewayTrackingCode' | 'paidAt', any>> = {},
+  ): Promise<{ success: boolean; transaction?: any; message: string }> {
+    const transaction = await TransactionModel.findById(transactionId);
+    if (!transaction) {
+      return { success: false, message: 'تراکنش یافت نشد.' };
+    }
+
+    const currentState = normalizePaymentState(transaction.status);
+    const targetState = normalizePaymentState(newState);
+
+    if (!currentState || !targetState) {
+      return { success: false, message: 'وضعیت تراکنش نامعتبر است.' };
+    }
+
+    if (!canTransitionPaymentState(currentState, targetState)) {
+      return {
+        success: false,
+        message: `انتقال وضعیت نامعتبر است: ${currentState} -> ${targetState}`,
+      };
+    }
+
+    Object.assign(transaction, updates, { status: targetState });
+    if (targetState === 'SUCCESS' && !transaction.paidAt) {
+      transaction.paidAt = new Date();
+    }
+
+    await transaction.save();
+    return { success: true, transaction, message: 'وضعیت تراکنش به‌روزرسانی شد.' };
+  }
+
   /**
    * Lightweight merchant list for the payment form dropdown.
    */
@@ -116,6 +324,13 @@ export class PaymentService {
    * 7. Returns result
    */
   async requestPayment(input: PaymentRequestInput): Promise<PaymentRequestResult> {
+    if (input.idempotencyKey?.trim()) {
+      return withPaymentLock(`request:${input.merchantId}:${input.idempotencyKey.trim()}`, () => this.requestPaymentInternal(input));
+    }
+    return this.requestPaymentInternal(input);
+  }
+
+  private async requestPaymentInternal(input: PaymentRequestInput): Promise<PaymentRequestResult> {
     const cfg = getConfig();
 
     // 1. Validate merchant — try by _id (ObjectId) first, then by merchantId (custom code)
@@ -131,6 +346,18 @@ export class PaymentService {
     }
     if (!merchant) {
       return { success: false, authority: '', paymentUrl: '', message: 'پذیرنده یافت نشد.' };
+    }
+
+    if (input.idempotencyKey?.trim()) {
+      const existing = await TransactionModel.findOne({ merchantId: input.merchantId, idempotencyKey: input.idempotencyKey.trim() }).lean();
+      if (existing) {
+        return {
+          success: existing.status !== 'REQUEST_FAILED',
+          authority: existing.authority,
+          paymentUrl: existing.paymentUrl ?? '',
+          message: 'درخواست پرداخت قبلاً ثبت شده است.',
+        };
+      }
     }
 
     // 2. Resolve gateway — if a specific terminal is chosen, derive the gateway from it
@@ -251,13 +478,13 @@ export class PaymentService {
         providerCode: gateway.providerCode,
         environment: gateway.environment,
       },
-      credentials,
       inputSandbox: input.sandbox,
     });
     const isSandbox = driverContext.shouldUseSandboxFallback;
 
-    // 4. Generate authority
+    // 4. Generate authority and a server-side numeric orderId (for Mellat & numeric-order providers)
     const authority = generateAuthority();
+    const orderId = generateNumericOrderId();
 
     // 5. Create transaction
     const transaction = await TransactionModel.create({
@@ -265,10 +492,24 @@ export class PaymentService {
       gatewayId: String(gateway._id),
       terminalId,
       authority,
+      orderId,
+      idempotencyKey: input.idempotencyKey?.trim() || undefined,
       amount: input.amount,
       status: 'CREATED',
       callbackUrl: input.callbackUrl,
+      resultRedirectUrl: input.resultRedirectUrl,
       description: input.description,
+    });
+
+    await this.transitionPaymentState(String(transaction._id), 'PAYMENT_REQUESTED');
+    await this.recordPaymentEvent({
+      transactionId: String(transaction._id),
+      merchantId: input.merchantId,
+      terminalId,
+      provider: gateway.providerCode,
+      eventType: 'PAYMENT_CREATED',
+      status: 'CREATED',
+      metadata: { authority, amount: input.amount, callbackUrl: input.callbackUrl },
     });
 
     const driver = createDriver({
@@ -283,50 +524,45 @@ export class PaymentService {
       authority,
       callbackUrl: input.callbackUrl,
       description: input.description,
+      orderId,
     });
 
-    if (!result.success && !isSandbox && gateway.providerCode !== 'dummy') {
-      const fallbackContext = resolvePaymentDriverContext({
-        gateway: { providerCode: gateway.providerCode, environment: gateway.environment },
-        credentials,
-        inputSandbox: input.sandbox,
-        providerFailure: true,
-      });
-      const fallbackDriver = createDriver({
-        providerCode: fallbackContext.providerCode,
-        environment: fallbackContext.environment,
-        credentials: {},
-        baseUrl: `http://localhost:${cfg.server?.port ?? 3000}`,
-      });
-
-      const retryResult = await fallbackDriver.createPayment({
-        amount: input.amount,
-        authority,
-        callbackUrl: input.callbackUrl,
-        description: input.description,
-      });
-
-      if (retryResult.success) {
-        transaction.paymentUrl = retryResult.paymentUrl;
-        transaction.status = 'PENDING';
-        if (retryResult.token) transaction.referenceNumber = retryResult.token;
-        await transaction.save();
-        await auditService.record({
-          action: 'security_event',
-          actor: new Types.ObjectId(input.merchantId),
-          target: transaction._id as Types.ObjectId,
-          metadata: { event: 'payment_request_created', authority, amount: input.amount, terminalId, sandbox: true, fallback: true },
-          success: true,
-        });
-        return { success: true, authority, paymentUrl: retryResult.paymentUrl, message: retryResult.message };
-      }
-    }
+    await this.recordPaymentEvent({
+      transactionId: String(transaction._id),
+      merchantId: input.merchantId,
+      terminalId,
+      provider: gateway.providerCode,
+      eventType: result.success ? 'PAYMENT_REQUEST_SUCCESS' : 'PAYMENT_REQUEST_FAILED',
+      status: result.success ? 'PAYMENT_REQUESTED' : 'REQUEST_FAILED',
+      providerCode: gateway.providerCode,
+      providerMessage: result.message,
+      errorType: result.success ? undefined : 'payment_request_error',
+      errorMessage: result.success ? undefined : result.message,
+      metadata: { amount: input.amount, sandbox: isSandbox, fallback: false },
+      durationMs: 0,
+    });
 
     // 7. Save paymentUrl and update status
+    // NOTE: There is intentionally NO automatic sandbox fallback here. A production
+    // PSP failure must surface to the frontend and must never degrade to a sandbox
+    // payment. Sandbox is only ever used when explicitly requested.
     if (result.success) {
       transaction.paymentUrl = result.paymentUrl;
-      transaction.status = 'PENDING';
       if (result.token) transaction.referenceNumber = result.token;
+      await this.transitionPaymentState(String(transaction._id), 'REDIRECTED_TO_BANK', {
+        referenceNumber: result.token,
+      });
+      await this.recordPaymentEvent({
+        transactionId: String(transaction._id),
+        merchantId: input.merchantId,
+        terminalId,
+        provider: gateway.providerCode,
+        eventType: 'REDIRECT_STARTED',
+        status: 'REDIRECTED_TO_BANK',
+        providerCode: gateway.providerCode,
+        providerMessage: result.message,
+        metadata: { paymentUrl: result.paymentUrl, fallback: false },
+      });
       await transaction.save();
 
       await auditService.record({
@@ -340,8 +576,24 @@ export class PaymentService {
       return { success: true, authority, paymentUrl: result.paymentUrl, message: result.message };
     }
 
-    transaction.status = 'FAILED';
-    await transaction.save();
+    await this.transitionPaymentState(String(transaction._id), 'REQUEST_FAILED');
+    await this.recordPaymentEvent({
+      transactionId: String(transaction._id),
+      merchantId: input.merchantId,
+      terminalId,
+      provider: gateway.providerCode,
+      eventType: 'PAYMENT_REQUEST_FAILED',
+      status: 'REQUEST_FAILED',
+      providerCode: gateway.providerCode,
+      providerMessage: result.message,
+      errorType: 'payment_request_error',
+      errorMessage: result.message ?? 'خطا در ایجاد درخواست پرداخت.',
+      metadata: {
+        providerStatusCode: (result.details as any)?.statusCode,
+        rawResponse: (result.details as any)?.rawResponse,
+        details: result.details,
+      },
+    });
 
     return {
       success: false,
@@ -360,32 +612,103 @@ export class PaymentService {
     status: string;
     referenceNumber?: string;
   }): Promise<{ success: boolean; message: string }> {
+    return withPaymentLock(`callback:${params.authority}`, () => this.handleCallbackInternal(params));
+  }
+
+  private async handleCallbackInternal(params: {
+    authority: string;
+    status: string;
+    referenceNumber?: string;
+  }): Promise<{ success: boolean; message: string }> {
+    if (!params.authority || !String(params.authority).trim()) {
+      return { success: false, message: 'authority الزامی است.' };
+    }
+    if (!params.status || !String(params.status).trim()) {
+      return { success: false, message: 'status callback الزامی است.' };
+    }
+
     const transaction = await TransactionModel.findOne({ authority: params.authority });
     if (!transaction) {
       return { success: false, message: 'تراکنش یافت نشد.' };
     }
 
-    // Check gateway response status
+    const hasCallbackAlready = await PaymentEventModel.exists({
+      transactionId: String(transaction._id),
+      eventType: 'CALLBACK_RECEIVED',
+    });
+
+    if (hasCallbackAlready) {
+      await this.recordPaymentEvent({
+        transactionId: String(transaction._id),
+        merchantId: transaction.merchantId,
+        terminalId: transaction.terminalId,
+        provider: 'callback',
+        eventType: 'CALLBACK_INVALID',
+        status: 'UNKNOWN',
+        errorType: 'duplicate_callback',
+        errorMessage: 'callback تکراری دریافت شد.',
+        metadata: { status: params.status, referenceNumber: params.referenceNumber },
+      });
+      return { success: false, message: 'callback تکراری است و نادیده گرفته شد.' };
+    }
+
     const isSuccess = params.status === 'OK' || params.status === '0';
     const isCanceled = params.status === 'Cancel';
 
     if (isSuccess) {
-      transaction.status = 'SUCCESS';
-      transaction.paidAt = new Date();
-      if (params.referenceNumber) {
-        transaction.referenceNumber = params.referenceNumber;
+      const transition = await this.transitionPaymentState(String(transaction._id), 'CALLBACK_RECEIVED', {
+        paidAt: new Date(),
+        ...(params.referenceNumber ? { referenceNumber: params.referenceNumber } : {}),
+      });
+      if (!transition.success) {
+        return { success: false, message: transition.message };
       }
-    } else if (isCanceled) {
-      transaction.status = 'CANCELED';
-    } else {
-      transaction.status = 'FAILED';
+      await this.recordPaymentEvent({
+        transactionId: String(transaction._id),
+        merchantId: transaction.merchantId,
+        terminalId: transaction.terminalId,
+        provider: 'callback',
+        eventType: 'CALLBACK_RECEIVED',
+        status: 'CALLBACK_RECEIVED',
+        providerMessage: 'callback successful',
+        metadata: { status: params.status, referenceNumber: params.referenceNumber, authority: params.authority },
+      });
+      return { success: true, message: 'پرداخت موفق.' };
     }
 
-    await transaction.save();
-    return {
-      success: isSuccess,
-      message: isSuccess ? 'پرداخت موفق.' : isCanceled ? 'پرداخت لغو شد.' : 'پرداخت ناموفق.',
-    };
+    if (isCanceled) {
+      const transition = await this.transitionPaymentState(String(transaction._id), 'CANCELLED');
+      if (!transition.success) {
+        return { success: false, message: transition.message };
+      }
+      await this.recordPaymentEvent({
+        transactionId: String(transaction._id),
+        merchantId: transaction.merchantId,
+        terminalId: transaction.terminalId,
+        provider: 'callback',
+        eventType: 'PAYMENT_CANCELLED',
+        status: 'CANCELLED',
+        metadata: { status: params.status, authority: params.authority },
+      });
+      return { success: false, message: 'پرداخت لغو شد.' };
+    }
+
+    const transition = await this.transitionPaymentState(String(transaction._id), 'CALLBACK_FAILED');
+    if (!transition.success) {
+      return { success: false, message: transition.message };
+    }
+    await this.recordPaymentEvent({
+      transactionId: String(transaction._id),
+      merchantId: transaction.merchantId,
+      terminalId: transaction.terminalId,
+      provider: 'callback',
+      eventType: 'CALLBACK_FAILED',
+      status: 'CALLBACK_FAILED',
+      errorType: 'callback_error',
+      errorMessage: 'callback rejected',
+      metadata: { status: params.status, authority: params.authority },
+    });
+    return { success: false, message: 'پرداخت ناموفق.' };
   }
 
   /**
@@ -396,20 +719,37 @@ export class PaymentService {
     transaction?: any;
     message: string;
   }> {
+    return withPaymentLock(`verify:${authority}`, () => this.verifyPaymentInternal(authority));
+  }
+
+  private async verifyPaymentInternal(authority: string): Promise<{
+    success: boolean;
+    transaction?: any;
+    message: string;
+  }> {
+    if (!authority || !String(authority).trim()) {
+      return { success: false, message: 'authority الزامی است.' };
+    }
+
     const transaction = await TransactionModel.findOne({ authority });
     if (!transaction) {
       return { success: false, message: 'تراکنش یافت نشد.' };
     }
 
-    if (transaction.status === 'VERIFIED') {
+    const currentStatus = normalizePaymentState(transaction.status);
+    if (currentStatus === 'VERIFIED' || currentStatus === 'SUCCESS') {
       return { success: true, transaction, message: 'تراکنش قبلاً تایید شده.' };
     }
 
-    if (transaction.status !== 'SUCCESS') {
+    if (currentStatus !== 'CALLBACK_RECEIVED' && currentStatus !== 'REDIRECTED_TO_BANK') {
       return { success: false, transaction, message: 'تراکنش هنوز پرداخت نشده.' };
     }
 
-    // Call gateway driver for verification
+    const verifyTransition = await this.transitionPaymentState(String(transaction._id), 'VERIFYING');
+    if (!verifyTransition.success) {
+      return { success: false, transaction, message: verifyTransition.message };
+    }
+
     const cfg = getConfig();
     let credentials: Record<string, any> = {};
     let providerCode = 'dummy';
@@ -420,7 +760,6 @@ export class PaymentService {
       providerCode = gateway.providerCode;
       environment = gateway.environment;
 
-      // Only load terminal credentials in production mode
       if (gateway.environment === 'production') {
         const terminal = await GatewayTerminalModel.findOne({
           gatewayId: transaction.gatewayId,
@@ -432,7 +771,6 @@ export class PaymentService {
         }
       }
     }
-    // If gateway not found, fall back to dummy driver (sandbox transactions)
 
     const driver = createDriver({
       providerCode: environment === 'sandbox' ? 'dummy' : providerCode,
@@ -441,18 +779,107 @@ export class PaymentService {
       baseUrl: `http://localhost:${cfg.server?.port ?? 3000}`,
     });
 
+    await this.recordPaymentEvent({
+      transactionId: String(transaction._id),
+      merchantId: transaction.merchantId,
+      terminalId: transaction.terminalId,
+      provider: gateway?.providerCode ?? 'dummy',
+      eventType: 'VERIFY_REQUEST_SENT',
+      status: 'VERIFYING',
+      providerCode: gateway?.providerCode ?? 'dummy',
+      providerMessage: 'درخواست تایید به ارائه‌دهنده ارسال شد.',
+      metadata: {
+        authority,
+        amount: transaction.amount,
+        request: { authority, amount: transaction.amount },
+      },
+    });
+
     const result = await driver.verifyPayment({
       authority,
       amount: transaction.amount,
     });
 
     if (result.success) {
-      transaction.status = 'VERIFIED';
-      if (result.referenceNumber) transaction.referenceNumber = result.referenceNumber;
-      if (result.gatewayTrackingCode) transaction.gatewayTrackingCode = result.gatewayTrackingCode;
-      await transaction.save();
-      return { success: true, transaction, message: 'تراکنش تایید شد.' };
+      const verifiedTransition = await this.transitionPaymentState(String(transaction._id), 'VERIFIED', {
+        ...(result.referenceNumber ? { referenceNumber: result.referenceNumber } : {}),
+        ...(result.gatewayTrackingCode ? { gatewayTrackingCode: result.gatewayTrackingCode } : {}),
+      });
+      if (!verifiedTransition.success) {
+        return { success: false, transaction, message: verifiedTransition.message };
+      }
+
+      await this.recordPaymentEvent({
+        transactionId: String(transaction._id),
+        merchantId: transaction.merchantId,
+        terminalId: transaction.terminalId,
+        provider: gateway?.providerCode ?? 'dummy',
+        eventType: 'VERIFY_SUCCESS',
+        status: 'VERIFIED',
+        providerCode: result.providerCode ?? gateway?.providerCode ?? 'dummy',
+        providerMessage: result.message,
+        metadata: {
+          referenceNumber: result.referenceNumber,
+          gatewayTrackingCode: result.gatewayTrackingCode,
+          providerStatusCode: result.statusCode,
+          rawResponse: result.rawResponse,
+          details: result.details ?? result,
+        },
+      });
+
+      const finalTransition = await this.transitionPaymentState(String(transaction._id), 'SUCCESS');
+      if (!finalTransition.success) {
+        return { success: false, transaction, message: finalTransition.message };
+      }
+
+      await this.recordPaymentEvent({
+        transactionId: String(transaction._id),
+        merchantId: transaction.merchantId,
+        terminalId: transaction.terminalId,
+        provider: gateway?.providerCode ?? 'dummy',
+        eventType: 'PAYMENT_SUCCESS',
+        status: 'SUCCESS',
+        providerCode: result.providerCode ?? gateway?.providerCode ?? 'dummy',
+        providerMessage: result.message,
+        metadata: {
+          referenceNumber: result.referenceNumber,
+          gatewayTrackingCode: result.gatewayTrackingCode,
+          providerStatusCode: result.statusCode,
+          rawResponse: result.rawResponse,
+        },
+      });
+
+      return { success: true, transaction: finalTransition.transaction ?? verifiedTransition.transaction, message: 'تراکنش تایید شد.' };
     }
+
+    const retryable = isRetryableVerificationFailure(result.statusCode, result.message);
+    const failedTransition = retryable
+      ? { success: true, transaction, message: 'خطای موقت ارائه‌دهنده.' }
+      : await this.transitionPaymentState(String(transaction._id), 'VERIFY_FAILED');
+    if (!failedTransition.success) return { success: false, transaction, message: failedTransition.message };
+
+    await this.recordPaymentEvent({
+      transactionId: String(transaction._id),
+      merchantId: transaction.merchantId,
+      terminalId: transaction.terminalId,
+      provider: gateway?.providerCode ?? 'dummy',
+      eventType: 'VERIFY_FAILED',
+      status: 'VERIFY_FAILED',
+      providerCode: result.providerCode ?? gateway?.providerCode ?? 'dummy',
+      errorType: retryable ? 'provider_timeout' : 'verification_error',
+      errorMessage: result.message ?? 'خطای تایید.',
+      metadata: {
+        providerStatusCode: result.statusCode,
+        rawResponse: result.rawResponse,
+        parsedResponse: result.details?.parsedResponse,
+        providerError: {
+          category: retryable ? 'NETWORK_ERROR' : 'PROVIDER_ERROR',
+          code: result.statusCode,
+          message: result.message ?? 'خطای تایید.',
+        },
+        details: result.details ?? result,
+      },
+    });
 
     return { success: false, transaction, message: result.message ?? 'خطای تایید.' };
   }

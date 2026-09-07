@@ -12,6 +12,9 @@ export interface PaymentDialogData {
   paymentUrl: string;
 }
 
+/** Explicit result returned by the success dialog. `undefined` means generic close (X / ESC / backdrop). */
+export type PaymentSuccessDialogAction = 'create-another' | 'go-to-transactions' | 'close';
+
 @Component({
   selector: 'app-payment-dialog',
   standalone: true,
@@ -83,7 +86,13 @@ export interface PaymentDialogData {
       <button mat-raised-button color="primary" (click)="openGateway()">
         <mat-icon>open_in_new</mat-icon> باز کردن درگاه
       </button>
-      <button mat-button (click)="dialogRef.close()">بستن</button>
+      <button mat-button color="primary" (click)="dialogRef.close('create-another')">
+        <mat-icon>add_payment</mat-icon> بازگشت به پرداخت جدید
+      </button>
+      <button mat-button (click)="dialogRef.close('go-to-transactions')">
+        <mat-icon>receipt_long</mat-icon> رفتن به لیست تراکنش‌ها
+      </button>
+      <button mat-button (click)="dialogRef.close('close')">بستن</button>
     </div>
   `,
 })

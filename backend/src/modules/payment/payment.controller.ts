@@ -7,11 +7,11 @@ import { getConfig } from '../../platform/config/config';
 export class PaymentController {
   async requestPayment(req: Request, res: Response): Promise<Response> {
     try {
-      const { merchantId, amount, callbackUrl, description, terminalId, sandbox } = req.body;
+      const { merchantId, amount, callbackUrl, description, terminalId, sandbox, idempotencyKey, resultRedirectUrl } = req.body;
       const cfg = getConfig();
       const isDev = cfg.nodeEnv === 'development';
       appLog.info('Payment request received', { merchantId, amount, callbackUrl, terminalId, sandbox });
-      const result = await paymentService.requestPayment({ merchantId, amount, callbackUrl, description, terminalId, sandbox });
+      const result = await paymentService.requestPayment({ merchantId, amount, callbackUrl, description, terminalId, sandbox, idempotencyKey, resultRedirectUrl });
       if (result.success) {
         return sendSuccess(res, 201, 'درخواست پرداخت ایجاد شد.', {
           authority: result.authority,
@@ -32,18 +32,60 @@ export class PaymentController {
 
   async handleCallback(req: Request, res: Response): Promise<Response> {
     try {
-      const { Authority, Status, RefId } = req.query;
-      const authority = String(Authority ?? '');
-      const status = String(Status ?? '');
-      const referenceNumber = RefId ? String(RefId) : undefined;
+      // Banks may send params as query (GET) or body (POST), with different names
+      const src = { ...req.query, ...req.body };
 
-      const result = await paymentService.handleCallback({ authority, status, referenceNumber });
+      // Authority: try Authority, authority, RefId, refId
+      const authority = String(
+        src.Authority ?? src.authority ?? src.RefId ?? src.refId ?? ''
+      ).trim();
+
+      // Status: try Status, status, ResCode, resCode
+      // Mellat sends ResCode (0 = success), others send Status (OK = success)
+      const rawStatus = String(
+        src.Status ?? src.status ?? src.ResCode ?? src.resCode ?? ''
+      ).trim();
+
+      // Normalize status: Mellat ResCode "0" means success
+      const status = rawStatus === '0' ? 'OK' : rawStatus;
+
+      // Reference number: try RefId, refId, saleReferenceId
+      const referenceNumber = String(
+        src.saleReferenceId ?? src.saleRefId ?? src.RefId ?? src.refId ?? ''
+      ).trim() || undefined;
+
+      if (!authority) {
+        // No authority found — log for debugging and return error
+        appLog.warn('Callback received without authority', {
+          query: req.query,
+          body: req.body,
+          method: req.method,
+          url: req.originalUrl,
+        });
+        return sendError(res, 400, 'شناسه پرداخت (Authority) یافت نشد.');
+      }
+
+      const result = await paymentService.handleCallback({ authority, status: status || 'OK', referenceNumber });
+
+      // Look up the transaction to check for resultRedirectUrl
+      const transaction = await paymentService.getByAuthority(authority) as { resultRedirectUrl?: string } | null;
+      if (transaction?.resultRedirectUrl) {
+        const base = transaction.resultRedirectUrl;
+        const sep = base.includes('?') ? '&' : '?';
+        const params = new URLSearchParams();
+        params.set('authority', authority);
+        params.set('status', result.success ? 'success' : (status.toLowerCase() === 'cancel' ? 'canceled' : 'failed'));
+        if (referenceNumber) params.set('refId', referenceNumber);
+        res.redirect(303, `${base}${sep}${params.toString()}`);
+        return res;
+      }
 
       if (result.success) {
         return sendSuccess(res, 200, result.message, { status: 'success' });
       }
       return sendError(res, 400, result.message);
     } catch (err) {
+      appLog.error('Callback handler error', { error: err instanceof Error ? err.message : String(err) });
       return sendError(res, 500, 'خطای داخلی سرور.');
     }
   }
@@ -106,6 +148,16 @@ export class PaymentController {
       const tx = await paymentService.getByAuthority(String(req.params.authority));
       if (!tx) return sendError(res, 404, 'تراکنش یافت نشد.');
       return sendSuccess(res, 200, 'تراکنش دریافت شد.', tx);
+    } catch (err) {
+      return sendError(res, 500, 'خطای داخلی سرور.');
+    }
+  }
+
+  async listEventsByTransactionId(req: Request, res: Response): Promise<Response> {
+    try {
+      const transactionId = String(req.params.transactionId);
+      const events = await paymentService.listPaymentEventsByTransactionId(transactionId);
+      return sendSuccess(res, 200, 'رویدادهای تراکنش دریافت شدند.', events);
     } catch (err) {
       return sendError(res, 500, 'خطای داخلی سرور.');
     }

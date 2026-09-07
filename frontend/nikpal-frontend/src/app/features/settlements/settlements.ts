@@ -322,7 +322,7 @@ export class Settlements implements OnInit {
     });
     dialogRef.afterClosed().subscribe((result) => {
       if (result?.confirmed) {
-        this.settlementService.confirm(batch._id, result.referenceNumber).subscribe({
+        this.settlementService.confirm(batch._id, result.referenceNumber, result.actualSettledAmount).subscribe({
           next: () => {
             this.snack.open(this.translate.instant('settlement.page.confirmSuccess'), '', { duration: 3000, direction: 'rtl' });
             this.loadBatches(); this.loadSummary();

@@ -8,6 +8,7 @@ import {
   VerifyPaymentInput,
   VerifyPaymentResult,
 } from '../gateway-driver.interface';
+import { paymentsLog } from '../../../platform/logging/logger';
 
 const NAMESPACE = 'http://interfaces.core.sw.bps.com/';
 const ENDPOINTS = {
@@ -29,6 +30,10 @@ function soapEnvelope(method: string, body: string): string {
     </int:${method}>
   </soapenv:Body>
 </soapenv:Envelope>`;
+}
+
+function redactSoapSecrets(xml: string): string {
+  return xml.replace(/(<(?:[^:>]+:)?userPassword>)[\s\S]*?(<\/(?:[^:>]+:)?userPassword>)/gi, '$1[REDACTED]$2');
 }
 
 function extractTag(xml: string, tag: string): string | null {
@@ -177,7 +182,7 @@ export class MellatDriver implements GatewayDriver {
       <payerId>0</payerId>`;
 
       console.log('=== MELLAT SOAP REQUEST ===');
-      console.log(soapEnvelope('bpPayRequest', body));
+      console.log(redactSoapSecrets(soapEnvelope('bpPayRequest', body)));
       console.log('============================');
       const res = await soapCall(this.endpoint, 'bpPayRequest', body, 30000);
       console.log('=== MELLAT SOAP RESPONSE ===');
@@ -246,24 +251,73 @@ export class MellatDriver implements GatewayDriver {
 
   async verifyPayment(input: VerifyPaymentInput): Promise<VerifyPaymentResult> {
     try {
+      if (!input.orderId || !/^\d+$/.test(input.orderId)) {
+        const message = 'شناسه سفارش عددی ملت برای تایید پرداخت وجود ندارد.';
+        paymentsLog.error('MELLAT VERIFY BLOCKED: invalid orderId', {
+          operation: 'bpVerifyRequest',
+          endpoint: this.endpoint,
+          orderId: input.orderId ?? null,
+          authority: input.authority,
+          amount: input.amount,
+        });
+        return {
+          success: false,
+          providerCode: 'mellat',
+          statusCode: 'INVALID_ORDER_ID',
+          rawResponse: '',
+          message,
+          details: {
+            providerCode: 'mellat',
+            statusCode: 'INVALID_ORDER_ID',
+            orderId: input.orderId ?? null,
+          },
+        };
+      }
+
       const body = `
       <terminalId>${esc(this.config.terminalId)}</terminalId>
       <userName>${esc(this.config.username)}</userName>
       <userPassword>${esc(this.config.password)}</userPassword>
-      <orderId>0</orderId>
-      <saleOrderId>0</saleOrderId>
+      <orderId>${esc(input.orderId ?? '')}</orderId>
+      <saleOrderId>${esc(input.orderId ?? '')}</saleOrderId>
       <saleReferenceId>${esc(input.authority)}</saleReferenceId>`;
 
+      const requestXml = soapEnvelope('bpVerifyRequest', body);
+      paymentsLog.info('MELLAT VERIFY REQUEST', {
+        operation: 'bpVerifyRequest',
+        endpoint: this.endpoint,
+        orderId: input.orderId,
+        saleReferenceId: input.authority,
+        amount: input.amount,
+        xml: redactSoapSecrets(requestXml),
+      });
       const res = await soapCall(this.endpoint, 'bpVerifyRequest', body, 30000);
+      paymentsLog.info('MELLAT VERIFY RESPONSE', {
+        operation: 'bpVerifyRequest',
+        endpoint: this.endpoint,
+        orderId: input.orderId,
+        httpStatus: res.statusCode,
+        xml: res.xml,
+      });
       const rawTag = extractTag(res.xml, 'return');
       if (rawTag === null) {
+        const fault = extractTag(res.xml, 'faultstring');
         return {
           success: false,
           providerCode: 'mellat',
           statusCode: '',
           rawResponse: res.xml,
-          message: `<return> not found in verify response. HTTP ${res.statusCode}`,
-          details: { providerCode: 'mellat', statusCode: '', rawResponse: res.xml },
+          message: fault
+            ? `خطای SOAP ملت: ${fault}`
+            : `<return> not found in verify response. HTTP ${res.statusCode}`,
+          details: {
+            providerCode: 'mellat',
+            statusCode: '',
+            rawResponse: res.xml,
+            endpoint: this.endpoint,
+            operation: 'bpVerifyRequest',
+            orderId: input.orderId,
+          },
         };
       }
       const parsed = parseMellatReturn(rawTag);
@@ -291,6 +345,13 @@ export class MellatDriver implements GatewayDriver {
       };
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
+      paymentsLog.error('MELLAT VERIFY EXCEPTION', {
+        operation: 'bpVerifyRequest',
+        endpoint: this.endpoint,
+        orderId: input.orderId ?? null,
+        authority: input.authority,
+        error: errorMsg,
+      });
       return {
         success: false,
         providerCode: 'mellat',

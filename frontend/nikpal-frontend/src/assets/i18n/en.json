@@ -300,6 +300,7 @@
       "yes": "Yes",
       "no": "No",
       "apiKeys": "API Keys",
+      "apiAccess": "API Access",
       "webhooks": "Webhooks",
       "created": "Created",
       "emptyTimeline": "No timeline events yet.",
@@ -318,6 +319,22 @@
       "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
       "deleteConfirm": "Delete",
       "deleteCancel": "Cancel"
+    },
+    "apiCredentials": {
+      "title": "API access keys",
+      "apiKey": "API Key",
+      "apiSecret": "API Secret",
+      "createdAt": "Created",
+      "lastUsedAt": "Last used",
+      "generate": "Generate API key",
+      "regenerate": "Regenerate API key",
+      "secretWarning": "The secret is shown only once. Store it securely.",
+      "copyKey": "Copy API key",
+      "copySecret": "Copy API secret",
+      "regenerateTitle": "Regenerate API key",
+      "regenerateMessage": "The previous secret will no longer be valid. Continue?",
+      "regenerateConfirm": "Regenerate",
+      "error": "Could not generate the API key."
     },
     "create": {
       "eyebrow": "New Merchant",

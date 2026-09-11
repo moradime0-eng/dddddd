@@ -44,6 +44,14 @@ export class MerchantsController {
     }
   }
 
+  async generateApiCredentials(req: Request, res: Response): Promise<Response> {
+    const actorId = (req as any).user?.id as string | undefined;
+    if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
+    const result = await merchantService.generateApiCredentials(String(req.params.id), actorId);
+    if (!result) return sendError(res, 404, 'پذیرنده یافت نشد.');
+    return sendSuccess(res, 201, 'کلید دسترسی API ایجاد شد.', result);
+  }
+
   async patchStatus(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');

@@ -61,14 +61,11 @@ export class PaymentController {
       ).trim() || undefined;
 
       if (!authority) {
-        // No authority found — log for debugging and return error
         appLog.warn('Callback received without authority', {
-          query: req.query,
-          body: req.body,
           method: req.method,
           url: req.originalUrl,
         });
-        return sendError(res, 400, 'شناسه پرداخت (Authority) یافت نشد.');
+        return sendError(res, 400, 'شناسه پرداخت (Authority) یافت نشد.', { code: 'INVALID_CALLBACK' });
       }
 
       const result = await paymentService.handleCallback({
@@ -78,26 +75,30 @@ export class PaymentController {
         orderId,
       });
 
-      // Look up the transaction to check for resultRedirectUrl
-      const transaction = await paymentService.getByAuthority(authority) as { resultRedirectUrl?: string } | null;
+      const transaction = (result.transaction ?? await paymentService.getByAuthority(authority)) as {
+        _id?: unknown;
+        authority?: string;
+        merchantOrderId?: string;
+        orderId?: string;
+        resultRedirectUrl?: string;
+        status?: string;
+      } | null;
       if (transaction?.resultRedirectUrl) {
         const base = transaction.resultRedirectUrl;
         const sep = base.includes('?') ? '&' : '?';
         const params = new URLSearchParams();
-        params.set('authority', authority);
-        const transactionId = String((transaction as { _id?: unknown })._id ?? '').trim();
-        if (transactionId) params.set('transactionId', transactionId);
-        if (orderId) params.set('orderId', orderId);
-        params.set('status', result.success ? 'success' : (status.toLowerCase() === 'cancel' ? 'canceled' : 'failed'));
+        params.set('paymentId', transaction.authority ?? authority);
+        if (transaction.merchantOrderId ?? orderId) params.set('orderId', transaction.merchantOrderId ?? orderId);
+        params.set('status', transaction.status === 'SUCCESS' ? 'PAID' : status.toLowerCase() === 'cancel' ? 'CANCELED' : 'FAILED');
         if (referenceNumber) params.set('refId', referenceNumber);
         res.redirect(303, `${base}${sep}${params.toString()}`);
         return res;
       }
 
       if (result.success) {
-        return sendSuccess(res, 200, result.message, { status: 'success' });
+        return sendSuccess(res, 200, result.message, { status: 'PAID', paymentId: authority });
       }
-      return sendError(res, 400, result.message);
+      return sendError(res, result.code === 'PAYMENT_NOT_FOUND' ? 404 : 400, result.message, { code: result.code ?? 'CALLBACK_FAILED' });
     } catch (err) {
       appLog.error('Callback handler error', { error: err instanceof Error ? err.message : String(err) });
       return sendError(res, 500, 'خطای داخلی سرور.');

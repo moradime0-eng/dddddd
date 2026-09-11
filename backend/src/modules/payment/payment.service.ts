@@ -144,6 +144,7 @@ export interface PaymentRequestInput {
   merchantId: string;
   amount: number;
   callbackUrl: string;
+  merchantOrderId?: string;
   description?: string;
   /** Optional: specific terminal ID to use for this payment */
   terminalId?: string;
@@ -159,6 +160,15 @@ export interface PaymentRequestResult {
   paymentUrl: string;
   message?: string;
   details?: unknown;
+  code?: string;
+}
+
+export interface PublicPaymentRequestInput {
+  merchant: { _id: unknown; merchantId: string; status: string; isActive: boolean };
+  amount: number;
+  merchantOrderId: string;
+  callbackUrl: string;
+  internalCallbackUrl: string;
 }
 
 export interface CreatePaymentEventInput {
@@ -331,6 +341,65 @@ export class PaymentService {
     return this.requestPaymentInternal(input);
   }
 
+  async requestPublicPayment(input: PublicPaymentRequestInput): Promise<PaymentRequestResult> {
+    if (!input.merchant.isActive || input.merchant.status !== 'active') {
+      return {
+        success: false,
+        authority: '',
+        paymentUrl: '',
+        code: 'MERCHANT_INACTIVE',
+        message: 'پذیرنده فعال نیست.',
+      };
+    }
+
+    const merchantReferences = [input.merchant.merchantId, String(input.merchant._id)].filter(Boolean);
+    const gateways = await GatewayModel.find({
+      $or: [
+        { merchantAssignment: { $in: merchantReferences } },
+        { merchantAssignment: { $size: 0 } },
+      ],
+      status: 'online',
+      deletedAt: { $exists: false },
+    }).sort({ priority: 1 }).lean();
+
+    let selectedTerminal: { _id: unknown } | null = null;
+    for (const gateway of gateways) {
+      const terminal = await GatewayTerminalModel.findOne({
+        gatewayId: String(gateway._id),
+        status: 'active',
+        deletedAt: { $exists: false },
+      }).select('_id').lean();
+      if (terminal) {
+        selectedTerminal = terminal;
+        break;
+      }
+    }
+
+    if (!selectedTerminal) {
+      return {
+        success: false,
+        authority: '',
+        paymentUrl: '',
+        code: 'NO_AVAILABLE_GATEWAY',
+        message: 'درگاه پرداخت فعالی برای این پذیرنده وجود ندارد.',
+      };
+    }
+
+    const result = await this.requestPayment({
+      merchantId: input.merchant.merchantId,
+      amount: input.amount,
+      merchantOrderId: input.merchantOrderId,
+      callbackUrl: input.internalCallbackUrl,
+      resultRedirectUrl: input.callbackUrl,
+      terminalId: String(selectedTerminal._id),
+    });
+
+    if (!result.success) {
+      return { ...result, code: 'PAYMENT_CREATE_FAILED' };
+    }
+    return result;
+  }
+
   private async requestPaymentInternal(input: PaymentRequestInput): Promise<PaymentRequestResult> {
     const cfg = getConfig();
 
@@ -490,6 +559,7 @@ export class PaymentService {
     // 5. Create transaction
     const transaction = await TransactionModel.create({
       merchantId: input.merchantId,
+      merchantOrderId: input.merchantOrderId,
       gatewayId: String(gateway._id),
       terminalId,
       authority,
@@ -613,7 +683,7 @@ export class PaymentService {
     status: string;
     referenceNumber?: string;
     orderId?: string;
-  }): Promise<{ success: boolean; message: string }> {
+  }): Promise<{ success: boolean; message: string; transaction?: any; code?: string }> {
     return withPaymentLock(`callback:${params.authority}`, () => this.handleCallbackInternal(params));
   }
 
@@ -622,7 +692,7 @@ export class PaymentService {
     status: string;
     referenceNumber?: string;
     orderId?: string;
-  }): Promise<{ success: boolean; message: string }> {
+  }): Promise<{ success: boolean; message: string; transaction?: any; code?: string }> {
     if (!params.authority || !String(params.authority).trim()) {
       return { success: false, message: 'authority الزامی است.' };
     }
@@ -632,7 +702,12 @@ export class PaymentService {
 
     const transaction = await TransactionModel.findOne({ authority: params.authority });
     if (!transaction) {
-      return { success: false, message: 'تراکنش یافت نشد.' };
+      return { success: false, message: 'تراکنش یافت نشد.', code: 'PAYMENT_NOT_FOUND' };
+    }
+
+    const currentStatus = normalizePaymentState(transaction.status);
+    if (currentStatus === 'SUCCESS' || currentStatus === 'VERIFIED') {
+      return { success: true, transaction, message: 'تراکنش قبلاً تایید شده است.', code: 'ALREADY_COMPLETED' };
     }
 
     const hasCallbackAlready = await PaymentEventModel.exists({
@@ -641,18 +716,7 @@ export class PaymentService {
     });
 
     if (hasCallbackAlready) {
-      await this.recordPaymentEvent({
-        transactionId: String(transaction._id),
-        merchantId: transaction.merchantId,
-        terminalId: transaction.terminalId,
-        provider: 'callback',
-        eventType: 'CALLBACK_INVALID',
-        status: 'UNKNOWN',
-        errorType: 'duplicate_callback',
-        errorMessage: 'callback تکراری دریافت شد.',
-        metadata: { status: params.status, referenceNumber: params.referenceNumber },
-      });
-      return { success: false, message: 'callback تکراری است و نادیده گرفته شد.' };
+      return { success: currentStatus === 'CALLBACK_RECEIVED' || currentStatus === 'VERIFYING', transaction, message: 'callback تکراری است و نادیده گرفته شد.', code: 'DUPLICATE_CALLBACK' };
     }
 
     const isSuccess = params.status === 'OK' || params.status === '0';
@@ -680,7 +744,14 @@ export class PaymentService {
         providerMessage: 'callback successful',
         metadata: { status: params.status, referenceNumber: params.referenceNumber, authority: params.authority },
       });
-      return { success: true, message: 'پرداخت موفق.' };
+
+      const verification = await this.verifyPayment(params.authority);
+      return {
+        success: verification.success,
+        transaction: verification.transaction,
+        message: verification.message,
+        code: verification.success ? 'PAYMENT_VERIFIED' : 'VERIFY_FAILED',
+      };
     }
 
     if (isCanceled) {
@@ -697,7 +768,7 @@ export class PaymentService {
         status: 'CANCELLED',
         metadata: { status: params.status, authority: params.authority },
       });
-      return { success: false, message: 'پرداخت لغو شد.' };
+      return { success: false, transaction, message: 'پرداخت لغو شد.', code: 'PAYMENT_CANCELLED' };
     }
 
     const transition = await this.transitionPaymentState(String(transaction._id), 'CALLBACK_FAILED');
@@ -715,21 +786,21 @@ export class PaymentService {
       errorMessage: 'callback rejected',
       metadata: { status: params.status, authority: params.authority },
     });
-    return { success: false, message: 'پرداخت ناموفق.' };
+    return { success: false, transaction, message: 'پرداخت ناموفق.', code: 'CALLBACK_FAILED' };
   }
 
   /**
    * Verifies a payment
    */
-  async verifyPayment(authority: string): Promise<{
+  async verifyPayment(authority: string, merchantId?: string): Promise<{
     success: boolean;
     transaction?: any;
     message: string;
   }> {
-    return withPaymentLock(`verify:${authority}`, () => this.verifyPaymentInternal(authority));
+    return withPaymentLock(`verify:${authority}`, () => this.verifyPaymentInternal(authority, merchantId));
   }
 
-  private async verifyPaymentInternal(authority: string): Promise<{
+  private async verifyPaymentInternal(authority: string, merchantId?: string): Promise<{
     success: boolean;
     transaction?: any;
     message: string;
@@ -740,7 +811,10 @@ export class PaymentService {
       return { success: false, message: 'authority الزامی است.' };
     }
 
-    const transaction = await TransactionModel.findOne({ authority });
+    const transaction = await TransactionModel.findOne({
+      authority,
+      ...(merchantId ? { merchantId } : {}),
+    });
     if (!transaction) {
       paymentsLog.warn('PAYMENT VERIFY STOPPED: transaction not found', { authority });
       return { success: false, message: 'تراکنش یافت نشد.' };
@@ -996,6 +1070,10 @@ export class PaymentService {
    */
   async getByAuthority(authority: string) {
     return TransactionModel.findOne({ authority }).lean();
+  }
+
+  async getByMerchantAuthority(authority: string, merchantId: string) {
+    return TransactionModel.findOne({ authority, merchantId }).lean();
   }
 
   async getByOrderId(orderId: string): Promise<TransactionAttrs | null> {

@@ -19,6 +19,7 @@ import { featureFlagsRouter } from './modules/feature-flags/feature-flags.routes
 import { merchantsRouter } from './modules/merchants/merchant.routes';
 import { gatewaysRouter } from './modules/gateways/gateway.routes';
 import { paymentRouter } from './modules/payment/payment.routes';
+import { publicPaymentRouter } from './modules/payment/public-payment.routes';
 import { sandboxRouter } from './modules/payment/sandbox.routes';
 import { settlementRouter } from './modules/settlements/settlement.routes';
 import { AuthError } from './modules/auth/auth.service';
@@ -89,6 +90,7 @@ app.use('/api/feature-flags', featureFlagsRouter);
 app.use('/api/merchants', merchantsRouter);
 app.use('/api/gateways', gatewaysRouter);
 app.use('/api/v1/payment', paymentRouter);
+app.use('/api/v1/payments', publicPaymentRouter);
 app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
 

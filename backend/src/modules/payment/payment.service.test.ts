@@ -34,6 +34,12 @@ jest.mock('../merchants/merchant.model', () => ({
   },
 }));
 
+jest.mock('./order-counter.model', () => ({
+  OrderCounterModel: {
+    findOneAndUpdate: jest.fn().mockResolvedValue({ seq: 1001 }),
+  },
+}));
+
 jest.mock('../audit/audit-log.model', () => ({
   AuditLogModel: {
     create: jest.fn().mockResolvedValue({}),
@@ -291,19 +297,16 @@ describe('payment event audit trail', () => {
     expect(mockEventCreate).toHaveBeenCalled();
   });
 
-  it('rejects duplicate callback processing and records CALLBACK_INVALID', async () => {
+  it('keeps a completed payment unchanged when the callback is repeated', async () => {
     const tx = { _id: '507f1f77bcf86cd799439017', authority: 'AUTH-005', merchantId: 'm-005', terminalId: 't-005', status: 'SUCCESS' };
     mockTxFindOne.mockResolvedValue(tx);
     mockEventExists.mockResolvedValue({ _id: 'event-duplicate' });
 
     const result = await paymentService.handleCallback({ authority: 'AUTH-005', status: 'OK' });
 
-    expect(result.success).toBe(false);
-    expect(result.message).toContain('تکراری');
-    expect(mockEventCreate).toHaveBeenCalledWith(expect.objectContaining({
-      eventType: 'CALLBACK_INVALID',
-      errorType: 'duplicate_callback',
-    }));
+    expect(result.success).toBe(true);
+    expect(result.message).toContain('قبلاً تایید');
+    expect(mockEventCreate).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'CALLBACK_INVALID' }));
   });
 
   it('serializes simultaneous callbacks for the same authority', async () => {

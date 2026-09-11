@@ -5,7 +5,7 @@ import { paymentsLog } from '../../platform/logging/logger';
 import { Request } from 'express';
 
 export interface MerchantApiRequest extends Request {
-  merchant?: MerchantAttrs;
+  merchant?: MerchantAttrs & { _id: unknown };
 }
 
 export async function merchantApiKeyGuard(req: MerchantApiRequest, res: Response, next: NextFunction): Promise<void> {

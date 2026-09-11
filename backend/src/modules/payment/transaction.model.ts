@@ -24,6 +24,8 @@ export interface TransactionAttrs {
   gatewayId: string;
   terminalId?: string;
   authority: string;
+  /** Merchant-owned order identifier; distinct from the provider bank orderId. */
+  merchantOrderId?: string;
   /** Numeric provider orderId (e.g. Mellat orderId). Unique per payment request. */
   orderId?: string;
   idempotencyKey?: string;
@@ -38,6 +40,8 @@ export interface TransactionAttrs {
   referenceNumber?: string;
   gatewayTrackingCode?: string;
   paidAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export type TransactionDocument = HydratedDocument<TransactionAttrs>;
@@ -48,6 +52,7 @@ const transactionSchema = new Schema<TransactionAttrs>(
     gatewayId: { type: String, required: true, index: true },
     terminalId: { type: String, index: true },
     authority: { type: String, required: true, unique: true, index: true },
+    merchantOrderId: { type: String, index: true },
     orderId: { type: String, index: true },
     idempotencyKey: { type: String, index: true },
     amount: { type: Number, required: true, min: 0 },

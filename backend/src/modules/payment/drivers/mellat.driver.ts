@@ -297,7 +297,7 @@ export class MellatDriver implements GatewayDriver {
         endpoint: this.endpoint,
         orderId: input.orderId,
         httpStatus: res.statusCode,
-        xml: res.xml,
+        xml: redactSoapSecrets(res.xml),
       });
       const rawTag = extractTag(res.xml, 'return');
       if (rawTag === null) {

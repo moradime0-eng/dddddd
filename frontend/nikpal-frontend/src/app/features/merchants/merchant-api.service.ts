@@ -23,6 +23,10 @@ export interface MerchantDto {
   riskLevel: RiskLevel;
   isSandboxEnabled: boolean;
   isActive: boolean;
+  apiKey?: string;
+  apiKeyCreatedAt?: string;
+  apiKeyLastUsedAt?: string;
+  apiKeyActive: boolean;
   apiKeyCount: number;
   webhookCount: number;
   tags: string[];
@@ -69,6 +73,11 @@ export interface TimelineEntry {
   metadata?: Record<string, unknown>;
 }
 
+export interface MerchantApiCredentialsResult {
+  merchant: Pick<MerchantDto, '_id' | 'merchantId' | 'businessName' | 'apiKey' | 'apiKeyCreatedAt' | 'apiKeyLastUsedAt' | 'apiKeyActive' | 'apiKeyCount'>;
+  apiSecret: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MerchantApiService {
   private http = inject(HttpClient);
@@ -91,6 +100,10 @@ export class MerchantApiService {
 
   update(id: string, payload: Partial<MerchantFormValue>) {
     return this.http.put<{ data: { merchant: MerchantDto } }>(`/api/merchants/${id}`, payload);
+  }
+
+  generateApiCredentials(id: string) {
+    return this.http.post<{ data: MerchantApiCredentialsResult }>(`/api/merchants/${id}/api-credentials`, {});
   }
 
   patchStatus(id: string, status: MerchantStatus, reason?: string) {

@@ -13,6 +13,7 @@ import { connectDatabase } from './config/database';
 import { getConfig } from './platform/config/config';
 import { appLog } from './platform/logging/logger';
 import { authRouter } from './modules/auth/auth.routes';
+import { merchantApiRouter } from './modules/auth/merchant-api.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
 import { featureFlagsRouter } from './modules/feature-flags/feature-flags.routes';
 import { merchantsRouter } from './modules/merchants/merchant.routes';
@@ -82,6 +83,7 @@ app.get('/health/queue', async (_req: Request, res: Response) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/v1/auth', merchantApiRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/feature-flags', featureFlagsRouter);
 app.use('/api/merchants', merchantsRouter);

@@ -300,6 +300,7 @@
       "yes": "بله",
       "no": "خیر",
       "apiKeys": "کلیدهای API",
+      "apiAccess": "دسترسی API",
       "webhooks": "وب‌هوک‌ها",
       "created": "تاریخ ایجاد",
       "emptyTimeline": "هنوز رویدادی ثبت نشده است.",
@@ -318,6 +319,22 @@
       "deleteMessage": "آیا از حذف \"{{name}}\" اطمینان دارید؟ این عملیات قابل بازگشت نیست.",
       "deleteConfirm": "حذف",
       "deleteCancel": "لغو"
+    },
+    "apiCredentials": {
+      "title": "کلیدهای دسترسی API",
+      "apiKey": "API Key",
+      "apiSecret": "API Secret",
+      "createdAt": "تاریخ ایجاد",
+      "lastUsedAt": "آخرین استفاده",
+      "generate": "ایجاد کلید API",
+      "regenerate": "تولید مجدد کلید API",
+      "secretWarning": "Secret فقط همین یک بار نمایش داده می‌شود. آن را در محل امنی ذخیره کنید.",
+      "copyKey": "کپی API Key",
+      "copySecret": "کپی API Secret",
+      "regenerateTitle": "تولید مجدد کلید API",
+      "regenerateMessage": "با تولید مجدد، Secret قبلی دیگر معتبر نخواهد بود. ادامه می‌دهید؟",
+      "regenerateConfirm": "تولید مجدد",
+      "error": "ایجاد کلید API انجام نشد."
     },
     "create": {
       "eyebrow": "پذیرنده جدید",

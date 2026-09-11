@@ -10,6 +10,7 @@ merchantsRouter.get('/', authGuard, permissionGuard(['merchant.view']), listMerc
 merchantsRouter.get('/:id', authGuard, permissionGuard(['merchant.view']), (req: Request, res: Response) => merchantsController.get(req, res));
 merchantsRouter.post('/', authGuard, permissionGuard(['merchant.create']), createMerchantValidator, validateRequest, (req: Request, res: Response) => merchantsController.create(req, res));
 merchantsRouter.put('/:id', authGuard, permissionGuard(['merchant.update']), updateMerchantValidator, validateRequest, (req: Request, res: Response) => merchantsController.update(req, res));
+merchantsRouter.post('/:id/api-credentials', authGuard, permissionGuard(['merchant.update']), (req: Request, res: Response) => merchantsController.generateApiCredentials(req, res));
 merchantsRouter.patch('/:id/status', authGuard, permissionGuard(['merchant.activate','merchant.suspend']), statusPatchValidator, validateRequest, (req: Request, res: Response) => merchantsController.patchStatus(req, res));
 merchantsRouter.delete('/:id', authGuard, permissionGuard(['merchant.delete']), (req: Request, res: Response) => merchantsController.remove(req, res));
 

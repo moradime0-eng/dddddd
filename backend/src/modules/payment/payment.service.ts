@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { TransactionModel, TransactionStatus } from './transaction.model';
+import { TransactionAttrs, TransactionModel, TransactionStatus } from './transaction.model';
 import { MerchantModel } from '../merchants/merchant.model';
 import { GatewayModel, GatewayTerminalModel } from '../gateways/gateway.model';
 import { createDriver } from './drivers';
@@ -8,6 +8,7 @@ import { getConfig } from '../../platform/config/config';
 import { auditService } from '../audit/audit.service';
 import { PaymentEventModel, PaymentEventType } from './payment-event.model';
 import { OrderCounterModel } from './order-counter.model';
+import { paymentsLog } from '../../platform/logging/logger';
 
 function generateAuthority(): string {
   return `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -74,7 +75,7 @@ const PAYMENT_STATE_GRAPH: Record<TransactionStatus, TransactionStatus[]> = {
   SUCCESS: [],
   REQUEST_FAILED: [],
   CALLBACK_FAILED: [],
-  VERIFY_FAILED: [],
+  VERIFY_FAILED: ['VERIFYING'],
   CANCELLED: [],
   CANCELED: [],
   EXPIRED: [],
@@ -484,7 +485,7 @@ export class PaymentService {
 
     // 4. Generate authority and a server-side numeric orderId (for Mellat & numeric-order providers)
     const authority = generateAuthority();
-    const orderId = generateNumericOrderId();
+    const orderId = await generateNumericOrderId();
 
     // 5. Create transaction
     const transaction = await TransactionModel.create({
@@ -611,6 +612,7 @@ export class PaymentService {
     authority: string;
     status: string;
     referenceNumber?: string;
+    orderId?: string;
   }): Promise<{ success: boolean; message: string }> {
     return withPaymentLock(`callback:${params.authority}`, () => this.handleCallbackInternal(params));
   }
@@ -619,6 +621,7 @@ export class PaymentService {
     authority: string;
     status: string;
     referenceNumber?: string;
+    orderId?: string;
   }): Promise<{ success: boolean; message: string }> {
     if (!params.authority || !String(params.authority).trim()) {
       return { success: false, message: 'authority الزامی است.' };
@@ -656,6 +659,10 @@ export class PaymentService {
     const isCanceled = params.status === 'Cancel';
 
     if (isSuccess) {
+      if (!transaction.orderId && params.orderId && /^\d+$/.test(params.orderId)) {
+        transaction.orderId = params.orderId;
+        await transaction.save();
+      }
       const transition = await this.transitionPaymentState(String(transaction._id), 'CALLBACK_RECEIVED', {
         paidAt: new Date(),
         ...(params.referenceNumber ? { referenceNumber: params.referenceNumber } : {}),
@@ -727,21 +734,44 @@ export class PaymentService {
     transaction?: any;
     message: string;
   }> {
+    paymentsLog.info('PAYMENT VERIFY SERVICE START', { authority });
     if (!authority || !String(authority).trim()) {
+      paymentsLog.warn('PAYMENT VERIFY STOPPED: missing authority');
       return { success: false, message: 'authority الزامی است.' };
     }
 
     const transaction = await TransactionModel.findOne({ authority });
     if (!transaction) {
+      paymentsLog.warn('PAYMENT VERIFY STOPPED: transaction not found', { authority });
       return { success: false, message: 'تراکنش یافت نشد.' };
     }
 
     const currentStatus = normalizePaymentState(transaction.status);
+    paymentsLog.info('PAYMENT VERIFY TRANSACTION', {
+      authority,
+      transactionId: String(transaction._id),
+      status: transaction.status,
+      normalizedStatus: currentStatus,
+      orderId: transaction.orderId ?? null,
+      referenceNumber: transaction.referenceNumber ?? null,
+      gatewayId: transaction.gatewayId,
+    });
     if (currentStatus === 'VERIFIED' || currentStatus === 'SUCCESS') {
+      paymentsLog.info('PAYMENT VERIFY STOPPED: already completed', { authority, status: currentStatus });
       return { success: true, transaction, message: 'تراکنش قبلاً تایید شده.' };
     }
 
-    if (currentStatus !== 'CALLBACK_RECEIVED' && currentStatus !== 'REDIRECTED_TO_BANK') {
+    if (
+      currentStatus !== 'CALLBACK_RECEIVED' &&
+      currentStatus !== 'REDIRECTED_TO_BANK' &&
+      currentStatus !== 'VERIFY_FAILED' &&
+      currentStatus !== 'VERIFYING'
+    ) {
+      paymentsLog.warn('PAYMENT VERIFY STOPPED: invalid transaction status', {
+        authority,
+        status: transaction.status,
+        normalizedStatus: currentStatus,
+      });
       return { success: false, transaction, message: 'تراکنش هنوز پرداخت نشده.' };
     }
 
@@ -761,14 +791,35 @@ export class PaymentService {
       environment = gateway.environment;
 
       if (gateway.environment === 'production') {
-        const terminal = await GatewayTerminalModel.findOne({
-          gatewayId: transaction.gatewayId,
-          status: 'active',
-        });
+        // Verify with the same terminal used to create the payment. Selecting
+        // the first active terminal can load different or empty credentials.
+        const terminal = transaction.terminalId
+          ? await GatewayTerminalModel.findOne({
+              _id: transaction.terminalId,
+              gatewayId: transaction.gatewayId,
+              deletedAt: { $exists: false },
+            })
+          : await GatewayTerminalModel.findOne({
+              gatewayId: transaction.gatewayId,
+              status: 'active',
+              deletedAt: { $exists: false },
+            });
         if (terminal?.credentials) {
           const decrypted = decryptJSON<Record<string, any>>(terminal.credentials);
           if (decrypted) credentials = decrypted;
         }
+        if (terminal?.terminalId && !credentials.terminalId) {
+          credentials.terminalId = terminal.terminalId;
+        }
+        paymentsLog.info('PAYMENT VERIFY CREDENTIAL SOURCE', {
+          authority,
+          transactionTerminalId: transaction.terminalId ?? null,
+          loadedTerminalId: terminal?._id ? String(terminal._id) : null,
+          bankTerminalId: terminal?.terminalId ?? null,
+          hasUsername: Boolean(credentials.username),
+          hasPassword: Boolean(credentials.password),
+          hasTerminalId: Boolean(credentials.terminalId),
+        });
       }
     }
 
@@ -791,13 +842,25 @@ export class PaymentService {
       metadata: {
         authority,
         amount: transaction.amount,
-        request: { authority, amount: transaction.amount },
+        orderId: transaction.orderId,
+        request: { authority, amount: transaction.amount, orderId: transaction.orderId },
       },
     });
 
+    const providerAuthority = transaction.referenceNumber ?? authority;
     const result = await driver.verifyPayment({
-      authority,
+      authority: providerAuthority,
       amount: transaction.amount,
+      orderId: transaction.orderId,
+    });
+    paymentsLog.info('PAYMENT VERIFY DRIVER RESULT', {
+      authority,
+      providerAuthority,
+      orderId: transaction.orderId ?? null,
+      success: result.success,
+      providerCode: result.providerCode,
+      statusCode: result.statusCode,
+      message: result.message,
     });
 
     if (result.success) {
@@ -853,9 +916,7 @@ export class PaymentService {
     }
 
     const retryable = isRetryableVerificationFailure(result.statusCode, result.message);
-    const failedTransition = retryable
-      ? { success: true, transaction, message: 'خطای موقت ارائه‌دهنده.' }
-      : await this.transitionPaymentState(String(transaction._id), 'VERIFY_FAILED');
+    const failedTransition = await this.transitionPaymentState(String(transaction._id), 'VERIFY_FAILED');
     if (!failedTransition.success) return { success: false, transaction, message: failedTransition.message };
 
     await this.recordPaymentEvent({
@@ -935,6 +996,10 @@ export class PaymentService {
    */
   async getByAuthority(authority: string) {
     return TransactionModel.findOne({ authority }).lean();
+  }
+
+  async getByOrderId(orderId: string): Promise<TransactionAttrs | null> {
+    return TransactionModel.findOne({ orderId }).lean();
   }
 }
 

@@ -18,6 +18,8 @@ export interface CreatePaymentResult {
 export interface VerifyPaymentInput {
   authority: string;
   amount: number;
+  /** Provider order ID, required by gateways such as Mellat during verification. */
+  orderId?: string;
 }
 
 export interface VerifyPaymentResult {

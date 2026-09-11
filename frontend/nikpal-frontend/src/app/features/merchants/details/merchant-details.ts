@@ -18,6 +18,7 @@ import { MerchantStatusChip } from '../components/merchant-status-chip';
 import { MerchantRiskChip } from '../components/merchant-risk-chip';
 import { MerchantSkeleton } from '../components/merchant-skeleton';
 import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
+import { MerchantApiCredentialsDialog } from '../components/merchant-api-credentials-dialog';
 
 @Component({
   selector: 'app-merchant-details',
@@ -118,6 +119,24 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
                 <div class="info-item"><label>{{ 'merchant.details.created' | translate }}</label><span>{{ merchant()!.createdAt | date:'yyyy/MM/dd HH:mm' }}</span></div>
               </div>
             </mat-card>
+
+            <mat-card class="info-card api-card">
+              <div class="card-heading">
+                <h3>{{ 'merchant.details.apiAccess' | translate }}</h3>
+                <span class="api-status" [class.active]="merchant()!.apiKeyActive">
+                  {{ merchant()!.apiKeyActive ? ('merchant.details.enabled' | translate) : ('merchant.details.disabled' | translate) }}
+                </span>
+              </div>
+              <div class="info-grid">
+                <div class="info-item"><label>{{ 'merchant.apiCredentials.apiKey' | translate }}</label><span dir="ltr" class="mono">{{ merchant()!.apiKey || '—' }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.apiCredentials.createdAt' | translate }}</label><span>{{ merchant()!.apiKeyCreatedAt ? (merchant()!.apiKeyCreatedAt | date:'yyyy/MM/dd HH:mm') : '—' }}</span></div>
+                <div class="info-item"><label>{{ 'merchant.apiCredentials.lastUsedAt' | translate }}</label><span>{{ merchant()!.apiKeyLastUsedAt ? (merchant()!.apiKeyLastUsedAt | date:'yyyy/MM/dd HH:mm') : '—' }}</span></div>
+              </div>
+              <button mat-stroked-button color="primary" class="api-action" (click)="generateApiCredentials()">
+                <mat-icon>vpn_key</mat-icon>
+                {{ merchant()!.apiKey ? ('merchant.apiCredentials.regenerate' | translate) : ('merchant.apiCredentials.generate' | translate) }}
+              </button>
+            </mat-card>
           </div>
         </div>
 
@@ -201,6 +220,12 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
     .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
     .info-card { border-radius: 16px; padding: 20px; border: 1px solid #e8ecf1; }
     .info-card h3 { margin: 0 0 16px; font-size: 1rem; font-weight: 700; color: #0f172a; }
+    .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .card-heading h3 { margin-bottom: 16px; }
+    .api-status { color: #64748b; background: #f1f5f9; border-radius: 999px; padding: 4px 10px; font-size: .75rem; font-weight: 700; }
+    .api-status.active { color: #047857; background: #d1fae5; }
+    .api-action { margin-top: 18px; }
+    .mono { font-family: monospace; word-break: break-all; }
     .info-grid { display: flex; flex-direction: column; gap: 14px; }
     .info-item { display: flex; flex-direction: column; gap: 2px; }
     .info-item label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
@@ -325,6 +350,40 @@ export class MerchantDetails implements OnInit, OnDestroy {
         },
         error: () => this.snack.open(this.translate.instant('merchant.details.deleteError'), undefined, { duration: 4000 })
       });
+    });
+  }
+
+  generateApiCredentials(): void {
+    const merchant = this.merchant();
+    if (!merchant) return;
+    const generate = () => this.api.generateApiCredentials(merchant._id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (res) => {
+        this.merchant.set({ ...merchant, ...res.data.merchant });
+        this.dialog.open(MerchantApiCredentialsDialog, {
+          width: '600px',
+          maxWidth: '92vw',
+          data: { apiKey: res.data.merchant.apiKey, apiSecret: res.data.apiSecret },
+        });
+      },
+      error: () => this.snack.open(this.translate.instant('merchant.apiCredentials.error'), undefined, { duration: 4000 }),
+    });
+
+    if (!merchant.apiKey) {
+      generate();
+      return;
+    }
+
+    this.dialog.open(MerchantConfirmDialog, {
+      width: '420px',
+      data: {
+        title: this.translate.instant('merchant.apiCredentials.regenerateTitle'),
+        message: this.translate.instant('merchant.apiCredentials.regenerateMessage'),
+        confirmLabel: this.translate.instant('merchant.apiCredentials.regenerateConfirm'),
+        cancelLabel: this.translate.instant('common.cancel'),
+        danger: true,
+      },
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((confirmed) => {
+      if (confirmed) generate();
     });
   }
 

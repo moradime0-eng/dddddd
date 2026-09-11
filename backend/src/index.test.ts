@@ -26,6 +26,13 @@ describe('NikPal backend API', () => {
     expect(response.body.data).toHaveProperty('setupRequired');
   });
 
+  it('protects the merchant API identity endpoint', async () => {
+    const response = await request(app).get('/api/v1/auth/me');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual(expect.objectContaining({ success: false }));
+  });
+
   it('validates initial setup input', async () => {
     const response = await request(app).post('/api/auth/setup').send({ username: 'root' });
 

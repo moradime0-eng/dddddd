@@ -198,7 +198,11 @@ export class PaymentResult implements OnInit {
         this.tx.set(transaction);
 
         // Auto-verify if callback was successful but not yet verified
-        if (transaction.status === 'CALLBACK_RECEIVED' || transaction.status === 'REDIRECTED_TO_BANK') {
+        if (
+          transaction.status === 'CALLBACK_RECEIVED' ||
+          transaction.status === 'REDIRECTED_TO_BANK' ||
+          transaction.status === 'VERIFY_FAILED'
+        ) {
           this.paymentService.verifyPayment(authority).subscribe({
             next: (verifyRes) => {
               this.tx.set(verifyRes.data.transaction);

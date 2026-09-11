@@ -39,6 +39,11 @@ export interface MerchantAttrs {
   riskLevel: RiskLevel;
   isSandboxEnabled: boolean;
   isActive: boolean;
+  apiKey?: string;
+  apiSecretHash?: string;
+  apiKeyCreatedAt?: Date;
+  apiKeyLastUsedAt?: Date;
+  apiKeyActive: boolean;
   feeProfile?: Types.ObjectId | string;
   settlementProfile?: Types.ObjectId | string;
   apiKeyCount: number;
@@ -86,6 +91,11 @@ const merchantSchema = new Schema<MerchantAttrs>({
   riskLevel: { type: String, enum: ['low','medium','high','critical'], default: 'low', index: true },
   isSandboxEnabled: { type: Boolean, default: false },
   isActive: { type: Boolean, default: false, index: true },
+  apiKey: { type: String, unique: true, sparse: true, index: true },
+  apiSecretHash: { type: String, select: false },
+  apiKeyCreatedAt: { type: Date },
+  apiKeyLastUsedAt: { type: Date },
+  apiKeyActive: { type: Boolean, default: false, index: true },
   feeProfile: { type: Schema.Types.ObjectId, ref: 'FeeProfile' },
   settlementProfile: { type: Schema.Types.ObjectId, ref: 'SettlementProfile' },
   apiKeyCount: { type: Number, default: 0 },

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../../shared/api-response';
 import { paymentService } from './payment.service';
-import { appLog } from '../../platform/logging/logger';
+import { appLog, paymentsLog } from '../../platform/logging/logger';
 import { getConfig } from '../../platform/config/config';
 
 export class PaymentController {
@@ -36,9 +36,15 @@ export class PaymentController {
       const src = { ...req.query, ...req.body };
 
       // Authority: try Authority, authority, RefId, refId
-      const authority = String(
-        src.Authority ?? src.authority ?? src.RefId ?? src.refId ?? ''
+      // Mellat returns SaleOrderId and SaleReferenceId, not our internal authority.
+      // Resolve the provider order ID before processing the callback.
+      const suppliedAuthority = String(src.Authority ?? src.authority ?? '').trim();
+      const legacyAuthority = String(src.RefId ?? src.refId ?? '').trim();
+      const orderId = String(
+        src.SaleOrderId ?? src.saleOrderId ?? src.OrderId ?? src.orderId ?? ''
       ).trim();
+      const transactionByOrderId = orderId ? await paymentService.getByOrderId(orderId) : null;
+      const authority = suppliedAuthority || transactionByOrderId?.authority || legacyAuthority;
 
       // Status: try Status, status, ResCode, resCode
       // Mellat sends ResCode (0 = success), others send Status (OK = success)
@@ -49,9 +55,9 @@ export class PaymentController {
       // Normalize status: Mellat ResCode "0" means success
       const status = rawStatus === '0' ? 'OK' : rawStatus;
 
-      // Reference number: try RefId, refId, saleReferenceId
+      // Mellat's SaleReferenceId is the value required by bpVerifyRequest.
       const referenceNumber = String(
-        src.saleReferenceId ?? src.saleRefId ?? src.RefId ?? src.refId ?? ''
+        src.saleReferenceId ?? src.SaleReferenceId ?? src.saleRefId ?? src.RefId ?? src.refId ?? ''
       ).trim() || undefined;
 
       if (!authority) {
@@ -65,7 +71,12 @@ export class PaymentController {
         return sendError(res, 400, 'شناسه پرداخت (Authority) یافت نشد.');
       }
 
-      const result = await paymentService.handleCallback({ authority, status: status || 'OK', referenceNumber });
+      const result = await paymentService.handleCallback({
+        authority,
+        status: status || 'OK',
+        referenceNumber,
+        orderId,
+      });
 
       // Look up the transaction to check for resultRedirectUrl
       const transaction = await paymentService.getByAuthority(authority) as { resultRedirectUrl?: string } | null;
@@ -74,6 +85,9 @@ export class PaymentController {
         const sep = base.includes('?') ? '&' : '?';
         const params = new URLSearchParams();
         params.set('authority', authority);
+        const transactionId = String((transaction as { _id?: unknown })._id ?? '').trim();
+        if (transactionId) params.set('transactionId', transactionId);
+        if (orderId) params.set('orderId', orderId);
         params.set('status', result.success ? 'success' : (status.toLowerCase() === 'cancel' ? 'canceled' : 'failed'));
         if (referenceNumber) params.set('refId', referenceNumber);
         res.redirect(303, `${base}${sep}${params.toString()}`);
@@ -93,12 +107,29 @@ export class PaymentController {
   async verify(req: Request, res: Response): Promise<Response> {
     try {
       const { authority } = req.body;
+      paymentsLog.info('PAYMENT VERIFY API REQUEST', {
+        authority: String(authority ?? '').trim(),
+        path: req.originalUrl,
+      });
       const result = await paymentService.verifyPayment(authority);
+      paymentsLog.info('PAYMENT VERIFY API RESULT', {
+        authority: String(authority ?? '').trim(),
+        success: result.success,
+        message: result.message,
+        status: result.transaction?.status,
+        orderId: result.transaction?.orderId,
+        gatewayId: result.transaction?.gatewayId,
+      });
       if (result.success) {
         return sendSuccess(res, 200, result.message, { transaction: result.transaction });
       }
       return sendError(res, 400, result.message);
     } catch (err) {
+      paymentsLog.error('PAYMENT VERIFY API EXCEPTION', {
+        authority: req.body?.authority,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
       return sendError(res, 500, 'خطای داخلی سرور.');
     }
   }

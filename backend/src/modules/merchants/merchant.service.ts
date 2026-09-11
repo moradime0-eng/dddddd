@@ -3,6 +3,8 @@ import { MerchantModel, MerchantDocument, MerchantStatus } from './merchant.mode
 import { getConfig } from '../../platform/config/config';
 import { auditService } from '../audit/audit.service';
 import { MerchantCounterModel } from './merchant-counter.model';
+import crypto from 'crypto';
+import argon2 from 'argon2';
 
 function pad(n: number, width: number): string {
   const s = n.toString();
@@ -10,6 +12,13 @@ function pad(n: number, width: number): string {
 }
 
 export class MerchantService {
+  private async generateApiKey(): Promise<string> {
+    for (;;) {
+      const apiKey = `nkp_${crypto.randomBytes(24).toString('base64url')}`;
+      if (!(await MerchantModel.exists({ apiKey }))) return apiKey;
+    }
+  }
+
   private async generateCode(): Promise<string> {
     const cfg = getConfig();
     const counter = await MerchantCounterModel.findOneAndUpdate(
@@ -75,12 +84,56 @@ export class MerchantService {
     return doc;
   }
 
+  async generateApiCredentials(id: string, actorId: string) {
+    const merchant = await MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
+    if (!merchant) return null;
+
+    const apiKey = await this.generateApiKey();
+    const apiSecret = crypto.randomBytes(32).toString('base64url');
+    merchant.apiKey = apiKey;
+    merchant.apiSecretHash = await argon2.hash(apiSecret);
+    merchant.apiKeyCreatedAt = new Date();
+    merchant.apiKeyLastUsedAt = undefined;
+    merchant.apiKeyActive = true;
+    merchant.apiKeyCount = (merchant.apiKeyCount || 0) + 1;
+    merchant.updatedBy = new Types.ObjectId(actorId);
+    await merchant.save();
+
+    await auditService.record({
+      action: 'security_event',
+      actor: new Types.ObjectId(actorId),
+      target: merchant._id as Types.ObjectId,
+      metadata: { event: 'merchant_api_credentials_generated', apiKey },
+      success: true,
+    });
+
+    return {
+      merchant: {
+        _id: merchant._id,
+        merchantId: merchant.merchantId,
+        businessName: merchant.businessName,
+        apiKey: merchant.apiKey,
+        apiKeyCreatedAt: merchant.apiKeyCreatedAt,
+        apiKeyLastUsedAt: merchant.apiKeyLastUsedAt,
+        apiKeyActive: merchant.apiKeyActive,
+        apiKeyCount: merchant.apiKeyCount,
+      },
+      apiSecret,
+    };
+  }
+
   async update(id: string, data: any, actorId: string) {
     const before = await MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
     if (!before) return null;
     await this.ensureUnique(data, id);
     delete data.code;
     delete data.merchantId;
+    delete data.apiKey;
+    delete data.apiSecretHash;
+    delete data.apiKeyCreatedAt;
+    delete data.apiKeyLastUsedAt;
+    delete data.apiKeyActive;
+    delete data.apiKeyCount;
     const updated = await MerchantModel.findByIdAndUpdate(id, { $set: { ...data, updatedBy: new Types.ObjectId(actorId) } }, { new: true });
     await auditService.record({ action: 'security_event', actor: new Types.ObjectId(actorId), target: new Types.ObjectId(id), metadata: { event: 'merchant_updated' }, success: true });
     return updated;

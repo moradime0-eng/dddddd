@@ -242,6 +242,63 @@ merchantPortalRouter.get(
   }),
 );
 
+merchantPortalRouter.get(
+  '/settlement-account',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const merchant = await MerchantModel.findOne({ merchantId, deletedAt: { $exists: false } })
+      .select('settlementIban settlementBankName settlementAccountHolder')
+      .lean();
+
+    if (!merchant) {
+      return sendError(res, 404, 'پذیرنده یافت نشد.');
+    }
+
+    return sendSuccess(res, 200, 'اطلاعات حساب تسویه دریافت شد.', {
+      settlementIban: merchant.settlementIban || '',
+      settlementBankName: merchant.settlementBankName || '',
+      settlementAccountHolder: merchant.settlementAccountHolder || '',
+    });
+  }),
+);
+
+merchantPortalRouter.put(
+  '/settlement-account',
+  [
+    body('settlementIban').optional().isString().trim(),
+    body('settlementBankName').optional().isString().trim(),
+    body('settlementAccountHolder').optional().isString().trim(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const merchant = await MerchantModel.findOne({ merchantId, deletedAt: { $exists: false } });
+    if (!merchant) {
+      return sendError(res, 404, 'پذیرنده یافت نشد.');
+    }
+
+    if (req.body.settlementIban !== undefined) merchant.settlementIban = String(req.body.settlementIban).trim();
+    if (req.body.settlementBankName !== undefined) merchant.settlementBankName = String(req.body.settlementBankName).trim();
+    if (req.body.settlementAccountHolder !== undefined) merchant.settlementAccountHolder = String(req.body.settlementAccountHolder).trim();
+
+    await merchant.save();
+
+    return sendSuccess(res, 200, 'اطلاعات حساب تسویه بروزرسانی شد.', {
+      settlementIban: merchant.settlementIban || '',
+      settlementBankName: merchant.settlementBankName || '',
+      settlementAccountHolder: merchant.settlementAccountHolder || '',
+    });
+  }),
+);
+
 merchantPortalRouter.post(
   '/api-credentials',
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

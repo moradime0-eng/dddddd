@@ -46,6 +46,9 @@ export interface MerchantAttrs {
   apiKeyActive: boolean;
   feeProfile?: Types.ObjectId | string;
   settlementProfile?: Types.ObjectId | string;
+  settlementIban?: string;
+  settlementBankName?: string;
+  settlementAccountHolder?: string;
   defaultGatewayId?: string;
   defaultTerminalId?: string;
   apiKeyCount: number;
@@ -100,6 +103,9 @@ const merchantSchema = new Schema<MerchantAttrs>({
   apiKeyActive: { type: Boolean, default: false, index: true },
   feeProfile: { type: Schema.Types.ObjectId, ref: 'FeeProfile' },
   settlementProfile: { type: Schema.Types.ObjectId, ref: 'SettlementProfile' },
+  settlementIban: { type: String, trim: true },
+  settlementBankName: { type: String, trim: true },
+  settlementAccountHolder: { type: String, trim: true },
   defaultGatewayId: { type: String },
   defaultTerminalId: { type: String },
   apiKeyCount: { type: Number, default: 0 },

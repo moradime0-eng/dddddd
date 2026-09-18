@@ -76,7 +76,11 @@ export class Login {
     this.loading.set(true);
     this.error.set('');
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => void this.router.navigateByUrl('/dashboard'),
+      next: () => {
+        const user = this.auth.currentUser();
+        const target = user?.merchantId ? '/merchant/dashboard' : '/dashboard';
+        void this.router.navigateByUrl(target);
+      },
       error: (err: HttpErrorResponse) => {
         const backend = (err?.error as any) || {};
         const message: string = backend.message

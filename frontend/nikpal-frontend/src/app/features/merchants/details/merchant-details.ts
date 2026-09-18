@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -13,7 +16,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, takeUntil, finalize } from 'rxjs';
 
-import { MerchantApiService, MerchantDto, TimelineEntry, MerchantNote } from '../merchant-api.service';
+import { MerchantAccountDto, MerchantApiService, MerchantDto, TimelineEntry, MerchantNote } from '../merchant-api.service';
 import { MerchantStatusChip } from '../components/merchant-status-chip';
 import { MerchantRiskChip } from '../components/merchant-risk-chip';
 import { MerchantSkeleton } from '../components/merchant-skeleton';
@@ -25,8 +28,8 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, RouterLink, TranslatePipe,
-    MatButtonModule, MatCardModule, MatChipsModule, MatIconModule,
+    CommonModule, FormsModule, RouterLink, TranslatePipe,
+    MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatDialogModule,
     MerchantStatusChip, MerchantRiskChip, MerchantSkeleton
   ],
@@ -176,6 +179,63 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
 
         <!-- Settings Tab -->
         <div class="tab-content" *ngIf="activeTab() === 'settings'">
+          <mat-card class="info-card merchant-account-card">
+            <h3>حساب پنل پذیرنده</h3>
+
+            @if (accountLoading()) {
+              <p class="empty-msg">در حال بارگذاری حساب پنل...</p>
+            } @else if (account(); as accountData) {
+              <div class="account-summary">
+                <div class="account-row"><label>نام کاربری</label><strong>{{ accountData.username }}</strong></div>
+                <div class="account-row"><label>وضعیت</label><strong>{{ accountData.isActive ? 'فعال' : 'غیرفعال' }}</strong></div>
+                <div class="account-row"><label>آخرین ورود</label><strong>{{ accountData.lastLogin ? (accountData.lastLogin | date: 'yyyy/MM/dd HH:mm') : 'هیچ‌وقت' }}</strong></div>
+              </div>
+
+              <div class="danger-actions account-actions">
+                <button mat-stroked-button color="primary" (click)="toggleMerchantAccount()" [disabled]="accountActionBusy">
+                  {{ accountData.isActive ? 'غیرفعال‌سازی حساب' : 'فعال‌سازی حساب' }}
+                </button>
+              </div>
+
+              <div class="password-form">
+                <mat-form-field appearance="outline">
+                  <mat-label>رمز عبور جدید</mat-label>
+                  <input matInput type="password" [(ngModel)]="merchantAccountPassword" name="merchantAccountPassword" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>تأیید رمز عبور</mat-label>
+                  <input matInput type="password" [(ngModel)]="merchantAccountConfirmPassword" name="merchantAccountConfirmPassword" />
+                </mat-form-field>
+
+                <button mat-flat-button color="primary" (click)="changeMerchantAccountPassword()" [disabled]="accountActionBusy || !merchantAccountPassword || !merchantAccountConfirmPassword">
+                  تغییر رمز عبور
+                </button>
+              </div>
+            } @else {
+              <div class="password-form">
+                <mat-form-field appearance="outline">
+                  <mat-label>نام کاربری</mat-label>
+                  <input matInput [(ngModel)]="merchantAccountUsername" name="merchantAccountUsername" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>رمز عبور</mat-label>
+                  <input matInput type="password" [(ngModel)]="merchantAccountPassword" name="merchantAccountPassword" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>تأیید رمز عبور</mat-label>
+                  <input matInput type="password" [(ngModel)]="merchantAccountConfirmPassword" name="merchantAccountConfirmPassword" />
+                </mat-form-field>
+
+                <button mat-flat-button color="primary" (click)="createMerchantAccount()" [disabled]="accountActionBusy || !merchantAccountUsername || !merchantAccountPassword || !merchantAccountConfirmPassword">
+                  ایجاد حساب پنل پذیرنده
+                </button>
+              </div>
+            }
+          </mat-card>
+
           <mat-card class="info-card">
             <h3>{{ 'merchant.details.dangerZone' | translate }}</h3>
             <p class="danger-desc">{{ 'merchant.details.dangerDesc' | translate }}</p>
@@ -252,6 +312,13 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
     .empty-msg { text-align: center; color: #94a3b8; padding: 40px 0; }
     .danger-desc { color: #64748b; font-size: 0.85rem; margin-bottom: 16px; }
     .danger-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .merchant-account-card { display: flex; flex-direction: column; gap: 18px; }
+    .account-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .account-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; }
+    .account-row label { color: #64748b; font-size: 0.7rem; font-weight: 700; }
+    .account-row strong { color: #0f172a; font-size: 0.95rem; }
+    .password-form { display: grid; gap: 12px; }
+    .account-actions { margin-top: 4px; }
     @media (max-width: 768px) {
       .page { padding: 16px; }
       .overview-grid { grid-template-columns: 1fr; }
@@ -270,6 +337,12 @@ export class MerchantDetails implements OnInit, OnDestroy {
   merchant = signal<MerchantDto | null>(null);
   loading = signal(true);
   activeTab = signal('overview');
+  account = signal<MerchantAccountDto | null>(null);
+  accountLoading = signal(false);
+  accountActionBusy = false;
+  merchantAccountUsername = '';
+  merchantAccountPassword = '';
+  merchantAccountConfirmPassword = '';
 
   timeline = signal<TimelineEntry[]>([]);
   timelineLoading = signal(false);
@@ -290,11 +363,95 @@ export class MerchantDetails implements OnInit, OnDestroy {
     this.loading.set(true);
     this.api.get(id).pipe(takeUntil(this.destroy$), finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (res) => this.merchant.set(res.data.merchant),
+        next: (res) => {
+          this.merchant.set(res.data.merchant);
+          this.loadMerchantAccount(res.data.merchant._id);
+        },
         error: () => {
           this.snack.open(this.translate.instant('merchant.details.loadError'), undefined, { duration: 4000 });
           this.router.navigate(['/merchants']);
         }
+      });
+  }
+
+  private loadMerchantAccount(id: string): void {
+    this.accountLoading.set(true);
+    this.api.getAccount(id).pipe(takeUntil(this.destroy$), finalize(() => this.accountLoading.set(false)))
+      .subscribe({
+        next: (res) => this.account.set(res.data.account ?? null),
+        error: () => this.account.set(null),
+      });
+  }
+
+  createMerchantAccount(): void {
+    const merchant = this.merchant();
+    if (!merchant) return;
+
+    const username = this.merchantAccountUsername.trim();
+    if (username.length < 3) {
+      this.snack.open('نام کاربری باید حداقل ۳ کاراکتر باشد.', undefined, { duration: 3000 });
+      return;
+    }
+    if (this.merchantAccountPassword.length < 8 || this.merchantAccountPassword !== this.merchantAccountConfirmPassword) {
+      this.snack.open('رمز عبور و تأیید آن باید یکسان و حداقل ۸ کاراکتر باشد.', undefined, { duration: 3000 });
+      return;
+    }
+
+    this.accountActionBusy = true;
+    this.api.createAccount(merchant._id, {
+      username,
+      password: this.merchantAccountPassword,
+      confirmPassword: this.merchantAccountConfirmPassword,
+    }).pipe(takeUntil(this.destroy$), finalize(() => { this.accountActionBusy = false; }))
+      .subscribe({
+        next: (res) => {
+          this.account.set(res.data.account);
+          this.merchantAccountUsername = '';
+          this.merchantAccountPassword = '';
+          this.merchantAccountConfirmPassword = '';
+          this.snack.open('حساب پنل پذیرنده ایجاد شد.', undefined, { duration: 3000 });
+        },
+        error: (err) => this.snack.open(err?.error?.message || 'ایجاد حساب پنل پذیرنده ناموفق بود.', undefined, { duration: 4000 })
+      });
+  }
+
+  changeMerchantAccountPassword(): void {
+    const merchant = this.merchant();
+    if (!merchant || !this.account()) return;
+    if (this.merchantAccountPassword.length < 8 || this.merchantAccountPassword !== this.merchantAccountConfirmPassword) {
+      this.snack.open('رمز عبور و تأیید آن باید یکسان و حداقل ۸ کاراکتر باشد.', undefined, { duration: 3000 });
+      return;
+    }
+
+    this.accountActionBusy = true;
+    this.api.changeAccountPassword(merchant._id, {
+      password: this.merchantAccountPassword,
+      confirmPassword: this.merchantAccountConfirmPassword,
+    }).pipe(takeUntil(this.destroy$), finalize(() => { this.accountActionBusy = false; }))
+      .subscribe({
+        next: () => {
+          this.merchantAccountPassword = '';
+          this.merchantAccountConfirmPassword = '';
+          this.snack.open('رمز عبور حساب پنل پذیرنده تغییر کرد.', undefined, { duration: 3000 });
+        },
+        error: (err) => this.snack.open(err?.error?.message || 'تغییر رمز عبور حساب ناموفق بود.', undefined, { duration: 4000 })
+      });
+  }
+
+  toggleMerchantAccount(): void {
+    const merchant = this.merchant();
+    const account = this.account();
+    if (!merchant || !account) return;
+
+    this.accountActionBusy = true;
+    this.api.toggleAccount(merchant._id, !account.isActive)
+      .pipe(takeUntil(this.destroy$), finalize(() => { this.accountActionBusy = false; }))
+      .subscribe({
+        next: (res) => {
+          this.account.set(res.data.account);
+          this.snack.open('وضعیت حساب پنل پذیرنده به‌روزرسانی شد.', undefined, { duration: 3000 });
+        },
+        error: (err) => this.snack.open(err?.error?.message || 'به‌روزرسانی وضعیت حساب پنل ناموفق بود.', undefined, { duration: 4000 })
       });
   }
 

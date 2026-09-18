@@ -78,6 +78,15 @@ export interface MerchantApiCredentialsResult {
   apiSecret: string;
 }
 
+export interface MerchantAccountDto {
+  _id: string;
+  merchantId: string;
+  username: string;
+  status: 'active' | 'inactive' | 'locked' | 'suspended';
+  lastLogin?: string | null;
+  isActive: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MerchantApiService {
   private http = inject(HttpClient);
@@ -100,6 +109,22 @@ export class MerchantApiService {
 
   update(id: string, payload: Partial<MerchantFormValue>) {
     return this.http.put<{ data: { merchant: MerchantDto } }>(`/api/merchants/${id}`, payload);
+  }
+
+  getAccount(id: string) {
+    return this.http.get<{ data: { account: MerchantAccountDto | null } }>(`/api/merchants/${id}/account`);
+  }
+
+  createAccount(id: string, payload: { username: string; password: string; confirmPassword: string }) {
+    return this.http.post<{ data: { account: MerchantAccountDto } }>(`/api/merchants/${id}/account`, payload);
+  }
+
+  changeAccountPassword(id: string, payload: { password: string; confirmPassword: string }) {
+    return this.http.patch<{ data: { success: boolean } }>(`/api/merchants/${id}/account/password`, payload);
+  }
+
+  toggleAccount(id: string, isActive: boolean) {
+    return this.http.patch<{ data: { account: MerchantAccountDto } }>(`/api/merchants/${id}/account/status`, { isActive });
   }
 
   generateApiCredentials(id: string) {

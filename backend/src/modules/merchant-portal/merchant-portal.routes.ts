@@ -1,0 +1,241 @@
+import { Router, Response } from 'express';
+import { query } from 'express-validator';
+import { asyncHandler } from '../../shared/async-handler';
+import { validateRequest } from '../../shared/validation';
+import { authGuard, merchantGuard } from '../auth/auth.middleware';
+import { AuthenticatedRequest } from '../auth/auth.types';
+import { TransactionModel } from '../payment/transaction.model';
+import { SettlementBatchModel } from '../settlements/settlement-batch.model';
+import { MerchantModel } from '../merchants/merchant.model';
+import { sendError, sendSuccess } from '../../shared/api-response';
+
+export const merchantPortalRouter = Router();
+
+merchantPortalRouter.use(authGuard);
+merchantPortalRouter.use(merchantGuard);
+
+merchantPortalRouter.get(
+  '/dashboard',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const period = String(req.query.period || 'all');
+    let dateFilter: any = {};
+    const now = new Date();
+    if (period === 'today') {
+      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      dateFilter = { createdAt: { $gte: startOfDay } };
+    } else if (period === 'week') {
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - 7);
+      dateFilter = { createdAt: { $gte: startOfWeek } };
+    } else if (period === 'month') {
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      dateFilter = { createdAt: { $gte: startOfMonth } };
+    } else if (period === 'year') {
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+      dateFilter = { createdAt: { $gte: startOfYear } };
+    }
+
+    const baseMatch = { merchantId };
+    const periodMatch = { ...baseMatch, ...dateFilter };
+
+    const [
+      availableForSettlementAgg,
+      settledAmountAgg,
+      successfulTransactions,
+      failedTransactions,
+      recent,
+    ] = await Promise.all([
+      TransactionModel.aggregate([
+        { $match: { ...periodMatch, status: { $in: ['SUCCESS', 'VERIFIED'] }, settlementStatus: { $in: ['UNSETTLED', 'SETTLING'] } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      TransactionModel.aggregate([
+        { $match: { ...periodMatch, settlementStatus: 'SETTLED' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      TransactionModel.countDocuments({ ...periodMatch, status: 'SUCCESS' }),
+      TransactionModel.countDocuments({ ...periodMatch, status: { $in: ['FAILED', 'CANCELED', 'CANCELLED', 'VERIFY_FAILED', 'REQUEST_FAILED'] } }),
+      TransactionModel.find(baseMatch).sort({ createdAt: -1 }).limit(10).lean(),
+    ]);
+
+    const dashboardSummary = {
+      availableForSettlement: availableForSettlementAgg[0]?.total ?? 0,
+      settledAmount: settledAmountAgg[0]?.total ?? 0,
+      successfulTransactions: successfulTransactions ?? 0,
+      failedTransactions: failedTransactions ?? 0,
+    };
+
+    return sendSuccess(res, 200, 'داشبورد پذیرنده دریافت شد.', {
+      summary: dashboardSummary,
+      transactions: recent,
+      period,
+    });
+  }),
+);
+
+merchantPortalRouter.get(
+  '/transactions',
+  [
+    query('page').optional().isInt({ min: 1 }),
+    query('pageSize').optional().isInt({ min: 1, max: 100 }),
+    query('status').optional().isString(),
+    query('settlementStatus').optional().isString(),
+    query('amountMin').optional().isFloat({ min: 0 }),
+    query('amountMax').optional().isFloat({ min: 0 }),
+    query('from').optional().isISO8601(),
+    query('to').optional().isISO8601(),
+    query('orderId').optional().isString(),
+    query('paymentId').optional().isString(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const page = Number(req.query.page ?? 1);
+    const pageSize = Number(req.query.pageSize ?? 20);
+    const queryFilters: any = { merchantId };
+
+    if (req.query.status) queryFilters.status = String(req.query.status);
+    if (req.query.settlementStatus) queryFilters.settlementStatus = String(req.query.settlementStatus);
+    if (req.query.amountMin !== undefined) queryFilters.amount = { ...queryFilters.amount, $gte: Number(req.query.amountMin) };
+    if (req.query.amountMax !== undefined) queryFilters.amount = { ...queryFilters.amount, $lte: Number(req.query.amountMax) };
+    if (req.query.from || req.query.to) {
+      queryFilters.createdAt = {
+        ...(req.query.from ? { $gte: new Date(String(req.query.from)) } : {}),
+        ...(req.query.to ? { $lte: new Date(String(req.query.to)) } : {}),
+      };
+    }
+    if (req.query.orderId) {
+      queryFilters.$or = [
+        { merchantOrderId: { $regex: String(req.query.orderId), $options: 'i' } },
+        { orderId: { $regex: String(req.query.orderId), $options: 'i' } },
+      ];
+    }
+    if (req.query.paymentId) {
+      queryFilters.authority = { $regex: String(req.query.paymentId), $options: 'i' };
+    }
+
+    const [items, total] = await Promise.all([
+      TransactionModel.find(queryFilters).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+      TransactionModel.countDocuments(queryFilters),
+    ]);
+
+    return sendSuccess(res, 200, 'تراکنش‌های پذیرنده دریافت شدند.', { items, total, page, pageSize });
+  }),
+);
+
+merchantPortalRouter.get(
+  '/transactions/:paymentId',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const transaction = await TransactionModel.findOne({ authority: String(req.params.paymentId), merchantId }).lean();
+    if (!transaction) {
+      return sendError(res, 404, 'تراکنش مورد نظر یافت نشد.');
+    }
+
+    return sendSuccess(res, 200, 'جزئیات تراکنش دریافت شد.', {
+      ...transaction,
+      referenceNumber: transaction.referenceNumber ?? undefined,
+      gatewayTrackingCode: transaction.gatewayTrackingCode ?? undefined,
+    });
+  }),
+);
+
+merchantPortalRouter.get(
+  '/settlements',
+  [
+    query('page').optional().isInt({ min: 1 }),
+    query('pageSize').optional().isInt({ min: 1, max: 100 }),
+    query('status').optional().isString(),
+    query('dateFrom').optional().isString(),
+    query('dateTo').optional().isString(),
+    query('amountMin').optional().isFloat({ min: 0 }),
+    query('amountMax').optional().isFloat({ min: 0 }),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const page = Number(req.query.page ?? 1);
+    const pageSize = Number(req.query.pageSize ?? 20);
+    const filters: any = { merchantId };
+    if (req.query.status) filters.status = String(req.query.status);
+    if (req.query.dateFrom || req.query.dateTo) {
+      filters.businessDate = {
+        ...(req.query.dateFrom ? { $gte: String(req.query.dateFrom) } : {}),
+        ...(req.query.dateTo ? { $lte: String(req.query.dateTo) } : {}),
+      };
+    }
+    if (req.query.amountMin !== undefined) filters.amount = { ...filters.amount, $gte: Number(req.query.amountMin) };
+    if (req.query.amountMax !== undefined) filters.amount = { ...filters.amount, $lte: Number(req.query.amountMax) };
+
+    const [items, total] = await Promise.all([
+      SettlementBatchModel.find(filters).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+      SettlementBatchModel.countDocuments(filters),
+    ]);
+
+    return sendSuccess(res, 200, 'تسویه‌های پذیرنده دریافت شدند.', { items, total, page, pageSize });
+  }),
+);
+
+merchantPortalRouter.get(
+  '/settlements/:settlementId',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const settlement = await SettlementBatchModel.findOne({ _id: req.params.settlementId, merchantId }).lean();
+    if (!settlement) {
+      return sendError(res, 404, 'دسته تسویه مورد نظر یافت نشد.');
+    }
+
+    const relatedTransactions = await TransactionModel.find({ settlementBatchId: String(settlement._id), merchantId })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    return sendSuccess(res, 200, 'جزئیات تسویه دریافت شد.', {
+      settlement,
+      transactions: relatedTransactions,
+    });
+  }),
+);
+
+merchantPortalRouter.get(
+  '/profile',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const merchant = await MerchantModel.findOne({ merchantId, deletedAt: { $exists: false } })
+      .select('-apiSecretHash -notes -metadata -createdBy -updatedBy -deletedAt')
+      .lean();
+
+    if (!merchant) {
+      return sendError(res, 404, 'پذیرنده یافت نشد.');
+    }
+
+    return sendSuccess(res, 200, 'پروفایل پذیرنده دریافت شد.', { merchant });
+  }),
+);
+
+export default merchantPortalRouter;

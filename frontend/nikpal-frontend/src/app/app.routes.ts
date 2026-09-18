@@ -63,7 +63,6 @@ export const routes: Routes = [
       { path: 'settlements', loadComponent: () => import('./features/settlements/settlements').then((m) => m.Settlements) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.Reports) },
       { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
-      { path: 'support', loadComponent: () => import('./features/support/support').then((m) => m.Support) }
     ]
   },
   {

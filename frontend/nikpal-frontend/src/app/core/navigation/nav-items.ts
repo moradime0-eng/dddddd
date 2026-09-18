@@ -23,21 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'navigation.newPayment', route: '/payments/new', icon: 'add_payment' },
   { labelKey: 'navigation.settlements', route: '/settlements', icon: 'account_balance' },
   { labelKey: 'navigation.settlementReconciliation', route: '/settlements/reconciliation', icon: 'fact_check' },
-  { labelKey: 'navigation.settlementRequests', route: '/reports', icon: 'request_quote' },
   { labelKey: 'navigation.reports', route: '/reports', icon: 'monitoring' },
-  { labelKey: 'navigation.notifications', route: '/support', icon: 'notifications_active' },
-  { labelKey: 'navigation.users', route: '/support', icon: 'group' },
-  { labelKey: 'navigation.roles', route: '/support', icon: 'admin_panel_settings' },
-  { labelKey: 'navigation.apiKeys', route: '/support', icon: 'vpn_key' },
-  { labelKey: 'navigation.webhooks', route: '/support', icon: 'webhook' },
-  {
-    labelKey: 'navigation.settings',
-    icon: 'tune',
-    children: [
-      { labelKey: 'navigation.generalSettings', route: '/settings', icon: 'settings' },
-      { labelKey: 'navigation.security', route: '/support', icon: 'shield' },
-      { labelKey: 'navigation.systemLogs', route: '/support', icon: 'description' }
-    ]
-  },
-  { labelKey: 'navigation.docs', route: '/docs', icon: 'menu_book' }
+  { labelKey: 'navigation.settings', route: '/settings', icon: 'settings' },
+  { labelKey: 'navigation.docs', route: '/docs', icon: 'menu_book' },
 ];

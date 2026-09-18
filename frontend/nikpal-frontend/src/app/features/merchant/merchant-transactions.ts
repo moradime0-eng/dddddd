@@ -6,6 +6,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -29,15 +30,27 @@ interface MerchantTransactionItem {
 @Component({
   selector: 'app-merchant-transactions',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, MatCardModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, SmartCurrencyPipe, SmartDatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, MatCardModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatMenuModule, MatSelectModule, MatPaginatorModule, SmartCurrencyPipe, SmartDatePipe],
   template: `
     <div class="page-shell">
       <div class="header-row">
         <h1>{{ 'merchant.transactions.title' | translate }}</h1>
-        <button mat-stroked-button (click)="exportCsv()">
-          <mat-icon>download</mat-icon>
-          {{ 'merchant.transactions.exportCsv' | translate }}
+        <button mat-stroked-button [matMenuTriggerFor]="exportMenu" [disabled]="exporting()">
+          @if (exporting()) {
+            <mat-icon class="spin">sync</mat-icon>
+          } @else {
+            <mat-icon>download</mat-icon>
+          }
+          {{ 'merchant.transactions.export' | translate }}
         </button>
+        <mat-menu #exportMenu="matMenu">
+          <button mat-menu-item (click)="exportFile('xlsx')">
+            <mat-icon>table_chart</mat-icon> Excel (.xlsx)
+          </button>
+          <button mat-menu-item (click)="exportFile('csv')">
+            <mat-icon>description</mat-icon> CSV (.csv)
+          </button>
+        </mat-menu>
       </div>
 
       <div class="filters">
@@ -139,6 +152,8 @@ interface MerchantTransactionItem {
     `.status-FAILED, .status-VERIFY_FAILED, .status-REQUEST_FAILED, .status-CANCELLED, .status-CANCELED, .status-UNSETTLED { background:#fee2e2; color:#991b1b; }`,
     `.status-PENDING, .status-SETTLING, .status-CREATED, .status-PREPARING { background:#fef3c7; color:#92400e; }`,
     `.empty-state { text-align:center; color:#94a3b8; padding:32px; }`,
+    `.spin { animation: spin 1s linear infinite; }`,
+    `@keyframes spin { to { transform: rotate(360deg); } }`,
   ]
 })
 export class MerchantTransactions implements OnInit {
@@ -195,18 +210,44 @@ export class MerchantTransactions implements OnInit {
     this.loadTransactions();
   }
 
-  exportCsv(): void {
-    let params = '';
-    if (this.statusFilter) params += `status=${this.statusFilter}&`;
-    if (this.settlementStatusFilter) params += `settlementStatus=${this.settlementStatusFilter}&`;
+  exporting = signal(false);
+
+  exportFile(format: 'xlsx' | 'csv'): void {
+    this.exporting.set(true);
+    const body: any = { format };
+    if (this.statusFilter) body.status = this.statusFilter;
+    if (this.settlementStatusFilter) body.settlementStatus = this.settlementStatusFilter;
     if (this.dateFrom) {
       const iso = jalaliToIso(this.dateFrom);
-      if (iso) params += `from=${iso}&`;
+      if (iso) body.from = iso;
     }
     if (this.dateTo) {
       const iso = jalaliToIso(this.dateTo);
-      if (iso) params += `to=${iso}&`;
+      if (iso) body.to = iso;
     }
-    window.open(`/api/v1/merchant/transactions/export?${params}`, '_blank');
+
+    this.http.post<{ data: { jobId: string } }>('/api/v1/merchant/export/transactions', body).subscribe({
+      next: (res) => this.pollAndDownload(res.data.jobId),
+      error: () => { this.exporting.set(false); },
+    });
+  }
+
+  private pollAndDownload(jobId: string): void {
+    const poll = () => {
+      this.http.get<{ data: { status: string; filename?: string } }>(`/api/v1/merchant/export/${jobId}/status`).subscribe({
+        next: (res) => {
+          if (res.data.status === 'done') {
+            window.open(`/api/v1/merchant/export/${jobId}/download`, '_blank');
+            this.exporting.set(false);
+          } else if (res.data.status === 'error') {
+            this.exporting.set(false);
+          } else {
+            setTimeout(poll, 1500);
+          }
+        },
+        error: () => { this.exporting.set(false); },
+      });
+    };
+    setTimeout(poll, 1000);
   }
 }

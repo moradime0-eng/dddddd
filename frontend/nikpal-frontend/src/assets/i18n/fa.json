@@ -483,6 +483,7 @@
       "date": "تاریخ",
       "referenceId": "شناسه مرجع",
       "noResults": "هیچ تراکنشی یافت نشد.",
+      "export": "خروجی",
       "exportCsv": "خروجی CSV"
     },
     "settlements": {
@@ -495,6 +496,7 @@
       "createdAt": "تاریخ ایجاد",
       "settledAt": "تاریخ انجام",
       "noResults": "هیچ تسویه‌ای یافت نشد.",
+      "export": "خروجی",
       "exportCsv": "خروجی CSV"
     },
     "docs": {

@@ -482,6 +482,7 @@
       "date": "Date",
       "referenceId": "Reference ID",
       "noResults": "No transactions found.",
+      "export": "Export",
       "exportCsv": "Export CSV"
     },
     "settlements": {
@@ -494,6 +495,7 @@
       "createdAt": "Created At",
       "settledAt": "Settled At",
       "noResults": "No settlements found.",
+      "export": "Export",
       "exportCsv": "Export CSV"
     },
     "docs": {

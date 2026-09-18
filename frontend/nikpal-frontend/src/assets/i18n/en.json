@@ -522,7 +522,11 @@
       "apiKeyLastUsed": "Last Used",
       "active": "Active",
       "inactive": "Inactive",
-      "tags": "Tags"
+      "tags": "Tags",
+      "apiSecret": "API Secret",
+      "secretWarning": "This secret is shown only once. Please store it securely.",
+      "generateKey": "Generate API Key",
+      "regenerateKey": "Regenerate API Key"
     },
     "transactionStatus": {
       "CREATED": "Created",

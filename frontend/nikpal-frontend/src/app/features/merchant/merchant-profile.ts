@@ -167,11 +167,35 @@ interface MerchantProfileData {
           </mat-card>
 
           <!-- API Access -->
-          <mat-card class="info-card">
+          <mat-card class="info-card full-width">
             <div class="card-header">
               <mat-icon>vpn_key</mat-icon>
               <h3>{{ 'merchant.profile.apiAccess' | translate }}</h3>
             </div>
+
+            @if (newApiSecret()) {
+              <div class="secret-reveal">
+                <div class="secret-warning">
+                  <mat-icon>warning</mat-icon>
+                  <span>{{ 'merchant.profile.secretWarning' | translate }}</span>
+                </div>
+                <div class="secret-row">
+                  <label>{{ 'merchant.profile.apiKey' | translate }}</label>
+                  <code class="secret-value">{{ newApiKey() }}</code>
+                  <button mat-icon-button (click)="copyToClipboard(newApiKey()!)" [attr.aria-label]="'common.copy' | translate">
+                    <mat-icon>content_copy</mat-icon>
+                  </button>
+                </div>
+                <div class="secret-row">
+                  <label>{{ 'merchant.profile.apiSecret' | translate }}</label>
+                  <code class="secret-value">{{ newApiSecret() }}</code>
+                  <button mat-icon-button (click)="copyToClipboard(newApiSecret()!)" [attr.aria-label]="'common.copy' | translate">
+                    <mat-icon>content_copy</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+
             <div class="info-grid">
               <div class="info-item">
                 <label>{{ 'merchant.profile.apiKey' | translate }}</label>
@@ -191,6 +215,20 @@ interface MerchantProfileData {
                 <label>{{ 'merchant.profile.apiKeyLastUsed' | translate }}</label>
                 <span>{{ m.apiKeyLastUsedAt ? (m.apiKeyLastUsedAt | smartDate:'medium') : '—' }}</span>
               </div>
+            </div>
+
+            <div class="api-actions">
+              @if (!m.apiKey) {
+                <button mat-flat-button color="primary" (click)="generateApiCredentials()" [disabled]="generating()">
+                  <mat-icon>vpn_key</mat-icon>
+                  {{ 'merchant.profile.generateKey' | translate }}
+                </button>
+              } @else {
+                <button mat-stroked-button color="warn" (click)="regenerateApiCredentials()" [disabled]="generating()">
+                  <mat-icon>refresh</mat-icon>
+                  {{ 'merchant.profile.regenerateKey' | translate }}
+                </button>
+              }
             </div>
           </mat-card>
 
@@ -264,6 +302,17 @@ interface MerchantProfileData {
     .tags-list { display: flex; flex-wrap: wrap; gap: 8px; }
     .tag-chip { padding: 6px 14px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 0.82rem; font-weight: 500; }
 
+    .secret-reveal { background: #fef3c7; border: 1px solid #fbbf24; border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+    .secret-warning { display: flex; align-items: center; gap: 8px; color: #92400e; margin-bottom: 14px; font-size: 0.85rem; font-weight: 600; }
+    .secret-warning mat-icon { color: #f59e0b; font-size: 20px; width: 20px; height: 20px; }
+    .secret-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .secret-row label { font-size: 0.75rem; font-weight: 600; color: #78350f; min-width: 80px; }
+    .secret-value { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 6px 10px; font-family: monospace; font-size: 0.82rem; word-break: break-all; flex: 1; direction: ltr; color: #78350f; }
+    .secret-row button { flex-shrink: 0; }
+
+    .api-actions { margin-top: 16px; display: flex; gap: 12px; }
+    .api-actions button { border-radius: 12px; }
+
     @media (max-width: 768px) {
       .profile-grid { grid-template-columns: 1fr; }
       .info-grid { grid-template-columns: 1fr; }
@@ -275,12 +324,45 @@ export class MerchantProfile implements OnInit {
   private readonly http = inject(HttpClient);
   readonly merchant = signal<MerchantProfileData | null>(null);
   readonly loading = signal(true);
+  readonly generating = signal(false);
+  readonly newApiKey = signal<string | null>(null);
+  readonly newApiSecret = signal<string | null>(null);
 
   ngOnInit(): void {
     this.http.get<{ data: { merchant: MerchantProfileData } }>('/api/v1/merchant/profile').subscribe({
       next: (res) => { this.merchant.set(res.data.merchant); this.loading.set(false); },
       error: () => { this.loading.set(false); },
     });
+  }
+
+  generateApiCredentials(): void {
+    this.generating.set(true);
+    this.http.post<{ data: { merchant: MerchantProfileData; apiSecret: string } }>('/api/v1/merchant/api-credentials', {}).subscribe({
+      next: (res) => {
+        this.merchant.set(res.data.merchant);
+        this.newApiKey.set(res.data.merchant.apiKey ?? null);
+        this.newApiSecret.set(res.data.apiSecret);
+        this.generating.set(false);
+      },
+      error: () => { this.generating.set(false); },
+    });
+  }
+
+  regenerateApiCredentials(): void {
+    this.generating.set(true);
+    this.http.post<{ data: { merchant: MerchantProfileData; apiSecret: string } }>('/api/v1/merchant/api-credentials', { confirmRegenerate: true }).subscribe({
+      next: (res) => {
+        this.merchant.set(res.data.merchant);
+        this.newApiKey.set(res.data.merchant.apiKey ?? null);
+        this.newApiSecret.set(res.data.apiSecret);
+        this.generating.set(false);
+      },
+      error: () => { this.generating.set(false); },
+    });
+  }
+
+  copyToClipboard(text: string): void {
+    navigator.clipboard.writeText(text);
   }
 
   avatarColor(name: string): string {

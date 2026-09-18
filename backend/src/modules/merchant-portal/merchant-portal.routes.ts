@@ -7,6 +7,7 @@ import { AuthenticatedRequest } from '../auth/auth.types';
 import { TransactionModel } from '../payment/transaction.model';
 import { SettlementBatchModel } from '../settlements/settlement-batch.model';
 import { MerchantModel } from '../merchants/merchant.model';
+import { merchantService } from '../merchants/merchant.service';
 import { sendError, sendSuccess } from '../../shared/api-response';
 
 export const merchantPortalRouter = Router();
@@ -235,6 +236,33 @@ merchantPortalRouter.get(
     }
 
     return sendSuccess(res, 200, 'پروفایل پذیرنده دریافت شد.', { merchant });
+  }),
+);
+
+merchantPortalRouter.post(
+  '/api-credentials',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const merchant = await MerchantModel.findOne({ merchantId, deletedAt: { $exists: false } });
+    if (!merchant) {
+      return sendError(res, 404, 'پذیرنده یافت نشد.');
+    }
+
+    // If already has active credentials, require confirmRegenerate flag
+    if (merchant.apiKey && merchant.apiKeyActive && !req.body.confirmRegenerate) {
+      return sendError(res, 409, 'کلید API فعال موجود است. برای تولید مجدد، تأیید کنید.');
+    }
+
+    const result = await merchantService.generateApiCredentials(String(merchant._id), req.user!.id);
+    if (!result) {
+      return sendError(res, 404, 'پذیرنده یافت نشد.');
+    }
+
+    return sendSuccess(res, 201, 'کلید دسترسی API ایجاد شد.', result);
   }),
 );
 

@@ -523,7 +523,11 @@
       "apiKeyLastUsed": "آخرین استفاده",
       "active": "فعال",
       "inactive": "غیرفعال",
-      "tags": "برچسب‌ها"
+      "tags": "برچسب‌ها",
+      "apiSecret": "رمز API",
+      "secretWarning": "این رمز فقط یک بار نمایش داده می‌شود. لطفاً آن را در جای امنی ذخیره کنید.",
+      "generateKey": "ایجاد کلید API",
+      "regenerateKey": "تولید مجدد کلید API"
     },
     "transactionStatus": {
       "CREATED": "ایجاد شده",

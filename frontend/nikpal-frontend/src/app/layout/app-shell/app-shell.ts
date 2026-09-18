@@ -9,7 +9,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 
 import { LanguageService } from '../../core/i18n/language.service';
-import { NAV_ITEMS } from '../../core/navigation/nav-items';
+import { MERCHANT_NAV_ITEMS, NAV_ITEMS, NavItem } from '../../core/navigation/nav-items';
 import { LanguageSwitcher } from '../../shared/components/language-switcher/language-switcher';
 
 @Component({
@@ -34,7 +34,7 @@ export class AppShell {
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
 
-  protected readonly navItems = NAV_ITEMS;
+  protected readonly navItems = computed(() => (this.currentRoute().startsWith('/merchant') ? MERCHANT_NAV_ITEMS : NAV_ITEMS));
   protected readonly isCollapsed = signal(false);
   protected readonly currentRoute = signal(this.router.url || '/dashboard');
   protected readonly currentLanguage = this.languageService.currentLanguage;
@@ -65,13 +65,13 @@ export class AppShell {
     return activeItem?.labelKey ?? `navigation.${segment}`;
   }
 
-  private findNavItemByRoute(route: string) {
-    for (const item of this.navItems) {
+  private findNavItemByRoute(route: string): NavItem | undefined {
+    for (const item of this.navItems()) {
       if (item.route === route) {
         return item;
       }
 
-      const child = item.children?.find((navChild) => navChild.route === route);
+      const child = item.children?.find((navChild: NavItem) => navChild.route === route);
       if (child) {
         return child;
       }

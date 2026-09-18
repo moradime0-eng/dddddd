@@ -11,7 +11,7 @@
     </div>
 
     <nav class="nav-links" [attr.aria-label]="'shell.navigation' | translate">
-      @for (item of navItems; track item.labelKey) {
+      @for (item of navItems(); track item.labelKey) {
         <div class="nav-group">
           @if (item.route) {
             <a class="nav-link" [routerLink]="item.route" routerLinkActive="active" [matTooltip]="isCollapsed() ? (item.labelKey | translate) : ''">

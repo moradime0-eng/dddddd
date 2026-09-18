@@ -494,6 +494,9 @@
       "settledAt": "Settled At",
       "noResults": "No settlements found."
     },
+    "docs": {
+      "title": "API Documentation"
+    },
     "profile": {
       "title": "Merchant Profile",
       "loading": "Loading profile...",

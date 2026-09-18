@@ -29,6 +29,7 @@ export const routes: Routes = [
           { path: 'transactions', loadComponent: () => import('./features/merchant/merchant-transactions').then((m) => m.MerchantTransactions) },
           { path: 'settlements', loadComponent: () => import('./features/merchant/merchant-settlements').then((m) => m.MerchantSettlements) },
           { path: 'profile', loadComponent: () => import('./features/merchant/merchant-profile').then((m) => m.MerchantProfile) },
+          { path: 'docs', loadComponent: () => import('./features/docs/docs').then((m) => m.Docs) },
           { path: 'change-password', loadComponent: () => import('./features/merchant/merchant-change-password').then((m) => m.MerchantChangePassword) },
         ]
       }

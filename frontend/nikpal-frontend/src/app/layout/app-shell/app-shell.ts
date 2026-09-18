@@ -34,7 +34,7 @@ export class AppShell {
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
 
-  protected readonly navItems = computed(() => (this.currentRoute().startsWith('/merchant') ? MERCHANT_NAV_ITEMS : NAV_ITEMS));
+  protected readonly navItems = computed(() => NAV_ITEMS);
   protected readonly isCollapsed = signal(false);
   protected readonly currentRoute = signal(this.router.url || '/dashboard');
   protected readonly currentLanguage = this.languageService.currentLanguage;

@@ -1,9 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonModule } from '@angular/material/button';
 import { HttpClient } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SmartDatePipe } from '../../shared/pipes/smart-date.pipe';
@@ -45,7 +49,7 @@ interface MerchantProfileData {
 @Component({
   selector: 'app-merchant-profile',
   standalone: true,
-  imports: [CommonModule, MatCardModule, MatChipsModule, MatIconModule, MatDividerModule, TranslatePipe, SmartDatePipe],
+  imports: [CommonModule, FormsModule, MatCardModule, MatChipsModule, MatIconModule, MatDividerModule, MatFormFieldModule, MatInputModule, MatButtonModule, TranslatePipe, SmartDatePipe],
   template: `
     @if (loading()) {
       <div class="loading-state">

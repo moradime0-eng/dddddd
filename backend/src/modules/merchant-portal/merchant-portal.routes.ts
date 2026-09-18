@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { query, body } from 'express-validator';
+import ExcelJS from 'exceljs';
 import { asyncHandler } from '../../shared/async-handler';
 import { validateRequest } from '../../shared/validation';
 import { authGuard, merchantGuard } from '../auth/auth.middleware';
@@ -197,16 +198,228 @@ merchantPortalRouter.get(
   }),
 );
 
-// CSV export helpers
-function escapeCsvField(value: unknown): string {
-  if (value == null) return '';
-  const str = String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
+// Export helper: async job storage
+const exportJobs = new Map<string, { status: 'pending' | 'done' | 'error'; file?: Buffer; filename?: string; contentType?: string; error?: string; createdAt: number }>();
+
+// Cleanup old jobs every 10 minutes
+setInterval(() => {
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  for (const [key, job] of exportJobs) {
+    if (job.createdAt < cutoff) exportJobs.delete(key);
   }
-  return str;
+}, 10 * 60 * 1000);
+
+function buildTransactionExcel(items: any[]): ExcelJS.Workbook {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'NikPal';
+  const ws = wb.addWorksheet('تراکنش‌ها');
+  ws.columns = [
+    { header: 'شناسه پرداخت', key: 'authority', width: 30 },
+    { header: 'شماره سفارش', key: 'orderId', width: 18 },
+    { header: 'مبلغ (ریال)', key: 'amount', width: 16 },
+    { header: 'وضعیت', key: 'status', width: 14 },
+    { header: 'وضعیت تسویه', key: 'settlementStatus', width: 16 },
+    { header: 'درگاه', key: 'gatewayId', width: 16 },
+    { header: 'تاریخ ایجاد', key: 'createdAt', width: 22 },
+    { header: 'شماره مرجع', key: 'referenceNumber', width: 20 },
+    { header: 'کد پیگیری', key: 'trackingCode', width: 20 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  for (const tx of items) {
+    ws.addRow({
+      authority: tx.authority,
+      orderId: tx.merchantOrderId || tx.orderId || '',
+      amount: tx.amount,
+      status: tx.status,
+      settlementStatus: tx.settlementStatus,
+      gatewayId: tx.gatewayId,
+      createdAt: tx.createdAt ? new Date(tx.createdAt).toLocaleDateString('fa-IR') : '',
+      referenceNumber: tx.referenceNumber || '',
+      trackingCode: tx.gatewayTrackingCode || '',
+    });
+  }
+  return wb;
 }
 
+function buildSettlementExcel(items: any[]): ExcelJS.Workbook {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'NikPal';
+  const ws = wb.addWorksheet('تسویه‌ها');
+  ws.columns = [
+    { header: 'شناسه تسویه', key: 'id', width: 26 },
+    { header: 'تاریخ تسویه', key: 'businessDate', width: 14 },
+    { header: 'مبلغ (ریال)', key: 'amount', width: 16 },
+    { header: 'تعداد تراکنش', key: 'count', width: 14 },
+    { header: 'وضعیت', key: 'status', width: 14 },
+    { header: 'تاریخ ایجاد', key: 'createdAt', width: 22 },
+    { header: 'تاریخ انجام', key: 'settledAt', width: 22 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  for (const s of items) {
+    ws.addRow({
+      id: String(s._id),
+      businessDate: s.businessDate,
+      amount: s.amount,
+      count: s.transactionCount,
+      status: s.status,
+      createdAt: s.createdAt ? new Date(s.createdAt).toLocaleDateString('fa-IR') : '',
+      settledAt: s.settledAt ? new Date(s.settledAt).toLocaleDateString('fa-IR') : '',
+    });
+  }
+  return wb;
+}
+
+function buildCsv(items: any[], columns: { header: string; key: string }[]): string {
+  const escape = (v: unknown) => {
+    if (v == null) return '';
+    const s = String(v);
+    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const header = columns.map(c => c.header).join(',');
+  const rows = items.map(item => columns.map(c => escape((item as any)[c.key])).join(',')).join('\n');
+  return '\uFEFF' + header + '\n' + rows;
+}
+
+// POST: start async export job
+merchantPortalRouter.post(
+  '/export/transactions',
+  [
+    body('format').optional().isIn(['xlsx', 'csv']),
+    body('status').optional().isString(),
+    body('settlementStatus').optional().isString(),
+    body('from').optional().isISO8601(),
+    body('to').optional().isISO8601(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+
+    const jobId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const format = req.body.format || 'xlsx';
+    exportJobs.set(jobId, { status: 'pending', createdAt: Date.now() });
+
+    // Generate async
+    setImmediate(async () => {
+      try {
+        const filters: any = { merchantId };
+        if (req.body.status) filters.status = req.body.status;
+        if (req.body.settlementStatus) filters.settlementStatus = req.body.settlementStatus;
+        if (req.body.from || req.body.to) {
+          filters.createdAt = {
+            ...(req.body.from ? { $gte: new Date(req.body.from) } : {}),
+            ...(req.body.to ? { $lte: new Date(req.body.to) } : {}),
+          };
+        }
+        const items = await TransactionModel.find(filters).sort({ createdAt: -1 }).limit(10000).lean();
+
+        if (format === 'csv') {
+          const csv = buildCsv(items, [
+            { header: 'شناسه پرداخت', key: 'authority' },
+            { header: 'شماره سفارش', key: 'merchantOrderId' },
+            { header: 'مبلغ', key: 'amount' },
+            { header: 'وضعیت', key: 'status' },
+            { header: 'وضعیت تسویه', key: 'settlementStatus' },
+            { header: 'درگاه', key: 'gatewayId' },
+            { header: 'تاریخ', key: 'createdAt' },
+            { header: 'شماره مرجع', key: 'referenceNumber' },
+          ]);
+          exportJobs.set(jobId, { status: 'done', file: Buffer.from(csv, 'utf-8'), filename: 'transactions.csv', contentType: 'text/csv; charset=utf-8', createdAt: Date.now() });
+        } else {
+          const wb = buildTransactionExcel(items);
+          const buf = await wb.xlsx.writeBuffer();
+          exportJobs.set(jobId, { status: 'done', file: Buffer.from(buf), filename: 'transactions.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', createdAt: Date.now() });
+        }
+      } catch (err) {
+        exportJobs.set(jobId, { status: 'error', error: (err as Error).message, createdAt: Date.now() });
+      }
+    });
+
+    return sendSuccess(res, 202, 'درخواست خروجی ثبت شد.', { jobId });
+  }),
+);
+
+merchantPortalRouter.post(
+  '/export/settlements',
+  [
+    body('format').optional().isIn(['xlsx', 'csv']),
+    body('status').optional().isString(),
+    body('dateFrom').optional().isString(),
+    body('dateTo').optional().isString(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+
+    const jobId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const format = req.body.format || 'xlsx';
+    exportJobs.set(jobId, { status: 'pending', createdAt: Date.now() });
+
+    setImmediate(async () => {
+      try {
+        const filters: any = { merchantId };
+        if (req.body.status) filters.status = req.body.status;
+        if (req.body.dateFrom || req.body.dateTo) {
+          filters.businessDate = {
+            ...(req.body.dateFrom ? { $gte: req.body.dateFrom } : {}),
+            ...(req.body.dateTo ? { $lte: req.body.dateTo } : {}),
+          };
+        }
+        const items = await SettlementBatchModel.find(filters).sort({ createdAt: -1 }).limit(10000).lean();
+
+        if (format === 'csv') {
+          const csv = buildCsv(items, [
+            { header: 'شناسه تسویه', key: '_id' },
+            { header: 'تاریخ تسویه', key: 'businessDate' },
+            { header: 'مبلغ', key: 'amount' },
+            { header: 'تعداد تراکنش', key: 'transactionCount' },
+            { header: 'وضعیت', key: 'status' },
+            { header: 'تاریخ ایجاد', key: 'createdAt' },
+          ]);
+          exportJobs.set(jobId, { status: 'done', file: Buffer.from(csv, 'utf-8'), filename: 'settlements.csv', contentType: 'text/csv; charset=utf-8', createdAt: Date.now() });
+        } else {
+          const wb = buildSettlementExcel(items);
+          const buf = await wb.xlsx.writeBuffer();
+          exportJobs.set(jobId, { status: 'done', file: Buffer.from(buf), filename: 'settlements.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', createdAt: Date.now() });
+        }
+      } catch (err) {
+        exportJobs.set(jobId, { status: 'error', error: (err as Error).message, createdAt: Date.now() });
+      }
+    });
+
+    return sendSuccess(res, 202, 'درخواست خروجی ثبت شد.', { jobId });
+  }),
+);
+
+// GET: check export job status
+merchantPortalRouter.get(
+  '/export/:jobId/status',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const jobId = String(req.params.jobId);
+    const job = exportJobs.get(jobId);
+    if (!job) return sendError(res, 404, 'درخواست خروجی یافت نشد.');
+    if (job.status === 'done') return sendSuccess(res, 200, 'آماده دانلود.', { status: 'done', filename: job.filename });
+    if (job.status === 'error') return sendError(res, 500, job.error || 'خطا در ایجاد فایل.');
+    return sendSuccess(res, 200, 'در حال ایجاد...', { status: 'pending' });
+  }),
+);
+
+// GET: download export file
+merchantPortalRouter.get(
+  '/export/:jobId/download',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const jobId = String(req.params.jobId);
+    const job = exportJobs.get(jobId);
+    if (!job || job.status !== 'done' || !job.file) return sendError(res, 404, 'فایل آماده نیست.');
+    res.setHeader('Content-Type', job.contentType!);
+    res.setHeader('Content-Disposition', `attachment; filename=${job.filename}`);
+    res.send(job.file);
+    exportJobs.delete(jobId); // one-time download
+  }),
+);
+
+// Legacy quick-export (CSV only, for small datasets)
 merchantPortalRouter.get(
   '/transactions/export',
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -224,16 +437,19 @@ merchantPortalRouter.get(
     }
 
     const items = await TransactionModel.find(filters).sort({ createdAt: -1 }).limit(5000).lean();
-
-    const header = 'شناسه پرداخت,شماره سفارش,مبلغ (ریال),وضعیت,وضعیت تسویه,درگاه,تاریخ ایجاد,شماره مرجع,کد پیگیری\n';
-    const rows = items.map((tx) =>
-      [tx.authority, tx.merchantOrderId || tx.orderId || '', tx.amount, tx.status, tx.settlementStatus, tx.gatewayId, tx.createdAt?.toISOString() || '', tx.referenceNumber || '', tx.gatewayTrackingCode || '']
-        .map(escapeCsvField).join(',')
-    ).join('\n');
-
+    const csv = buildCsv(items, [
+      { header: 'شناسه پرداخت', key: 'authority' },
+      { header: 'شماره سفارش', key: 'merchantOrderId' },
+      { header: 'مبلغ', key: 'amount' },
+      { header: 'وضعیت', key: 'status' },
+      { header: 'وضعیت تسویه', key: 'settlementStatus' },
+      { header: 'درگاه', key: 'gatewayId' },
+      { header: 'تاریخ', key: 'createdAt' },
+      { header: 'شماره مرجع', key: 'referenceNumber' },
+    ]);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename=transactions.csv');
-    res.send('\uFEFF' + header + rows);
+    res.send(csv);
   }),
 );
 
@@ -253,16 +469,17 @@ merchantPortalRouter.get(
     }
 
     const items = await SettlementBatchModel.find(filters).sort({ createdAt: -1 }).limit(5000).lean();
-
-    const header = 'شناسه تسویه,تاریخ تسویه,مبلغ (ریال),تعداد تراکنش,وضعیت,تاریخ ایجاد,تاریخ انجام\n';
-    const rows = items.map((s) =>
-      [s._id, s.businessDate, s.amount, s.transactionCount, s.status, s.createdAt?.toISOString() || '', s.settledAt?.toISOString() || '']
-        .map(escapeCsvField).join(',')
-    ).join('\n');
-
+    const csv = buildCsv(items, [
+      { header: 'شناسه تسویه', key: '_id' },
+      { header: 'تاریخ تسویه', key: 'businessDate' },
+      { header: 'مبلغ', key: 'amount' },
+      { header: 'تعداد تراکنش', key: 'transactionCount' },
+      { header: 'وضعیت', key: 'status' },
+      { header: 'تاریخ ایجاد', key: 'createdAt' },
+    ]);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename=settlements.csv');
-    res.send('\uFEFF' + header + rows);
+    res.send(csv);
   }),
 );
 

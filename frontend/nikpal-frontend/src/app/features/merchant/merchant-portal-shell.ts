@@ -175,6 +175,7 @@ export class MerchantPortalShell {
     const r = this.currentRoute();
     if (r.includes('/merchant/dashboard')) return 'داشبورد';
     if (r.includes('/merchant/transactions')) return 'تراکنش‌ها';
+    if (r.includes('/merchant/payment')) return 'ایجاد پرداخت';
     if (r.includes('/merchant/settlements')) return 'تسویه‌ها';
     if (r.includes('/merchant/profile')) return 'پروفایل پذیرنده';
     if (r.includes('/merchant/docs')) return 'مستندات API';

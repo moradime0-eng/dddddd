@@ -9,6 +9,7 @@ export interface NavItem {
 export const MERCHANT_NAV_ITEMS: NavItem[] = [
   { labelKey: 'merchant.dashboard.title', route: '/merchant/dashboard', icon: 'space_dashboard' },
   { labelKey: 'merchant.transactions.title', route: '/merchant/transactions', icon: 'payments' },
+  { labelKey: 'merchant.payment.title', route: '/merchant/payment/new', icon: 'add_card' },
   { labelKey: 'merchant.settlements.title', route: '/merchant/settlements', icon: 'account_balance' },
   { labelKey: 'merchant.profile.title', route: '/merchant/profile', icon: 'person' },
   { labelKey: 'merchant.docs.title', route: '/merchant/docs', icon: 'menu_book' },

@@ -497,6 +497,27 @@
     "docs": {
       "title": "API Documentation"
     },
+    "payment": {
+      "eyebrow": "Payment",
+      "title": "Create Payment",
+      "amount": "Amount (IRR)",
+      "amountRequired": "Amount is required.",
+      "amountMin": "Amount must be at least 1000 IRR.",
+      "callbackUrl": "Callback URL",
+      "callbackUrlRequired": "Callback URL is required.",
+      "callbackUrlInvalid": "Invalid callback URL.",
+      "description": "Description (optional)",
+      "descriptionHint": "Enter payment description",
+      "autoGateway": "Auto Gateway Selection",
+      "autoGatewayHint": "Payment gateway and terminal are automatically selected based on merchant settings.",
+      "creating": "Creating payment request...",
+      "success": "Payment request created successfully.",
+      "authority": "Payment ID",
+      "goToPayment": "Go to Payment Gateway",
+      "copyUrl": "Copy Link",
+      "newPayment": "New Payment",
+      "submit": "Create Payment Request"
+    },
     "profile": {
       "title": "Merchant Profile",
       "loading": "Loading profile...",

@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { query } from 'express-validator';
+import { query, body } from 'express-validator';
 import { asyncHandler } from '../../shared/async-handler';
 import { validateRequest } from '../../shared/validation';
 import { authGuard, merchantGuard } from '../auth/auth.middleware';
@@ -7,7 +7,10 @@ import { AuthenticatedRequest } from '../auth/auth.types';
 import { TransactionModel } from '../payment/transaction.model';
 import { SettlementBatchModel } from '../settlements/settlement-batch.model';
 import { MerchantModel } from '../merchants/merchant.model';
+import { GatewayModel, GatewayTerminalModel } from '../gateways/gateway.model';
 import { merchantService } from '../merchants/merchant.service';
+import { paymentService } from '../payment/payment.service';
+import { getConfig } from '../../platform/config/config';
 import { sendError, sendSuccess } from '../../shared/api-response';
 
 export const merchantPortalRouter = Router();
@@ -263,6 +266,93 @@ merchantPortalRouter.post(
     }
 
     return sendSuccess(res, 201, 'کلید دسترسی API ایجاد شد.', result);
+  }),
+);
+
+merchantPortalRouter.post(
+  '/payment',
+  [
+    body('amount').isNumeric().withMessage('مبلغ باید عدد باشد.'),
+    body('callbackUrl').isURL({ require_tld: false }).withMessage('آدرس callback معتبر نیست.'),
+    body('description').optional().isString(),
+    body('sandbox').optional().isBoolean(),
+  ],
+  validateRequest,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) {
+      return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    }
+
+    const merchant = await MerchantModel.findOne({ merchantId, deletedAt: { $exists: false } });
+    if (!merchant) {
+      return sendError(res, 404, 'پذیرنده یافت نشد.');
+    }
+    if (!merchant.isActive || merchant.status !== 'active') {
+      return sendError(res, 403, 'پذیرنده فعال نیست.');
+    }
+
+    const cfg = getConfig();
+    const internalCallbackUrl = `${req.protocol}://${req.get('host')}/api/v1/payment/callback`;
+
+    // Auto-select terminal (same logic as public payment)
+    const merchantRefs = [merchant.merchantId, String(merchant._id)].filter(Boolean);
+    let selectedTerminal: any = null;
+
+    // 1. defaultTerminalId
+    if (merchant.defaultTerminalId) {
+      const t = await GatewayTerminalModel.findOne({ _id: merchant.defaultTerminalId, status: 'active', deletedAt: { $exists: false } }).lean();
+      if (t) {
+        const g = await GatewayModel.findOne({ _id: t.gatewayId, status: 'online', deletedAt: { $exists: false } }).lean();
+        if (g) selectedTerminal = t;
+      }
+    }
+
+    // 2. defaultGatewayId
+    if (!selectedTerminal && merchant.defaultGatewayId) {
+      const g = await GatewayModel.findOne({ _id: merchant.defaultGatewayId, status: 'online', deletedAt: { $exists: false } }).lean();
+      if (g) {
+        const t = await GatewayTerminalModel.findOne({ gatewayId: String(g._id), status: 'active', deletedAt: { $exists: false } }).lean();
+        if (t) selectedTerminal = t;
+      }
+    }
+
+    // 3. Fallback: assigned or global gateways
+    if (!selectedTerminal) {
+      const gateways = await GatewayModel.find({
+        $or: [{ merchantAssignment: { $in: merchantRefs } }, { merchantAssignment: { $size: 0 } }],
+        status: 'online',
+        deletedAt: { $exists: false },
+      }).sort({ priority: 1 }).lean();
+
+      for (const gw of gateways) {
+        const t = await GatewayTerminalModel.findOne({ gatewayId: String(gw._id), status: 'active', deletedAt: { $exists: false } }).lean();
+        if (t) { selectedTerminal = t; break; }
+      }
+    }
+
+    if (!selectedTerminal) {
+      return sendError(res, 422, 'درگاه پرداخت پیش‌فرضی برای این پذیرنده تنظیم نشده است.');
+    }
+
+    const result = await paymentService.requestPayment({
+      merchantId: merchant.merchantId,
+      amount: Number(req.body.amount),
+      callbackUrl: internalCallbackUrl,
+      resultRedirectUrl: req.body.callbackUrl,
+      description: req.body.description,
+      terminalId: String(selectedTerminal._id),
+      sandbox: req.body.sandbox === true,
+    });
+
+    if (!result.success) {
+      return sendError(res, 422, result.message || 'خطا در ایجاد درخواست پرداخت.');
+    }
+
+    return sendSuccess(res, 201, 'درخواست پرداخت ایجاد شد.', {
+      authority: result.authority,
+      paymentUrl: result.paymentUrl,
+    });
   }),
 );
 

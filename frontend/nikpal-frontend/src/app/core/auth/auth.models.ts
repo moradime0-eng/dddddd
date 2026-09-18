@@ -4,6 +4,7 @@ export interface AuthUser {
   email: string;
   mobile: string;
   username: string;
+  merchantId?: string;
   role: string;
   status: string;
   avatar?: string;

@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
@@ -8,12 +8,23 @@ export const authGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   return auth.setupStatus().pipe(
-    map((response) => {
+    switchMap((response) => {
       if (response.data?.setupRequired) {
-        return router.createUrlTree(['/auth/initial-setup']);
+        return of(router.createUrlTree(['/auth/initial-setup']));
       }
 
-      return auth.isAuthenticated() ? true : router.createUrlTree(['/auth/login']);
+      if (!auth.isAuthenticated()) {
+        return of(router.createUrlTree(['/auth/login']));
+      }
+
+      if (auth.currentUser()) {
+        return of(true);
+      }
+
+      return auth.me().pipe(
+        map(() => true),
+        catchError(() => of(router.createUrlTree(['/auth/login']))),
+      );
     }),
     catchError(() => of(router.createUrlTree(['/auth/login']))),
   );
@@ -53,7 +64,25 @@ export const authenticatedOnlyGuard: CanActivateFn = () => {
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.isAuthenticated() ? router.createUrlTree(['/dashboard']) : true;
+  if (!auth.isAuthenticated()) return true;
+  const user = auth.currentUser();
+  return router.createUrlTree(user?.merchantId ? ['/merchant/dashboard'] : ['/dashboard']);
+};
+
+export const adminOnlyGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  if (!auth.isAuthenticated()) return router.createUrlTree(['/auth/login']);
+  return auth.currentUser()?.merchantId ? router.createUrlTree(['/merchant/dashboard']) : true;
+};
+
+export const merchantOnlyGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  if (!auth.isAuthenticated()) return router.createUrlTree(['/merchant/login']);
+  return auth.currentUser()?.merchantId ? true : router.createUrlTree(['/dashboard']);
 };
 
 export const roleGuard: CanActivateFn = () => true;

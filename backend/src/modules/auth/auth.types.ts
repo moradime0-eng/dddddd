@@ -10,6 +10,7 @@ export interface JwtPayload {
 export interface AuthenticatedUser {
   id: string;
   role: string;
+  merchantId?: string;
   permissions: string[];
 }
 

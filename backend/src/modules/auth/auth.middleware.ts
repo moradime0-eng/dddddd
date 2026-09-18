@@ -34,6 +34,7 @@ export async function authGuard(req: AuthenticatedRequest, res: Response, next: 
     req.user = {
       id: user.id,
       role: populatedRole.key || user.role.toString(),
+      merchantId: user.merchantId,
       permissions: populatedRole.permissions?.map((permission) => permission.key).filter((key): key is string => Boolean(key)) ?? [],
     };
     next();
@@ -77,5 +78,19 @@ export function permissionGuard(_permissions: string[]) {
 }
 
 export function sessionGuard(_req: AuthenticatedRequest, _res: Response, next: NextFunction): void {
+  next();
+}
+
+export function merchantGuard(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  if (!req.user) {
+    sendError(res, 401, 'احراز هویت لازم است.');
+    return;
+  }
+
+  if (!req.user.merchantId) {
+    sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+    return;
+  }
+
   next();
 }

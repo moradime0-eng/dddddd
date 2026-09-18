@@ -197,6 +197,75 @@ merchantPortalRouter.get(
   }),
 );
 
+// CSV export helpers
+function escapeCsvField(value: unknown): string {
+  if (value == null) return '';
+  const str = String(value);
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+merchantPortalRouter.get(
+  '/transactions/export',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+
+    const filters: any = { merchantId };
+    if (req.query.status) filters.status = String(req.query.status);
+    if (req.query.settlementStatus) filters.settlementStatus = String(req.query.settlementStatus);
+    if (req.query.from || req.query.to) {
+      filters.createdAt = {
+        ...(req.query.from ? { $gte: new Date(String(req.query.from)) } : {}),
+        ...(req.query.to ? { $lte: new Date(String(req.query.to)) } : {}),
+      };
+    }
+
+    const items = await TransactionModel.find(filters).sort({ createdAt: -1 }).limit(5000).lean();
+
+    const header = 'شناسه پرداخت,شماره سفارش,مبلغ (ریال),وضعیت,وضعیت تسویه,درگاه,تاریخ ایجاد,شماره مرجع,کد پیگیری\n';
+    const rows = items.map((tx) =>
+      [tx.authority, tx.merchantOrderId || tx.orderId || '', tx.amount, tx.status, tx.settlementStatus, tx.gatewayId, tx.createdAt?.toISOString() || '', tx.referenceNumber || '', tx.gatewayTrackingCode || '']
+        .map(escapeCsvField).join(',')
+    ).join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename=transactions.csv');
+    res.send('\uFEFF' + header + rows);
+  }),
+);
+
+merchantPortalRouter.get(
+  '/settlements/export',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const merchantId = req.user?.merchantId;
+    if (!merchantId) return sendError(res, 403, 'این حساب به پذیرنده‌ای مرتبط نیست.');
+
+    const filters: any = { merchantId };
+    if (req.query.status) filters.status = String(req.query.status);
+    if (req.query.dateFrom || req.query.dateTo) {
+      filters.businessDate = {
+        ...(req.query.dateFrom ? { $gte: String(req.query.dateFrom) } : {}),
+        ...(req.query.dateTo ? { $lte: String(req.query.dateTo) } : {}),
+      };
+    }
+
+    const items = await SettlementBatchModel.find(filters).sort({ createdAt: -1 }).limit(5000).lean();
+
+    const header = 'شناسه تسویه,تاریخ تسویه,مبلغ (ریال),تعداد تراکنش,وضعیت,تاریخ ایجاد,تاریخ انجام\n';
+    const rows = items.map((s) =>
+      [s._id, s.businessDate, s.amount, s.transactionCount, s.status, s.createdAt?.toISOString() || '', s.settledAt?.toISOString() || '']
+        .map(escapeCsvField).join(',')
+    ).join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename=settlements.csv');
+    res.send('\uFEFF' + header + rows);
+  }),
+);
+
 merchantPortalRouter.get(
   '/settlements/:settlementId',
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

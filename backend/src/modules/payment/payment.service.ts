@@ -164,7 +164,7 @@ export interface PaymentRequestResult {
 }
 
 export interface PublicPaymentRequestInput {
-  merchant: { _id: unknown; merchantId: string; status: string; isActive: boolean };
+  merchant: { _id: unknown; merchantId: string; status: string; isActive: boolean; defaultGatewayId?: string; defaultTerminalId?: string };
   amount: number;
   merchantOrderId: string;
   callbackUrl: string;
@@ -353,25 +353,68 @@ export class PaymentService {
     }
 
     const merchantReferences = [input.merchant.merchantId, String(input.merchant._id)].filter(Boolean);
-    const gateways = await GatewayModel.find({
-      $or: [
-        { merchantAssignment: { $in: merchantReferences } },
-        { merchantAssignment: { $size: 0 } },
-      ],
-      status: 'online',
-      deletedAt: { $exists: false },
-    }).sort({ priority: 1 }).lean();
 
     let selectedTerminal: { _id: unknown } | null = null;
-    for (const gateway of gateways) {
+
+    // 1. If merchant has a defaultTerminalId, try to use it directly
+    if (input.merchant.defaultTerminalId) {
       const terminal = await GatewayTerminalModel.findOne({
-        gatewayId: String(gateway._id),
+        _id: input.merchant.defaultTerminalId,
         status: 'active',
         deletedAt: { $exists: false },
-      }).select('_id').lean();
+      }).lean();
       if (terminal) {
-        selectedTerminal = terminal;
-        break;
+        const gateway = await GatewayModel.findOne({
+          _id: terminal.gatewayId,
+          status: 'online',
+          deletedAt: { $exists: false },
+        }).lean();
+        if (gateway) {
+          selectedTerminal = terminal;
+        }
+      }
+    }
+
+    // 2. If no terminal yet and merchant has a defaultGatewayId, find first active terminal on it
+    if (!selectedTerminal && input.merchant.defaultGatewayId) {
+      const gateway = await GatewayModel.findOne({
+        _id: input.merchant.defaultGatewayId,
+        status: 'online',
+        deletedAt: { $exists: false },
+      }).lean();
+      if (gateway) {
+        const terminal = await GatewayTerminalModel.findOne({
+          gatewayId: String(gateway._id),
+          status: 'active',
+          deletedAt: { $exists: false },
+        }).lean();
+        if (terminal) {
+          selectedTerminal = terminal;
+        }
+      }
+    }
+
+    // 3. Fallback: find gateways assigned to this merchant (or global), sorted by priority
+    if (!selectedTerminal) {
+      const gateways = await GatewayModel.find({
+        $or: [
+          { merchantAssignment: { $in: merchantReferences } },
+          { merchantAssignment: { $size: 0 } },
+        ],
+        status: 'online',
+        deletedAt: { $exists: false },
+      }).sort({ priority: 1 }).lean();
+
+      for (const gateway of gateways) {
+        const terminal = await GatewayTerminalModel.findOne({
+          gatewayId: String(gateway._id),
+          status: 'active',
+          deletedAt: { $exists: false },
+        }).lean();
+        if (terminal) {
+          selectedTerminal = terminal;
+          break;
+        }
       }
     }
 
@@ -380,8 +423,8 @@ export class PaymentService {
         success: false,
         authority: '',
         paymentUrl: '',
-        code: 'NO_AVAILABLE_GATEWAY',
-        message: 'درگاه پرداخت فعالی برای این پذیرنده وجود ندارد.',
+        code: 'NO_DEFAULT_GATEWAY',
+        message: 'درگاه پرداخت پیش‌فرضی برای این پذیرنده تنظیم نشده است.',
       };
     }
 

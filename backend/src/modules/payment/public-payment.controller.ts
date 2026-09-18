@@ -21,7 +21,7 @@ export class PublicPaymentController {
     });
 
     if (!result.success) {
-      const status = result.code === 'MERCHANT_INACTIVE' ? 403 : result.code === 'NO_AVAILABLE_GATEWAY' ? 409 : 400;
+      const status = result.code === 'MERCHANT_INACTIVE' ? 403 : result.code === 'NO_AVAILABLE_GATEWAY' || result.code === 'NO_DEFAULT_GATEWAY' ? 409 : 400;
       return sendError(res, status, result.message ?? 'خطا در ایجاد پرداخت.', { code: result.code ?? 'PAYMENT_CREATE_FAILED' });
     }
 

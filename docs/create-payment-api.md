@@ -51,7 +51,7 @@ Open `paymentUrl` in the customer's browser. NikPal redirects the customer to th
 }
 ```
 
-Common error codes: `INVALID_AMOUNT`, `INVALID_ORDER_ID`, `INVALID_CALLBACK_URL`, `MERCHANT_INACTIVE`, `NO_AVAILABLE_GATEWAY`, and `PAYMENT_CREATE_FAILED`.
+Common error codes: `INVALID_AMOUNT`, `INVALID_ORDER_ID`, `INVALID_CALLBACK_URL`, `MERCHANT_INACTIVE`, `NO_AVAILABLE_GATEWAY`, `NO_DEFAULT_GATEWAY`, and `PAYMENT_CREATE_FAILED`.
 
 ## cURL
 

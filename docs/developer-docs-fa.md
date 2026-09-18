@@ -110,6 +110,7 @@ HTTP `201`:
 - `callbackUrl` نامعتبر: HTTP `422`، کد `INVALID_CALLBACK_URL`
 - پذیرنده غیرفعال: HTTP `403`، کد `MERCHANT_INACTIVE`
 - درگاه فعال پیدا نشد: HTTP `409`، کد `NO_AVAILABLE_GATEWAY`
+- درگاه پیش‌فرض برای پذیرنده تنظیم نشده: HTTP `409`، کد `NO_DEFAULT_GATEWAY`
 - خطا در ایجاد Payment نزد Provider: HTTP `400`، کد `PAYMENT_CREATE_FAILED`
 
 قالب خطا در API فعلی:
@@ -331,6 +332,7 @@ Authorization: Bearer YOUR_API_KEY
 | `INVALID_CALLBACK_URL` | `422` | `callbackUrl` URL معتبر با پروتکل `http` یا `https` نیست. |
 | `MERCHANT_INACTIVE` | `403` | پذیرنده فعال نیست. |
 | `NO_AVAILABLE_GATEWAY` | `409` | درگاه آنلاین با Terminal فعال برای پذیرنده پیدا نشد. |
+| `NO_DEFAULT_GATEWAY` | `409` | درگاه پیش‌فرض فعالی برای پذیرنده تنظیم نشده است. |
 | `PAYMENT_CREATE_FAILED` | `400` | ایجاد پرداخت نزد Provider موفق نبوده است. |
 | `INVALID_PAYMENT_ID` | `422` | شناسه Payment برای Verify یا Status خالی است. |
 | `PAYMENT_NOT_FOUND` | `404` | Payment پیدا نشد، Payment URL وجود ندارد، یا Payment متعلق به Merchant دیگری است. |

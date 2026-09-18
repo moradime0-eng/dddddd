@@ -1,0 +1,292 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatIconModule } from '@angular/material/icon';
+import { MatDividerModule } from '@angular/material/divider';
+import { HttpClient } from '@angular/common/http';
+import { TranslatePipe } from '@ngx-translate/core';
+import { SmartDatePipe } from '../../shared/pipes/smart-date.pipe';
+
+interface MerchantProfileData {
+  _id: string;
+  merchantId: string;
+  code: string;
+  businessName: string;
+  legalName: string;
+  ownerFullName: string;
+  nationalId: string;
+  registrationNumber: string;
+  economicCode?: string;
+  contactPerson: string;
+  mobile: string;
+  email: string;
+  website?: string;
+  description?: string;
+  status: string;
+  riskLevel: string;
+  isSandboxEnabled: boolean;
+  isActive: boolean;
+  apiKey?: string;
+  apiKeyActive: boolean;
+  apiKeyCreatedAt?: string;
+  apiKeyLastUsedAt?: string;
+  apiKeyCount: number;
+  webhookCount: number;
+  tags: string[];
+  feeProfile?: string;
+  settlementProfile?: string;
+  defaultGatewayId?: string;
+  defaultTerminalId?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+@Component({
+  selector: 'app-merchant-profile',
+  standalone: true,
+  imports: [CommonModule, MatCardModule, MatChipsModule, MatIconModule, MatDividerModule, TranslatePipe, SmartDatePipe],
+  template: `
+    @if (loading()) {
+      <div class="loading-state">
+        <mat-icon class="spin">sync</mat-icon>
+        <p>{{ 'merchant.profile.loading' | translate }}</p>
+      </div>
+    } @else if (merchant(); as m) {
+      <section class="profile-page">
+        <!-- Header -->
+        <div class="profile-header">
+          <div class="avatar" [style.background]="avatarColor(m.businessName)">
+            {{ m.businessName.charAt(0).toUpperCase() }}
+          </div>
+          <div class="header-info">
+            <h1>{{ m.businessName }}</h1>
+            <p class="merchant-code">{{ m.code }}</p>
+            <div class="header-badges">
+              <span class="badge" [ngClass]="'badge-' + m.status">{{ 'merchant.status.' + m.status | translate }}</span>
+              <span class="badge badge-risk" [ngClass]="'risk-' + m.riskLevel">{{ 'merchant.risk.' + m.riskLevel | translate }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="profile-grid">
+          <!-- Business Info -->
+          <mat-card class="info-card">
+            <div class="card-header">
+              <mat-icon>business</mat-icon>
+              <h3>{{ 'merchant.profile.businessInfo' | translate }}</h3>
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <label>{{ 'merchant.profile.businessName' | translate }}</label>
+                <span>{{ m.businessName }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.legalName' | translate }}</label>
+                <span>{{ m.legalName }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.registrationNumber' | translate }}</label>
+                <span class="mono">{{ m.registrationNumber }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.economicCode' | translate }}</label>
+                <span class="mono">{{ m.economicCode || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.nationalId' | translate }}</label>
+                <span class="mono">{{ m.nationalId }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.website' | translate }}</label>
+                @if (m.website) {
+                  <a [href]="m.website" target="_blank" class="link">{{ m.website }}</a>
+                } @else {
+                  <span>—</span>
+                }
+              </div>
+              @if (m.description) {
+                <div class="info-item full-width">
+                  <label>{{ 'merchant.profile.description' | translate }}</label>
+                  <span>{{ m.description }}</span>
+                </div>
+              }
+            </div>
+          </mat-card>
+
+          <!-- Owner & Contact -->
+          <mat-card class="info-card">
+            <div class="card-header">
+              <mat-icon>person</mat-icon>
+              <h3>{{ 'merchant.profile.ownerContact' | translate }}</h3>
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <label>{{ 'merchant.profile.ownerFullName' | translate }}</label>
+                <span>{{ m.ownerFullName }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.contactPerson' | translate }}</label>
+                <span>{{ m.contactPerson }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.mobile' | translate }}</label>
+                <span class="mono ltr">{{ m.mobile }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.email' | translate }}</label>
+                <span class="ltr">{{ m.email }}</span>
+              </div>
+            </div>
+          </mat-card>
+
+          <!-- Account Status -->
+          <mat-card class="info-card">
+            <div class="card-header">
+              <mat-icon>shield</mat-icon>
+              <h3>{{ 'merchant.profile.accountStatus' | translate }}</h3>
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <label>{{ 'merchant.profile.status' | translate }}</label>
+                <span class="badge badge-sm" [ngClass]="'badge-' + m.status">{{ 'merchant.status.' + m.status | translate }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.riskLevel' | translate }}</label>
+                <span class="badge badge-sm" [ngClass]="'risk-' + m.riskLevel">{{ 'merchant.risk.' + m.riskLevel | translate }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.sandbox' | translate }}</label>
+                <span>{{ m.isSandboxEnabled ? ('common.yes' | translate) : ('common.no' | translate) }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.registeredAt' | translate }}</label>
+                <span>{{ m.createdAt | smartDate:'medium' }}</span>
+              </div>
+            </div>
+          </mat-card>
+
+          <!-- API Access -->
+          <mat-card class="info-card">
+            <div class="card-header">
+              <mat-icon>vpn_key</mat-icon>
+              <h3>{{ 'merchant.profile.apiAccess' | translate }}</h3>
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <label>{{ 'merchant.profile.apiKey' | translate }}</label>
+                <span class="mono ltr">{{ m.apiKey || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.apiKeyStatus' | translate }}</label>
+                <span class="badge badge-sm" [ngClass]="m.apiKeyActive ? 'badge-active' : 'badge-inactive'">
+                  {{ m.apiKeyActive ? ('merchant.profile.active' | translate) : ('merchant.profile.inactive' | translate) }}
+                </span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.apiKeyCreated' | translate }}</label>
+                <span>{{ m.apiKeyCreatedAt ? (m.apiKeyCreatedAt | smartDate:'medium') : '—' }}</span>
+              </div>
+              <div class="info-item">
+                <label>{{ 'merchant.profile.apiKeyLastUsed' | translate }}</label>
+                <span>{{ m.apiKeyLastUsedAt ? (m.apiKeyLastUsedAt | smartDate:'medium') : '—' }}</span>
+              </div>
+            </div>
+          </mat-card>
+
+          <!-- Tags -->
+          @if (m.tags?.length) {
+            <mat-card class="info-card full-width">
+              <div class="card-header">
+                <mat-icon>label</mat-icon>
+                <h3>{{ 'merchant.profile.tags' | translate }}</h3>
+              </div>
+              <div class="tags-list">
+                @for (tag of m.tags; track tag) {
+                  <span class="tag-chip">{{ tag }}</span>
+                }
+              </div>
+            </mat-card>
+          }
+        </div>
+      </section>
+    }
+  `,
+  styles: [`
+    :host { display: block; }
+    .loading-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 80px 0; color: #64748b; }
+    .spin { animation: spin 1.2s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .profile-page { display: flex; flex-direction: column; gap: 24px; max-width: 1100px; }
+
+    .profile-header { display: flex; align-items: center; gap: 20px; padding: 28px 32px; background: white; border-radius: 20px; border: 1px solid #e2e8f0; }
+    .avatar {
+      width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center;
+      color: white; font-weight: 900; font-size: 2rem; flex-shrink: 0;
+    }
+    .header-info h1 { margin: 0; font-size: 1.6rem; font-weight: 800; color: #0f172a; }
+    .merchant-code { margin: 4px 0 10px; color: #64748b; font-family: monospace; font-size: 0.85rem; }
+    .header-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .profile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .full-width { grid-column: 1 / -1; }
+
+    .info-card { padding: 24px; border-radius: 18px; border: 1px solid #e2e8f0; }
+    .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+    .card-header mat-icon { color: #00a86b; font-size: 22px; width: 22px; height: 22px; }
+    .card-header h3 { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
+
+    .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .info-item { display: flex; flex-direction: column; gap: 4px; }
+    .info-item.full-width { grid-column: 1 / -1; }
+    .info-item label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; }
+    .info-item span, .info-item a { font-size: 0.9rem; color: #0f172a; font-weight: 500; }
+
+    .mono { font-family: monospace; }
+    .ltr { direction: ltr; text-align: left; }
+    .link { color: #0284c7; text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+
+    .badge { display: inline-flex; padding: 4px 12px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .badge-sm { padding: 3px 10px; }
+    .badge-active { background: #dcfce7; color: #166534; }
+    .badge-inactive { background: #fee2e2; color: #991b1b; }
+    .badge-active { background: #dcfce7; color: #166534; }
+    .badge-pending, .badge-kyc_pending { background: #fef3c7; color: #92400e; }
+    .badge-suspended, .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .badge-archived { background: #e2e8f0; color: #334155; }
+    .risk-low { background: #dcfce7; color: #166534; }
+    .risk-medium { background: #fef3c7; color: #92400e; }
+    .risk-high { background: #fee2e2; color: #991b1b; }
+    .risk-critical { background: #fecaca; color: #7f1d1d; }
+
+    .tags-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag-chip { padding: 6px 14px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 0.82rem; font-weight: 500; }
+
+    @media (max-width: 768px) {
+      .profile-grid { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: 1fr; }
+      .profile-header { flex-direction: column; text-align: center; }
+    }
+  `]
+})
+export class MerchantProfile implements OnInit {
+  private readonly http = inject(HttpClient);
+  readonly merchant = signal<MerchantProfileData | null>(null);
+  readonly loading = signal(true);
+
+  ngOnInit(): void {
+    this.http.get<{ data: { merchant: MerchantProfileData } }>('/api/v1/merchant/profile').subscribe({
+      next: (res) => { this.merchant.set(res.data.merchant); this.loading.set(false); },
+      error: () => { this.loading.set(false); },
+    });
+  }
+
+  avatarColor(name: string): string {
+    const colors = ['#00a86b', '#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+  }
+}

@@ -5,6 +5,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
@@ -25,7 +26,7 @@ interface MerchantSettlementItem {
 @Component({
   selector: 'app-merchant-settlements',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe, MatCardModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatPaginatorModule, SmartCurrencyPipe, SmartDatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, MatCardModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatPaginatorModule, SmartCurrencyPipe, SmartDatePipe],
   template: `
     <div class="page-shell">
       <div class="header-row">

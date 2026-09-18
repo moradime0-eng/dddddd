@@ -178,6 +178,11 @@ export class PaymentResult implements OnInit {
   readonly queryStatus = signal('');
 
   ngOnInit(): void {
+    // Ensure currentUser is populated (page may have refreshed from bank)
+    if (!this.auth.currentUser() && this.auth.accessToken()) {
+      this.auth.me().subscribe();
+    }
+
     this.route.queryParams.subscribe((params) => {
       const authority = params['authority'];
       const status = params['status'] || '';

@@ -6,6 +6,13 @@ export interface NavItem {
   permission?: string;
 }
 
+export const MERCHANT_NAV_ITEMS: NavItem[] = [
+  { labelKey: 'merchant.dashboard.title', route: '/merchant/dashboard', icon: 'space_dashboard' },
+  { labelKey: 'merchant.transactions.title', route: '/merchant/transactions', icon: 'payments' },
+  { labelKey: 'merchant.settlements.title', route: '/merchant/settlements', icon: 'account_balance' },
+  { labelKey: 'merchant.profile.title', route: '/merchant/profile', icon: 'person' },
+];
+
 export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'navigation.dashboard', route: '/dashboard', icon: 'space_dashboard' },
   { labelKey: 'navigation.merchants', route: '/merchants', icon: 'storefront' },
@@ -29,5 +36,6 @@ export const NAV_ITEMS: NavItem[] = [
       { labelKey: 'navigation.security', route: '/support', icon: 'shield' },
       { labelKey: 'navigation.systemLogs', route: '/support', icon: 'description' }
     ]
-  }
+  },
+  { labelKey: 'navigation.docs', route: '/docs', icon: 'menu_book' }
 ];

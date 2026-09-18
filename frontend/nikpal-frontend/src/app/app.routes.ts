@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authenticatedOnlyGuard, authGuard, guestGuard, loginAvailabilityGuard, setupGuard } from './core/auth/auth.guard';
+import { adminOnlyGuard, authenticatedOnlyGuard, authGuard, guestGuard, loginAvailabilityGuard, merchantOnlyGuard, setupGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
   {
@@ -16,8 +16,27 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'merchant',
+    children: [
+      { path: 'login', canActivate: [loginAvailabilityGuard, guestGuard], loadComponent: () => import('./features/merchant/merchant-login').then((m) => m.MerchantLogin) },
+      {
+        path: '',
+        canActivate: [authGuard, merchantOnlyGuard],
+        loadComponent: () => import('./features/merchant/merchant-portal-shell').then((m) => m.MerchantPortalShell),
+        children: [
+          { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+          { path: 'dashboard', loadComponent: () => import('./features/merchant/merchant-dashboard').then((m) => m.MerchantDashboard) },
+          { path: 'transactions', loadComponent: () => import('./features/merchant/merchant-transactions').then((m) => m.MerchantTransactions) },
+          { path: 'settlements', loadComponent: () => import('./features/merchant/merchant-settlements').then((m) => m.MerchantSettlements) },
+          { path: 'profile', loadComponent: () => import('./features/merchant/merchant-profile').then((m) => m.MerchantProfile) },
+          { path: 'change-password', loadComponent: () => import('./features/merchant/merchant-change-password').then((m) => m.MerchantChangePassword) },
+        ]
+      }
+    ]
+  },
+  {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, adminOnlyGuard],
     loadComponent: () => import('./layout/app-shell/app-shell').then((m) => m.AppShell),
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -48,6 +67,10 @@ export const routes: Routes = [
   {
     path: 'payment/result',
     loadComponent: () => import('./features/payment/result/payment-result').then((m) => m.PaymentResult),
+  },
+  {
+    path: 'docs',
+    loadComponent: () => import('./features/docs/docs').then((m) => m.Docs),
   },
   { path: '**', redirectTo: '' }
 ];

@@ -510,6 +510,8 @@
       "descriptionHint": "Enter payment description",
       "autoGateway": "Auto Gateway Selection",
       "autoGatewayHint": "Payment gateway and terminal are automatically selected based on merchant settings.",
+      "internalResultLabel": "Use NikPal Result Page",
+      "internalResultHint": "After returning from bank, payment is automatically verified and displayed.",
       "creating": "Creating payment request...",
       "success": "Payment request created successfully.",
       "authority": "Payment ID",

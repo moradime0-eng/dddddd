@@ -276,6 +276,7 @@ merchantPortalRouter.post(
     body('callbackUrl').isURL({ require_tld: false }).withMessage('آدرس callback معتبر نیست.'),
     body('description').optional().isString(),
     body('sandbox').optional().isBoolean(),
+    body('resultRedirectUrl').optional().isURL({ require_tld: false }),
   ],
   validateRequest,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -291,9 +292,6 @@ merchantPortalRouter.post(
     if (!merchant.isActive || merchant.status !== 'active') {
       return sendError(res, 403, 'پذیرنده فعال نیست.');
     }
-
-    const cfg = getConfig();
-    const internalCallbackUrl = `${req.protocol}://${req.get('host')}/api/v1/payment/callback`;
 
     // Auto-select terminal (same logic as public payment)
     const merchantRefs = [merchant.merchantId, String(merchant._id)].filter(Boolean);
@@ -338,8 +336,8 @@ merchantPortalRouter.post(
     const result = await paymentService.requestPayment({
       merchantId: merchant.merchantId,
       amount: Number(req.body.amount),
-      callbackUrl: internalCallbackUrl,
-      resultRedirectUrl: req.body.callbackUrl,
+      callbackUrl: req.body.callbackUrl,
+      resultRedirectUrl: req.body.resultRedirectUrl,
       description: req.body.description,
       terminalId: String(selectedTerminal._id),
       sandbox: req.body.sandbox === true,

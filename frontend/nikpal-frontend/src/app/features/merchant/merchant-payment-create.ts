@@ -45,17 +45,28 @@ import { TranslatePipe } from '@ngx-translate/core';
               }
             </mat-form-field>
 
-            <mat-form-field appearance="outline">
-              <mat-label>{{ 'merchant.payment.callbackUrl' | translate }}</mat-label>
-              <input matInput formControlName="callbackUrl" placeholder="https://example.com/callback" />
-              <mat-icon matSuffix>link</mat-icon>
-              @if (form.get('callbackUrl')?.hasError('required') && form.get('callbackUrl')?.touched) {
-                <mat-error>{{ 'merchant.payment.callbackUrlRequired' | translate }}</mat-error>
-              }
-              @if (form.get('callbackUrl')?.hasError('pattern') && form.get('callbackUrl')?.touched) {
-                <mat-error>{{ 'merchant.payment.callbackUrlInvalid' | translate }}</mat-error>
-              }
-            </mat-form-field>
+            <div class="toggle-row">
+              <mat-icon>dns</mat-icon>
+              <div>
+                <div class="toggle-label">{{ 'merchant.payment.internalResultLabel' | translate }}</div>
+                <div class="toggle-hint">{{ 'merchant.payment.internalResultHint' | translate }}</div>
+              </div>
+              <mat-slide-toggle formControlName="useInternalResult" color="primary" style="margin-inline-start: auto;" (change)="onInternalResultToggle()"></mat-slide-toggle>
+            </div>
+
+            @if (!form.get('useInternalResult')?.value) {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'merchant.payment.callbackUrl' | translate }}</mat-label>
+                <input matInput formControlName="callbackUrl" placeholder="https://example.com/callback" />
+                <mat-icon matSuffix>link</mat-icon>
+                @if (form.get('callbackUrl')?.hasError('required') && form.get('callbackUrl')?.touched) {
+                  <mat-error>{{ 'merchant.payment.callbackUrlRequired' | translate }}</mat-error>
+                }
+                @if (form.get('callbackUrl')?.hasError('pattern') && form.get('callbackUrl')?.touched) {
+                  <mat-error>{{ 'merchant.payment.callbackUrlInvalid' | translate }}</mat-error>
+                }
+              </mat-form-field>
+            }
 
             <mat-form-field appearance="outline">
               <mat-label>{{ 'merchant.payment.description' | translate }}</mat-label>
@@ -128,8 +139,14 @@ import { TranslatePipe } from '@ngx-translate/core';
     .form-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
     .form-actions button { border-radius: 14px; min-height: 46px; }
 
-    .info-box {
-      display: flex; align-items: flex-start; gap: 12px;
+    .toggle-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; background: #f8fafc; border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .toggle-row mat-icon { color: #f59e0b; flex-shrink: 0; }
+    .toggle-label { font-size: 0.85rem; font-weight: 600; color: #334155; }
+    .toggle-hint { font-size: 0.72rem; color: #94a3b8; }
       padding: 14px 16px; border-radius: 12px;
       background: #eff6ff; border: 1px solid #bfdbfe;
     }
@@ -164,18 +181,35 @@ export class MerchantPaymentCreate {
 
   readonly form = this.fb.nonNullable.group({
     amount: [null as number | null, [Validators.required, Validators.min(1000)]],
-    callbackUrl: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/)]],
+    callbackUrl: [''],
     description: [''],
+    useInternalResult: [true],
   });
+
+  onInternalResultToggle(): void {
+    const ctrl = this.form.get('callbackUrl');
+    if (this.form.get('useInternalResult')?.value) {
+      ctrl?.clearValidators();
+      ctrl?.setValue('');
+    } else {
+      ctrl?.setValidators([Validators.required, Validators.pattern(/^https?:\/\/.+/)]);
+    }
+    ctrl?.updateValueAndValidity();
+  }
 
   submit(): void {
     if (this.form.invalid) return;
     this.loading.set(true);
-    const { amount, callbackUrl, description } = this.form.getRawValue();
+    const { amount, callbackUrl, description, useInternalResult } = this.form.getRawValue();
+    const origin = window.location.origin;
+
+    const effectiveCallbackUrl = useInternalResult ? `${origin}/api/v1/payment/callback` : callbackUrl;
+    const resultRedirectUrl = useInternalResult ? `${origin}/payment/result` : undefined;
 
     this.http.post<{ data: { authority: string; paymentUrl: string } }>('/api/v1/merchant/payment', {
       amount,
-      callbackUrl,
+      callbackUrl: effectiveCallbackUrl,
+      resultRedirectUrl,
       description: description || undefined,
     }).subscribe({
       next: (res) => {
@@ -198,7 +232,7 @@ export class MerchantPaymentCreate {
   }
 
   resetForm(): void {
-    this.form.reset();
+    this.form.reset({ amount: null, callbackUrl: '', description: '', useInternalResult: true });
     this.paymentUrl.set(null);
     this.authority.set(null);
   }

@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PaymentService, Transaction } from '../payment.service';
+import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
   selector: 'app-payment-result',
@@ -169,6 +170,7 @@ export class PaymentResult implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly paymentService = inject(PaymentService);
+  private readonly auth = inject(AuthService);
 
   readonly loading = signal(true);
   readonly error = signal('');
@@ -266,6 +268,7 @@ export class PaymentResult implements OnInit {
   }
 
   goBack(): void {
-    this.router.navigate(['/transactions']);
+    const isMerchant = !!this.auth.currentUser()?.merchantId;
+    void this.router.navigateByUrl(isMerchant ? '/merchant/transactions' : '/transactions');
   }
 }

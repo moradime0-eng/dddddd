@@ -21,6 +21,45 @@ export class MerchantsController {
     return sendSuccess(res, 200, 'اطلاعات پذیرنده دریافت شد.', { merchant: doc });
   }
 
+  async getAccount(req: Request, res: Response): Promise<Response> {
+    const account = await merchantService.getMerchantAccount(String(req.params.merchantId || req.params.id));
+    if (!account) return sendSuccess(res, 200, 'حساب پنل پذیرنده وجود ندارد.', { account: null });
+    return sendSuccess(res, 200, 'حساب پنل پذیرنده دریافت شد.', { account: { _id: account._id, merchantId: account.merchantId, username: account.username, status: account.status, lastLogin: account.lastLogin, isActive: account.status === 'active' } });
+  }
+
+  async createAccount(req: Request, res: Response): Promise<Response> {
+    const actorId = (req as any).user?.id as string | undefined;
+    if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
+    try {
+      const account = await merchantService.createMerchantAccount(String(req.params.merchantId || req.params.id), req.body, actorId);
+      return sendSuccess(res, 201, 'حساب کاربری پنل پذیرنده ایجاد شد.', { account });
+    } catch (error) {
+      return sendError(res, 409, error instanceof Error ? error.message : 'خطای ایجاد حساب پنل پذیرنده.');
+    }
+  }
+
+  async updateAccountPassword(req: Request, res: Response): Promise<Response> {
+    const actorId = (req as any).user?.id as string | undefined;
+    if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
+    try {
+      const result = await merchantService.changeMerchantAccountPassword(String(req.params.merchantId || req.params.id), req.body, actorId);
+      return sendSuccess(res, 200, 'رمز عبور حساب پنل پذیرنده تغییر کرد.', result);
+    } catch (error) {
+      return sendError(res, 409, error instanceof Error ? error.message : 'خطای تغییر رمز عبور حساب پنل پذیرنده.');
+    }
+  }
+
+  async toggleAccount(req: Request, res: Response): Promise<Response> {
+    const actorId = (req as any).user?.id as string | undefined;
+    if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
+    try {
+      const account = await merchantService.toggleMerchantAccount(String(req.params.merchantId || req.params.id), Boolean(req.body.isActive), actorId);
+      return sendSuccess(res, 200, 'وضعیت حساب پنل پذیرنده بروزرسانی شد.', { account });
+    } catch (error) {
+      return sendError(res, 409, error instanceof Error ? error.message : 'خطای تغییر وضعیت حساب پنل پذیرنده.');
+    }
+  }
+
   async create(req: Request, res: Response): Promise<Response> {
     const actorId = (req as any).user?.id as string | undefined;
     if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');

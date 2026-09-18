@@ -46,6 +46,8 @@ export const updateMerchantValidator = [
   body('description').optional().isString().trim(),
   body('riskLevel').optional().isIn(['low','medium','high','critical']),
   body('tags').optional().isArray(),
+  body('defaultGatewayId').optional({ values: 'falsy' }).isString().trim(),
+  body('defaultTerminalId').optional({ values: 'falsy' }).isString().trim(),
 ];
 
 export const statusPatchValidator = [

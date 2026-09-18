@@ -7,6 +7,7 @@ export interface UserAttrs {
   email: string;
   mobile: string;
   username: string;
+  merchantId?: string;
   passwordHash: string;
   role: Types.ObjectId;
   status: UserStatus;
@@ -37,6 +38,7 @@ const userSchema = new Schema<UserAttrs>(
     email: { type: String, required: true, trim: true, lowercase: true, unique: true },
     mobile: { type: String, required: true, trim: true, unique: true },
     username: { type: String, required: true, trim: true, lowercase: true, unique: true },
+    merchantId: { type: String, index: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: Schema.Types.ObjectId, ref: 'Role', required: true, index: true },
     status: { type: String, enum: ['active', 'inactive', 'locked', 'suspended'], default: 'active', index: true },

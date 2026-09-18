@@ -8,6 +8,10 @@ export const merchantsRouter = Router();
 
 merchantsRouter.get('/', authGuard, permissionGuard(['merchant.view']), listMerchantsValidator, validateRequest, (req: Request, res: Response) => merchantsController.list(req, res));
 merchantsRouter.get('/:id', authGuard, permissionGuard(['merchant.view']), (req: Request, res: Response) => merchantsController.get(req, res));
+merchantsRouter.get('/:merchantId/account', authGuard, permissionGuard(['merchant.view']), (req: Request, res: Response) => merchantsController.getAccount(req, res));
+merchantsRouter.post('/:merchantId/account', authGuard, permissionGuard(['merchant.update']), (req: Request, res: Response) => merchantsController.createAccount(req, res));
+merchantsRouter.patch('/:merchantId/account/password', authGuard, permissionGuard(['merchant.update']), (req: Request, res: Response) => merchantsController.updateAccountPassword(req, res));
+merchantsRouter.patch('/:merchantId/account/status', authGuard, permissionGuard(['merchant.update']), (req: Request, res: Response) => merchantsController.toggleAccount(req, res));
 merchantsRouter.post('/', authGuard, permissionGuard(['merchant.create']), createMerchantValidator, validateRequest, (req: Request, res: Response) => merchantsController.create(req, res));
 merchantsRouter.put('/:id', authGuard, permissionGuard(['merchant.update']), updateMerchantValidator, validateRequest, (req: Request, res: Response) => merchantsController.update(req, res));
 merchantsRouter.post('/:id/api-credentials', authGuard, permissionGuard(['merchant.update']), (req: Request, res: Response) => merchantsController.generateApiCredentials(req, res));

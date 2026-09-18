@@ -3,6 +3,8 @@ import { MerchantModel, MerchantDocument, MerchantStatus } from './merchant.mode
 import { getConfig } from '../../platform/config/config';
 import { auditService } from '../audit/audit.service';
 import { MerchantCounterModel } from './merchant-counter.model';
+import { RoleModel } from '../roles/role.model';
+import { UserModel } from '../users/user.model';
 import crypto from 'crypto';
 import argon2 from 'argon2';
 
@@ -50,6 +52,121 @@ export class MerchantService {
 
   async getById(id: string): Promise<MerchantDocument | null> {
     return MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
+  }
+
+  private async resolveMerchant(id: string) {
+    // Try by _id first, then fall back to merchantId (custom field)
+    let merchant = await MerchantModel.findOne({ _id: id, deletedAt: { $exists: false } });
+    if (!merchant) {
+      merchant = await MerchantModel.findOne({ merchantId: id, deletedAt: { $exists: false } });
+    }
+    return merchant;
+  }
+
+  async getMerchantAccount(id: string): Promise<any | null> {
+    const merchant = await this.resolveMerchant(id);
+    if (!merchant) return null;
+    return UserModel.findOne({ merchantId: merchant.merchantId }).populate('role').lean();
+  }
+
+  async createMerchantAccount(id: string, input: { username: string; password: string; confirmPassword: string }, actorId: string) {
+    const merchant = await this.resolveMerchant(id);
+    if (!merchant) throw new Error('پذیرنده یافت نشد.');
+    if (!input.username || input.username.trim().length < 3) throw new Error('نام کاربری باید حداقل ۳ کاراکتر باشد.');
+    if (input.password !== input.confirmPassword) throw new Error('تأیید رمز عبور مطابقت ندارد.');
+    if (input.password.length < 8) throw new Error('رمز عبور باید حداقل ۸ کاراکتر باشد.');
+
+    const normalizedUsername = input.username.trim().toLowerCase();
+    const exists = await UserModel.exists({ username: normalizedUsername });
+    if (exists) throw new Error('این نام کاربری قبلاً ثبت شده است.');
+
+    let merchantRole = await RoleModel.findOne({ key: 'merchant' });
+    if (!merchantRole) {
+      merchantRole = await RoleModel.create({
+        key: 'merchant',
+        name: 'Merchant',
+        description: 'Merchant portal account with access to own transactions and settlements.',
+        permissions: [],
+        isSystem: true,
+        isActive: true,
+      });
+    }
+
+    const user = await UserModel.create({
+      fullName: merchant.ownerFullName || merchant.businessName,
+      email: merchant.email,
+      mobile: merchant.mobile,
+      username: normalizedUsername,
+      passwordHash: await argon2.hash(input.password),
+      merchantId: merchant.merchantId,
+      role: merchantRole._id,
+      status: 'active',
+      twoFactorEnabled: false,
+      emailVerified: true,
+      mobileVerified: true,
+      failedLoginCount: 0,
+      lastLogin: undefined,
+    });
+
+    await auditService.record({
+      action: 'security_event',
+      actor: new Types.ObjectId(actorId),
+      target: merchant._id as Types.ObjectId,
+      metadata: { event: 'merchant_account_created', username: normalizedUsername },
+      success: true,
+    });
+
+    const safeUser: any = user.toObject ? user.toObject() : user;
+    delete safeUser.passwordHash;
+    delete safeUser.refreshTokenHash;
+    return safeUser;
+  }
+
+  async changeMerchantAccountPassword(id: string, input: { password: string; confirmPassword: string }, actorId: string) {
+    const merchant = await this.resolveMerchant(id);
+    if (!merchant) throw new Error('پذیرنده یافت نشد.');
+    const user = await UserModel.findOne({ merchantId: merchant.merchantId }).select('+passwordHash');
+    if (!user) throw new Error('حساب کاربری پنل پذیرنده یافت نشد.');
+    if (input.password !== input.confirmPassword) throw new Error('تأیید رمز عبور مطابقت ندارد.');
+    if (input.password.length < 8) throw new Error('رمز عبور باید حداقل ۸ کاراکتر باشد.');
+
+    user.passwordHash = await argon2.hash(input.password);
+    user.refreshTokenHash = undefined;
+    user.passwordChangedAt = new Date();
+    await user.save();
+
+    await auditService.record({
+      action: 'security_event',
+      actor: new Types.ObjectId(actorId),
+      target: user._id as Types.ObjectId,
+      metadata: { event: 'merchant_password_changed' },
+      success: true,
+    });
+
+    return { success: true };
+  }
+
+  async toggleMerchantAccount(id: string, isActive: boolean, actorId: string) {
+    const merchant = await this.resolveMerchant(id);
+    if (!merchant) throw new Error('پذیرنده یافت نشد.');
+    const user = await UserModel.findOne({ merchantId: merchant.merchantId });
+    if (!user) throw new Error('حساب کاربری پنل پذیرنده یافت نشد.');
+
+    user.status = isActive ? 'active' : 'inactive';
+    await user.save();
+
+    await auditService.record({
+      action: 'security_event',
+      actor: new Types.ObjectId(actorId),
+      target: user._id as Types.ObjectId,
+      metadata: { event: 'merchant_account_status_changed', isActive },
+      success: true,
+    });
+
+    const safeUser: any = user.toObject ? user.toObject() : user;
+    delete safeUser.passwordHash;
+    delete safeUser.refreshTokenHash;
+    return safeUser;
   }
 
   async create(data: any, actorId: string) {

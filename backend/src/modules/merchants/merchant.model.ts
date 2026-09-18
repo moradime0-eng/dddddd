@@ -46,6 +46,8 @@ export interface MerchantAttrs {
   apiKeyActive: boolean;
   feeProfile?: Types.ObjectId | string;
   settlementProfile?: Types.ObjectId | string;
+  defaultGatewayId?: string;
+  defaultTerminalId?: string;
   apiKeyCount: number;
   webhookCount: number;
   notes: MerchantNote[];
@@ -98,6 +100,8 @@ const merchantSchema = new Schema<MerchantAttrs>({
   apiKeyActive: { type: Boolean, default: false, index: true },
   feeProfile: { type: Schema.Types.ObjectId, ref: 'FeeProfile' },
   settlementProfile: { type: Schema.Types.ObjectId, ref: 'SettlementProfile' },
+  defaultGatewayId: { type: String },
+  defaultTerminalId: { type: String },
   apiKeyCount: { type: Number, default: 0 },
   webhookCount: { type: Number, default: 0 },
   notes: { type: [noteSchema], default: [] },

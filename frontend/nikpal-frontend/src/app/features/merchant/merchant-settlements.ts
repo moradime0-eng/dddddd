@@ -30,6 +30,10 @@ interface MerchantSettlementItem {
     <div class="page-shell">
       <div class="header-row">
         <h1>{{ 'merchant.settlements.title' | translate }}</h1>
+        <button mat-stroked-button (click)="exportCsv()">
+          <mat-icon>download</mat-icon>
+          {{ 'merchant.settlements.exportCsv' | translate }}
+        </button>
       </div>
 
       <div class="filters">
@@ -150,5 +154,19 @@ export class MerchantSettlements implements OnInit {
 
   ngOnInit(): void {
     this.loadSettlements();
+  }
+
+  exportCsv(): void {
+    let params = '';
+    if (this.statusFilter) params += `status=${this.statusFilter}&`;
+    if (this.dateFrom) {
+      const iso = jalaliToIso(this.dateFrom);
+      if (iso) params += `dateFrom=${iso}&`;
+    }
+    if (this.dateTo) {
+      const iso = jalaliToIso(this.dateTo);
+      if (iso) params += `dateTo=${iso}&`;
+    }
+    window.open(`/api/v1/merchant/settlements/export?${params}`, '_blank');
   }
 }

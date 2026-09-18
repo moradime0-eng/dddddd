@@ -34,6 +34,10 @@ interface MerchantTransactionItem {
     <div class="page-shell">
       <div class="header-row">
         <h1>{{ 'merchant.transactions.title' | translate }}</h1>
+        <button mat-stroked-button (click)="exportCsv()">
+          <mat-icon>download</mat-icon>
+          {{ 'merchant.transactions.exportCsv' | translate }}
+        </button>
       </div>
 
       <div class="filters">
@@ -189,5 +193,20 @@ export class MerchantTransactions implements OnInit {
 
   ngOnInit(): void {
     this.loadTransactions();
+  }
+
+  exportCsv(): void {
+    let params = '';
+    if (this.statusFilter) params += `status=${this.statusFilter}&`;
+    if (this.settlementStatusFilter) params += `settlementStatus=${this.settlementStatusFilter}&`;
+    if (this.dateFrom) {
+      const iso = jalaliToIso(this.dateFrom);
+      if (iso) params += `from=${iso}&`;
+    }
+    if (this.dateTo) {
+      const iso = jalaliToIso(this.dateTo);
+      if (iso) params += `to=${iso}&`;
+    }
+    window.open(`/api/v1/merchant/transactions/export?${params}`, '_blank');
   }
 }

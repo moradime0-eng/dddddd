@@ -481,7 +481,8 @@
       "terminal": "Terminal",
       "date": "Date",
       "referenceId": "Reference ID",
-      "noResults": "No transactions found."
+      "noResults": "No transactions found.",
+      "exportCsv": "Export CSV"
     },
     "settlements": {
       "title": "Settlements",
@@ -492,7 +493,8 @@
       "transactionCount": "Transaction Count",
       "createdAt": "Created At",
       "settledAt": "Settled At",
-      "noResults": "No settlements found."
+      "noResults": "No settlements found.",
+      "exportCsv": "Export CSV"
     },
     "docs": {
       "title": "API Documentation"
@@ -610,6 +612,11 @@
       "PREPARING": "Preparing",
       "FAILED": "Failed",
       "CANCELLED": "Cancelled"
+    },
+    "footer": {
+      "copyright": "NikPal — Merchant Portal",
+      "version": "v1.0",
+      "apiDocs": "API Docs"
     }
   },
   "gateway": {

@@ -90,6 +90,14 @@ import { LanguageSwitcher } from '../../shared/components/language-switcher/lang
         <main class="merchant-main">
           <router-outlet />
         </main>
+
+        <footer class="merchant-footer">
+          <span>{{ 'merchant.footer.copyright' | translate }}</span>
+          <span class="footer-sep">·</span>
+          <span>{{ 'merchant.footer.version' | translate }}</span>
+          <span class="footer-sep">·</span>
+          <a routerLink="/merchant/docs">{{ 'merchant.footer.apiDocs' | translate }}</a>
+        </footer>
       </mat-sidenav-content>
     </mat-sidenav-container>
   `,
@@ -147,7 +155,15 @@ import { LanguageSwitcher } from '../../shared/components/language-switcher/lang
     .user-menu-header { padding: 14px 18px 10px; }
     .user-menu-header strong { display: block; color: #0f172a; font-size: 0.9rem; }
     .user-menu-header small { color: #64748b; font-size: 0.78rem; }
-    .merchant-main { padding: 28px; }
+    .merchant-main { padding: 28px; flex: 1; }
+    .merchant-footer {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 16px 28px; font-size: 0.75rem; color: #94a3b8;
+      border-top: 1px solid #e2e8f0; background: white;
+    }
+    .merchant-footer a { color: #00a86b; text-decoration: none; font-weight: 600; }
+    .merchant-footer a:hover { text-decoration: underline; }
+    .footer-sep { color: #cbd5e1; }
   `]
 })
 export class MerchantPortalShell {

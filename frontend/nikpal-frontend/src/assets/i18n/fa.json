@@ -482,7 +482,8 @@
       "terminal": "پایانه",
       "date": "تاریخ",
       "referenceId": "شناسه مرجع",
-      "noResults": "هیچ تراکنشی یافت نشد."
+      "noResults": "هیچ تراکنشی یافت نشد.",
+      "exportCsv": "خروجی CSV"
     },
     "settlements": {
       "title": "تسویه حساب‌ها",
@@ -493,7 +494,8 @@
       "transactionCount": "تعداد تراکنش",
       "createdAt": "تاریخ ایجاد",
       "settledAt": "تاریخ انجام",
-      "noResults": "هیچ تسویه‌ای یافت نشد."
+      "noResults": "هیچ تسویه‌ای یافت نشد.",
+      "exportCsv": "خروجی CSV"
     },
     "docs": {
       "title": "مستندات API"
@@ -611,6 +613,11 @@
       "PREPARING": "در حال آماده‌سازی",
       "FAILED": "ناموفق",
       "CANCELLED": "لغو شده"
+    },
+    "footer": {
+      "copyright": "نیک‌پال — پنل پذیرنده",
+      "version": "نسخه ۱.۰",
+      "apiDocs": "مستندات API"
     }
   },
   "gateway": {

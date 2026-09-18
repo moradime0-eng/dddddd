@@ -40,6 +40,9 @@ interface MerchantProfileData {
   tags: string[];
   feeProfile?: string;
   settlementProfile?: string;
+  settlementIban?: string;
+  settlementBankName?: string;
+  settlementAccountHolder?: string;
   defaultGatewayId?: string;
   defaultTerminalId?: string;
   createdAt: string;
@@ -403,20 +406,12 @@ export class MerchantProfile implements OnInit {
     this.http.get<{ data: { merchant: MerchantProfileData } }>('/api/v1/merchant/profile').subscribe({
       next: (res) => {
         this.merchant.set(res.data.merchant);
+        this.settlementIban = res.data.merchant.settlementIban || '';
+        this.settlementBankName = res.data.merchant.settlementBankName || '';
+        this.settlementAccountHolder = res.data.merchant.settlementAccountHolder || '';
         this.loading.set(false);
-        this.loadSettlementAccount();
       },
       error: () => { this.loading.set(false); },
-    });
-  }
-
-  private loadSettlementAccount(): void {
-    this.http.get<{ data: { settlementIban: string; settlementBankName: string; settlementAccountHolder: string } }>('/api/v1/merchant/settlement-account').subscribe({
-      next: (res) => {
-        this.settlementIban = res.data.settlementIban;
-        this.settlementBankName = res.data.settlementBankName;
-        this.settlementAccountHolder = res.data.settlementAccountHolder;
-      },
     });
   }
 

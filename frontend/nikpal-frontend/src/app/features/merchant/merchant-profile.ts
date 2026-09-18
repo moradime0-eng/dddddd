@@ -232,6 +232,62 @@ interface MerchantProfileData {
             </div>
           </mat-card>
 
+          <!-- Settlement Account -->
+          <mat-card class="info-card full-width">
+            <div class="card-header">
+              <mat-icon>account_balance</mat-icon>
+              <h3>{{ 'merchant.profile.settlementAccount' | translate }}</h3>
+            </div>
+
+            @if (editingSettlement()) {
+              <div class="settlement-form">
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>{{ 'merchant.profile.iban' | translate }}</mat-label>
+                  <input matInput [(ngModel)]="settlementIban" placeholder="IR00 0000 0000 0000 0000 0000 00" dir="ltr" />
+                </mat-form-field>
+                <div class="form-row-2">
+                  <mat-form-field appearance="outline">
+                    <mat-label>{{ 'merchant.profile.bankName' | translate }}</mat-label>
+                    <input matInput [(ngModel)]="settlementBankName" />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>{{ 'merchant.profile.accountHolder' | translate }}</mat-label>
+                    <input matInput [(ngModel)]="settlementAccountHolder" />
+                  </mat-form-field>
+                </div>
+                <div class="form-actions-row">
+                  <button mat-flat-button color="primary" (click)="saveSettlementAccount()" [disabled]="savingSettlement()">
+                    {{ savingSettlement() ? ('common.saving' | translate) : ('common.save' | translate) }}
+                  </button>
+                  <button mat-stroked-button type="button" (click)="editingSettlement.set(false)">
+                    {{ 'common.cancel' | translate }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="info-grid">
+                <div class="info-item full-width">
+                  <label>{{ 'merchant.profile.iban' | translate }}</label>
+                  <span class="mono ltr">{{ settlementIban || '—' }}</span>
+                </div>
+                <div class="info-item">
+                  <label>{{ 'merchant.profile.bankName' | translate }}</label>
+                  <span>{{ settlementBankName || '—' }}</span>
+                </div>
+                <div class="info-item">
+                  <label>{{ 'merchant.profile.accountHolder' | translate }}</label>
+                  <span>{{ settlementAccountHolder || '—' }}</span>
+                </div>
+              </div>
+              <div class="api-actions">
+                <button mat-stroked-button color="primary" (click)="editingSettlement.set(true)">
+                  <mat-icon>edit</mat-icon>
+                  {{ settlementIban ? ('common.edit' | translate) : ('merchant.profile.addSettlement' | translate) }}
+                </button>
+              </div>
+            }
+          </mat-card>
+
           <!-- Tags -->
           @if (m.tags?.length) {
             <mat-card class="info-card full-width">
@@ -313,6 +369,11 @@ interface MerchantProfileData {
     .api-actions { margin-top: 16px; display: flex; gap: 12px; }
     .api-actions button { border-radius: 12px; }
 
+    .settlement-form { display: flex; flex-direction: column; gap: 12px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-actions-row { display: flex; gap: 10px; margin-top: 4px; }
+    .form-actions-row button { border-radius: 12px; }
+
     @media (max-width: 768px) {
       .profile-grid { grid-template-columns: 1fr; }
       .info-grid { grid-template-columns: 1fr; }
@@ -328,10 +389,48 @@ export class MerchantProfile implements OnInit {
   readonly newApiKey = signal<string | null>(null);
   readonly newApiSecret = signal<string | null>(null);
 
+  readonly editingSettlement = signal(false);
+  readonly savingSettlement = signal(false);
+  settlementIban = '';
+  settlementBankName = '';
+  settlementAccountHolder = '';
+
   ngOnInit(): void {
     this.http.get<{ data: { merchant: MerchantProfileData } }>('/api/v1/merchant/profile').subscribe({
-      next: (res) => { this.merchant.set(res.data.merchant); this.loading.set(false); },
+      next: (res) => {
+        this.merchant.set(res.data.merchant);
+        this.loading.set(false);
+        this.loadSettlementAccount();
+      },
       error: () => { this.loading.set(false); },
+    });
+  }
+
+  private loadSettlementAccount(): void {
+    this.http.get<{ data: { settlementIban: string; settlementBankName: string; settlementAccountHolder: string } }>('/api/v1/merchant/settlement-account').subscribe({
+      next: (res) => {
+        this.settlementIban = res.data.settlementIban;
+        this.settlementBankName = res.data.settlementBankName;
+        this.settlementAccountHolder = res.data.settlementAccountHolder;
+      },
+    });
+  }
+
+  saveSettlementAccount(): void {
+    this.savingSettlement.set(true);
+    this.http.put<{ data: { settlementIban: string; settlementBankName: string; settlementAccountHolder: string } }>('/api/v1/merchant/settlement-account', {
+      settlementIban: this.settlementIban,
+      settlementBankName: this.settlementBankName,
+      settlementAccountHolder: this.settlementAccountHolder,
+    }).subscribe({
+      next: (res) => {
+        this.settlementIban = res.data.settlementIban;
+        this.settlementBankName = res.data.settlementBankName;
+        this.settlementAccountHolder = res.data.settlementAccountHolder;
+        this.editingSettlement.set(false);
+        this.savingSettlement.set(false);
+      },
+      error: () => { this.savingSettlement.set(false); },
     });
   }
 

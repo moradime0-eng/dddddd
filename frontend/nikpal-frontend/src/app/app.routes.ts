@@ -27,6 +27,7 @@ export const routes: Routes = [
           { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
           { path: 'dashboard', loadComponent: () => import('./features/merchant/merchant-dashboard').then((m) => m.MerchantDashboard) },
           { path: 'transactions', loadComponent: () => import('./features/merchant/merchant-transactions').then((m) => m.MerchantTransactions) },
+          { path: 'transactions/:authority', loadComponent: () => import('./features/merchant/merchant-transaction-detail').then((m) => m.MerchantTransactionDetail) },
           { path: 'payment/new', loadComponent: () => import('./features/merchant/merchant-payment-create').then((m) => m.MerchantPaymentCreate) },
           { path: 'settlements', loadComponent: () => import('./features/merchant/merchant-settlements').then((m) => m.MerchantSettlements) },
           { path: 'profile', loadComponent: () => import('./features/merchant/merchant-profile').then((m) => m.MerchantProfile) },

@@ -9,7 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { HttpClient } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
-import { SmartCurrencyPipe, SmartDatePipe, SmartNumberPipe } from '../../shared/pipes/smart-date.pipe';
+import { SmartCurrencyPipe, SmartNumberPipe } from '../../shared/pipes/smart-date.pipe';
 
 interface ReportData {
   summary: { totalTransactions: number; totalAmount: number; successfulRate: number; averageAmount: number };
@@ -22,7 +22,7 @@ interface ReportData {
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatCardModule, MatIconModule, MatButtonModule, MatFormFieldModule, MatSelectModule, MatProgressSpinnerModule, TranslatePipe, SmartCurrencyPipe, SmartDatePipe, SmartNumberPipe],
+  imports: [CommonModule, FormsModule, MatCardModule, MatIconModule, MatButtonModule, MatFormFieldModule, MatSelectModule, MatProgressSpinnerModule, TranslatePipe, SmartCurrencyPipe, SmartNumberPipe],
   template: `
     @if (loading()) {
       <div class="loading-state"><mat-spinner diameter="40"></mat-spinner></div>

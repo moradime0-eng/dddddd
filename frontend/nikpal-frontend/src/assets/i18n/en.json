@@ -659,6 +659,11 @@
       "attempt": "Attempt",
       "time": "Time"
     },
+    "notifications": {
+      "title": "Notifications",
+      "empty": "No notifications",
+      "markAllRead": "Mark all read"
+    },
     "transactionDetail": {
       "title": "Transaction Details",
       "summary": "Transaction Summary",

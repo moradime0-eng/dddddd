@@ -12,6 +12,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { MERCHANT_NAV_ITEMS } from '../../core/navigation/nav-items';
 import { LanguageSwitcher } from '../../shared/components/language-switcher/language-switcher';
+import { NotificationBell } from '../../shared/components/notification-bell/notification-bell';
 
 @Component({
   selector: 'app-merchant-portal-shell',
@@ -19,7 +20,7 @@ import { LanguageSwitcher } from '../../shared/components/language-switcher/lang
   imports: [
     RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe,
     MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule,
-    MatSidenavModule, MatToolbarModule, LanguageSwitcher
+    MatSidenavModule, MatToolbarModule, LanguageSwitcher, NotificationBell
   ],
   template: `
     <mat-sidenav-container class="merchant-shell" [dir]="isRTL() ? 'rtl' : 'ltr'">
@@ -64,6 +65,7 @@ import { LanguageSwitcher } from '../../shared/components/language-switcher/lang
           </div>
           <span class="spacer"></span>
           <div class="toolbar-right">
+            <app-notification-bell></app-notification-bell>
             <app-language-switcher></app-language-switcher>
             <button mat-icon-button [matMenuTriggerFor]="userMenu" class="user-trigger">
               <div class="user-avatar">{{ userInitial() }}</div>

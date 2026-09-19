@@ -660,6 +660,11 @@
       "attempt": "تلاش",
       "time": "زمان"
     },
+    "notifications": {
+      "title": "اعلان‌ها",
+      "empty": "اعلانی وجود ندارد",
+      "markAllRead": "همه خوانده شد"
+    },
     "transactionDetail": {
       "title": "جزئیات تراکنش",
       "summary": "خلاصه تراکنش",

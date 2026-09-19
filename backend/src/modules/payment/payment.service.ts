@@ -285,6 +285,35 @@ export class PaymentService {
     }
 
     await transaction.save();
+
+    // Trigger webhooks for terminal states
+    try {
+      const { webhookService } = require('../webhooks/webhook.service');
+      const webhookEventMap: Record<string, string> = {
+        'SUCCESS': 'payment.success',
+        'VERIFIED': 'payment.success',
+        'FAILED': 'payment.failed',
+        'REQUEST_FAILED': 'payment.failed',
+        'CANCELLED': 'payment.failed',
+        'CANCELED': 'payment.failed',
+        'VERIFY_FAILED': 'payment.failed',
+        'PAYMENT_REQUESTED': 'payment.pending',
+      };
+      const webhookEvent = webhookEventMap[targetState];
+      if (webhookEvent && transaction.merchantId) {
+        webhookService.trigger(transaction.merchantId, webhookEvent as any, {
+          authority: transaction.authority,
+          amount: transaction.amount,
+          status: targetState,
+          merchantOrderId: transaction.merchantOrderId,
+          referenceNumber: transaction.referenceNumber,
+          paidAt: transaction.paidAt?.toISOString(),
+        }).catch(() => {});
+      }
+    } catch {
+      // webhook import/trigger should never block payment flow
+    }
+
     return { success: true, transaction, message: 'وضعیت تراکنش به‌روزرسانی شد.' };
   }
 

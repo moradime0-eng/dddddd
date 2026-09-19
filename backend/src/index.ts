@@ -23,6 +23,7 @@ import { publicPaymentRouter } from './modules/payment/public-payment.routes';
 import { sandboxRouter } from './modules/payment/sandbox.routes';
 import { settlementRouter } from './modules/settlements/settlement.routes';
 import { merchantPortalRouter } from './modules/merchant-portal/merchant-portal.routes';
+import { webhookRouter } from './modules/webhooks/webhook.routes';
 import { AuthError } from './modules/auth/auth.service';
 import { sendError } from './shared/api-response';
 import { cacheService } from './platform/redis/cache';
@@ -100,6 +101,7 @@ app.use('/api/gateways', gatewaysRouter);
 app.use('/api/v1/payment', paymentRouter);
 app.use('/api/v1/payments', publicPaymentRouter);
 app.use('/api/v1/merchant', merchantPortalRouter);
+app.use('/api/v1/merchant/webhooks', webhookRouter);
 app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
 

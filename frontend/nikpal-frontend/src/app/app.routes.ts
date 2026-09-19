@@ -31,6 +31,7 @@ export const routes: Routes = [
           { path: 'payment/new', loadComponent: () => import('./features/merchant/merchant-payment-create').then((m) => m.MerchantPaymentCreate) },
           { path: 'settlements', loadComponent: () => import('./features/merchant/merchant-settlements').then((m) => m.MerchantSettlements) },
           { path: 'profile', loadComponent: () => import('./features/merchant/merchant-profile').then((m) => m.MerchantProfile) },
+          { path: 'webhooks', loadComponent: () => import('./features/merchant/merchant-webhooks').then((m) => m.MerchantWebhooks) },
           { path: 'docs', loadComponent: () => import('./features/docs/docs').then((m) => m.Docs) },
           { path: 'change-password', loadComponent: () => import('./features/merchant/merchant-change-password').then((m) => m.MerchantChangePassword) },
         ]

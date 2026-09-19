@@ -194,6 +194,7 @@ export class MerchantPortalShell {
     if (r.includes('/merchant/payment')) return 'ایجاد پرداخت';
     if (r.includes('/merchant/settlements')) return 'تسویه‌ها';
     if (r.includes('/merchant/profile')) return 'پروفایل پذیرنده';
+    if (r.includes('/merchant/webhooks')) return 'وب‌هوک‌ها';
     if (r.includes('/merchant/docs')) return 'مستندات API';
     if (r.includes('/merchant/change-password')) return 'تغییر رمز عبور';
     return 'داشبورد';

@@ -29,6 +29,13 @@ import { cacheService } from './platform/redis/cache';
 import { storageProvider } from './platform/storage/storage';
 import { scheduler } from './platform/scheduler/scheduler';
 import { settlementJob, getSettlementSchedule } from './modules/settlements/settlement.job';
+import { authGuard } from './modules/auth/auth.middleware';
+import { AuthenticatedRequest } from './modules/auth/auth.types';
+import { asyncHandler } from './shared/async-handler';
+import { MerchantModel } from './modules/merchants/merchant.model';
+import { TransactionModel } from './modules/payment/transaction.model';
+import { GatewayModel } from './modules/gateways/gateway.model';
+import { sendSuccess } from './shared/api-response';
 
 const app = express();
 const cfg = getConfig();
@@ -95,6 +102,57 @@ app.use('/api/v1/payments', publicPaymentRouter);
 app.use('/api/v1/merchant', merchantPortalRouter);
 app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
+
+// Admin dashboard summary endpoint
+app.get('/api/v1/admin/dashboard', authGuard, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const [
+    totalMerchants,
+    activeMerchants,
+    todayTransactions,
+    todaySuccessful,
+    todayFailed,
+    todayAmountAgg,
+    monthAmountAgg,
+    recentTransactions,
+    recentMerchants,
+    gatewaySummary,
+  ] = await Promise.all([
+    MerchantModel.countDocuments({ deletedAt: { $exists: false } }),
+    MerchantModel.countDocuments({ deletedAt: { $exists: false }, status: 'active', isActive: true }),
+    TransactionModel.countDocuments({ createdAt: { $gte: startOfDay } }),
+    TransactionModel.countDocuments({ createdAt: { $gte: startOfDay }, status: { $in: ['SUCCESS', 'VERIFIED'] } }),
+    TransactionModel.countDocuments({ createdAt: { $gte: startOfDay }, status: { $in: ['FAILED', 'CANCELED', 'CANCELLED', 'VERIFY_FAILED', 'REQUEST_FAILED'] } }),
+    TransactionModel.aggregate([
+      { $match: { createdAt: { $gte: startOfDay }, status: { $in: ['SUCCESS', 'VERIFIED'] } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]),
+    TransactionModel.aggregate([
+      { $match: { createdAt: { $gte: startOfMonth }, status: { $in: ['SUCCESS', 'VERIFIED'] } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]),
+    TransactionModel.find().sort({ createdAt: -1 }).limit(8).lean(),
+    MerchantModel.find({ deletedAt: { $exists: false } }).sort({ createdAt: -1 }).limit(5).lean(),
+    GatewayModel.find({ deletedAt: { $exists: false } }).select('name displayName status providerCode environment').sort({ priority: 1 }).lean(),
+  ]);
+
+  return sendSuccess(res, 200, 'داشبورد ادمین دریافت شد.', {
+    merchants: { total: totalMerchants, active: activeMerchants },
+    today: {
+      transactions: todayTransactions,
+      successful: todaySuccessful,
+      failed: todayFailed,
+      amount: todayAmountAgg[0]?.total ?? 0,
+    },
+    month: { amount: monthAmountAgg[0]?.total ?? 0 },
+    recentTransactions,
+    recentMerchants,
+    gateways: gatewaySummary,
+  });
+}));
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   appLog.error(err.message, { stack: err.stack });

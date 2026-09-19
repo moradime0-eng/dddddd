@@ -154,6 +154,73 @@ app.get('/api/v1/admin/dashboard', authGuard, asyncHandler(async (req: Authentic
   });
 }));
 
+app.get('/api/v1/admin/reports', authGuard, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const period = String(req.query.period || 'month');
+  const now = new Date();
+  let dateFilter: any = {};
+
+  if (period === 'today') {
+    dateFilter = { createdAt: { $gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } };
+  } else if (period === 'week') {
+    const d = new Date(now); d.setDate(d.getDate() - 7);
+    dateFilter = { createdAt: { $gte: d } };
+  } else if (period === 'month') {
+    dateFilter = { createdAt: { $gte: new Date(now.getFullYear(), now.getMonth(), 1) } };
+  } else if (period === 'year') {
+    dateFilter = { createdAt: { $gte: new Date(now.getFullYear(), 0, 1) } };
+  }
+
+  const match = { ...dateFilter };
+
+  const [byStatus, byGateway, dailyAgg, topMerchantsAgg, totalAgg] = await Promise.all([
+    TransactionModel.aggregate([
+      { $match: match },
+      { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: '$amount' } } },
+      { $sort: { count: -1 } },
+    ]),
+    TransactionModel.aggregate([
+      { $match: match },
+      { $group: { _id: '$gatewayId', count: { $sum: 1 }, amount: { $sum: '$amount' }, successCount: { $sum: { $cond: [{ $in: ['$status', ['SUCCESS', 'VERIFIED']] }, 1, 0] } } } },
+      { $sort: { count: -1 } },
+      { $limit: 10 },
+    ]),
+    TransactionModel.aggregate([
+      { $match: match },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 }, amount: { $sum: '$amount' } } },
+      { $sort: { _id: 1 } },
+      { $limit: 30 },
+    ]),
+    TransactionModel.aggregate([
+      { $match: { ...match, status: { $in: ['SUCCESS', 'VERIFIED'] } } },
+      { $group: { _id: '$merchantId', count: { $sum: 1 }, amount: { $sum: '$amount' } } },
+      { $sort: { amount: -1 } },
+      { $limit: 10 },
+    ]),
+    TransactionModel.aggregate([
+      { $match: match },
+      { $group: { _id: null, total: { $sum: 1 }, amount: { $sum: '$amount' }, successCount: { $sum: { $cond: [{ $in: ['$status', ['SUCCESS', 'VERIFIED']] }, 1, 0] } } } },
+    ]),
+  ]);
+
+  const totalTx = totalAgg[0]?.total ?? 0;
+  const totalAmount = totalAgg[0]?.amount ?? 0;
+  const successCount = totalAgg[0]?.successCount ?? 0;
+  const successfulRate = totalTx > 0 ? (successCount / totalTx) * 100 : 0;
+  const averageAmount = totalTx > 0 ? Math.round(totalAmount / totalTx) : 0;
+
+  const topMerchantIds = topMerchantsAgg.map((m: any) => m._id);
+  const merchantDocs = await MerchantModel.find({ merchantId: { $in: topMerchantIds } }).select('merchantId businessName').lean();
+  const merchantMap = new Map(merchantDocs.map((m: any) => [m.merchantId, m.businessName]));
+
+  return sendSuccess(res, 200, 'گزارشات دریافت شد.', {
+    summary: { totalTransactions: totalTx, totalAmount, successfulRate, averageAmount },
+    byStatus: byStatus.map((s: any) => ({ status: s._id, count: s.count, amount: s.amount })),
+    byGateway: byGateway.map((g: any) => ({ gatewayId: g._id, count: g.count, amount: g.amount, successRate: g.count > 0 ? (g.successCount / g.count) * 100 : 0 })),
+    dailyTrend: dailyAgg.map((d: any) => ({ date: d._id, count: d.count, amount: d.amount })),
+    topMerchants: topMerchantsAgg.map((m: any) => ({ merchantId: m._id, businessName: merchantMap.get(m._id) || m._id, count: m.count, amount: m.amount })),
+  });
+}));
+
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   appLog.error(err.message, { stack: err.stack });
   if (err instanceof AuthError) {

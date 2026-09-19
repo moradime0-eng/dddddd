@@ -184,7 +184,7 @@ export class PaymentResult implements OnInit {
     }
 
     this.route.queryParams.subscribe((params) => {
-      const authority = params['authority'];
+      const authority = params['paymentId'] || params['authority'];
       const status = params['status'] || '';
       this.queryStatus.set(status);
 

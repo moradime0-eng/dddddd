@@ -46,14 +46,22 @@ const port = cfg.server.port;
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({ origin: cfg.server.corsOrigin, credentials: true }));
-app.use(
-  rateLimit({
-    windowMs: cfg.security.rateLimitWindowMs,
-    max: cfg.security.rateLimitMax,
-    standardHeaders: true,
-    legacyHeaders: false,
-  }),
-);
+
+// Rate limiter - exclude payment callbacks (called by banks)
+const limiter = rateLimit({
+  windowMs: cfg.security.rateLimitWindowMs,
+  max: cfg.security.rateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use((req, res, next) => {
+  // Skip rate limiting for payment callbacks (banks may retry)
+  if (req.path.startsWith('/api/v1/payment/callback') || req.path.startsWith('/api/v1/payments')) {
+    return next();
+  }
+  limiter(req, res, next);
+});
 app.use(morgan('combined'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

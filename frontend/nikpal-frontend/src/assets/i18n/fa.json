@@ -218,6 +218,26 @@
     "title": "داشبورد مدیریتی",
     "description": "نمای یکپارچه وضعیت عملیاتی نیک‌پال در حالت پیش‌نمایش"
   },
+  "reports": {
+    "title": "گزارشات و تحلیل‌ها",
+    "subtitle": "تحلیل عملکرد پرداخت‌ها، درگاه‌ها و پذیرندگان",
+    "period": "بازه زمانی",
+    "today": "امروز",
+    "thisWeek": "این هفته",
+    "thisMonth": "این ماه",
+    "thisYear": "امسال",
+    "allTime": "کل دوره",
+    "totalTransactions": "کل تراکنش‌ها",
+    "totalVolume": "حجم کل",
+    "successRate": "نرخ موفقیت",
+    "avgTransaction": "میانگین تراکنش",
+    "statusBreakdown": "تفکیک وضعیت",
+    "gatewayPerformance": "عملکرد درگاه‌ها",
+    "dailyTrend": "روند روزانه",
+    "topMerchants": "پذیرندگان برتر",
+    "transactions": "تراکنش",
+    "noData": "داده‌ای برای نمایش وجود ندارد"
+  },
   "pages": {
     "merchants": {
       "title": "مدیریت پذیرندگان",

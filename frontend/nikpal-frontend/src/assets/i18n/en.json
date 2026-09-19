@@ -217,6 +217,26 @@
     "title": "Admin Dashboard",
     "description": "Unified operational overview for NikPal in preview mode"
   },
+  "reports": {
+    "title": "Reports & Analytics",
+    "subtitle": "Analyze payment performance, gateways and merchants",
+    "period": "Time Period",
+    "today": "Today",
+    "thisWeek": "This Week",
+    "thisMonth": "This Month",
+    "thisYear": "This Year",
+    "allTime": "All Time",
+    "totalTransactions": "Total Transactions",
+    "totalVolume": "Total Volume",
+    "successRate": "Success Rate",
+    "avgTransaction": "Avg Transaction",
+    "statusBreakdown": "Status Breakdown",
+    "gatewayPerformance": "Gateway Performance",
+    "dailyTrend": "Daily Trend",
+    "topMerchants": "Top Merchants",
+    "transactions": "transactions",
+    "noData": "No data to display"
+  },
   "pages": {
     "merchants": {
       "title": "Merchant management",

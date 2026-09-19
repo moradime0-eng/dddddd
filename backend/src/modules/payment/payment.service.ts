@@ -314,6 +314,31 @@ export class PaymentService {
       // webhook import/trigger should never block payment flow
     }
 
+    // Trigger notifications for terminal states
+    try {
+      const { notificationService } = require('../notifications/notification.service');
+      const notificationMap: Record<string, { type: string; title: string; body: string }> = {
+        'SUCCESS': { type: 'payment.success', title: 'پرداخت موفق', body: `تراکنش ${transaction.authority} به مبلغ ${transaction.amount} ریال با موفقیت انجام شد.` },
+        'VERIFIED': { type: 'payment.success', title: 'پرداخت تایید شد', body: `تراکنش ${transaction.authority} به مبلغ ${transaction.amount} ریال تایید شد.` },
+        'FAILED': { type: 'payment.failed', title: 'پرداخت ناموفق', body: `تراکنش ${transaction.authority} ناموفق بود.` },
+        'REQUEST_FAILED': { type: 'payment.failed', title: 'خطای پرداخت', body: `درخواست پرداخت ${transaction.authority} با خطا مواجه شد.` },
+        'CANCELLED': { type: 'payment.failed', title: 'پرداخت لغو شد', body: `تراکنش ${transaction.authority} توسط کاربر لغو شد.` },
+        'CANCELED': { type: 'payment.failed', title: 'پرداخت لغو شد', body: `تراکنش ${transaction.authority} توسط کاربر لغو شد.` },
+      };
+      const notificationInfo = notificationMap[targetState];
+      if (notificationInfo && transaction.merchantId) {
+        notificationService.notify(
+          transaction.merchantId,
+          notificationInfo.type as any,
+          notificationInfo.title,
+          notificationInfo.body,
+          { authority: transaction.authority, amount: transaction.amount, status: targetState },
+        ).catch(() => {});
+      }
+    } catch {
+      // notification should never block payment flow
+    }
+
     return { success: true, transaction, message: 'وضعیت تراکنش به‌روزرسانی شد.' };
   }
 

@@ -41,5 +41,6 @@ export const securityLog = createCategoryLogger('security');
 export const paymentsLog = createCategoryLogger('payments');
 export const settlementLog = createCategoryLogger('settlement');
 export const webhookLog = createCategoryLogger('webhook');
+export const notificationLog = createCategoryLogger('notification');
 export const auditLog = createCategoryLogger('audit');
 export const systemLog = createCategoryLogger('system');

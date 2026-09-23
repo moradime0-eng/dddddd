@@ -89,17 +89,17 @@
     @if (activeTab() === 'configuration') {
       <div class="overview-grid">
         <mat-card class="info-card settings-card">
-          <h3><mat-icon>tune</mat-icon> تنظیمات درگاه</h3>
+          <h3><mat-icon>tune</mat-icon> {{ 'gateway.details.gatewaySettings' | translate }}</h3>
           <div class="mode-toggle-row">
             <div class="mode-info">
-              <span class="mode-label">حالت عملیاتی</span>
+              <span class="mode-label">{{ 'gateway.details.operationMode' | translate }}</span>
               <span class="mode-desc" [class.sandbox]="g.environment === 'sandbox'">
-                {{ g.environment === 'sandbox' ? 'آزمایشی (Sandbox)' : 'عملیاتی (Production)' }}
+                {{ 'gateway.environment.' + g.environment | translate }}
               </span>
             </div>
             <button mat-stroked-button (click)="toggleMode()" [color]="g.environment === 'sandbox' ? 'warn' : 'primary'">
               <mat-icon>{{ g.environment === 'sandbox' ? 'science' : 'rocket_launch' }}</mat-icon>
-              {{ g.environment === 'sandbox' ? 'تبدیل به Production' : 'تبدیل به Sandbox' }}
+              {{ (g.environment === 'sandbox' ? 'gateway.details.convertToProduction' : 'gateway.details.convertToSandbox') | translate }}
             </button>
           </div>
           <div class="test-connection-row">
@@ -109,7 +109,7 @@
               } @else {
                 <mat-icon>wifi_tethering</mat-icon>
               }
-              تست اتصال
+              {{ 'gateway.details.testConnection' | translate }}
             </button>
             @if (testResult()) {
               <div class="test-result" [class.success]="testResult()!.success" [class.failed]="!testResult()!.success">
@@ -142,8 +142,8 @@
         <mat-card class="info-card">
           <h3>{{ 'gateway.details.timestamps' | translate }}</h3>
           <div class="info-grid">
-            <div class="info-item"><label>{{ 'gateway.details.created' | translate }}</label><span>{{ g.createdAt | date:'yyyy/MM/dd HH:mm' }}</span></div>
-            <div class="info-item"><label>{{ 'gateway.details.updated' | translate }}</label><span>{{ g.updatedAt | date:'yyyy/MM/dd HH:mm' }}</span></div>
+            <div class="info-item"><label>{{ 'gateway.details.created' | translate }}</label><span>{{ g.createdAt | smartDate:'medium' }}</span></div>
+            <div class="info-item"><label>{{ 'gateway.details.updated' | translate }}</label><span>{{ g.updatedAt | smartDate:'medium' }}</span></div>
           </div>
           @if (g.notes) {
             <h3 class="mt">{{ 'gateway.details.notes' | translate }}</h3>
@@ -213,7 +213,7 @@
               <div class="info-item"><label>{{ 'gateway.health.api' | translate }}</label><health-badge [status]="h.apiStatus" [label]="'gateway.health.' + h.apiStatus | translate" /></div>
               <div class="info-item"><label>{{ 'gateway.health.verify' | translate }}</label><health-badge [status]="h.verifyStatus" [label]="'gateway.health.' + h.verifyStatus | translate" /></div>
               <div class="info-item"><label>{{ 'gateway.health.settlement' | translate }}</label><health-badge [status]="h.settlementStatus" [label]="'gateway.health.' + h.settlementStatus | translate" /></div>
-              <div class="info-item"><label>{{ 'gateway.details.lastPing' | translate }}</label><span>{{ h.lastPing | date:'HH:mm:ss' }}</span></div>
+              <div class="info-item"><label>{{ 'gateway.details.lastPing' | translate }}</label><span>{{ h.lastPing | smartDate:'HH:mm' }}</span></div>
               <div class="info-item"><label>{{ 'gateway.details.responseTime' | translate }}</label><span>{{ h.responseTime | number:'1.0-0' }}ms</span></div>
               <div class="info-item"><label>{{ 'gateway.details.uptime' | translate }}</label><span>{{ h.uptime | number:'1.1-1' }}%</span></div>
             </div>
@@ -240,7 +240,7 @@
             @for (l of logs(); track l._id) {
               <li class="log-item" [class]="'lvl--' + l.level">
                 <span class="log-level">{{ 'gateway.details.logLevel.' + l.level | translate }}</span>
-                <span class="log-time">{{ l.at | date:'HH:mm:ss' }}</span>
+                <span class="log-time">{{ l.at | smartDate:'HH:mm' }}</span>
                 <span class="log-msg">{{ l.message }}</span>
               </li>
             }
@@ -287,7 +287,7 @@
                 <span class="timeline-dot"></span>
                 <div>
                   <strong>{{ t.title }}</strong>
-                  <small>{{ t.at | date:'yyyy/MM/dd HH:mm' }} · {{ t.actor }}</small>
+                  <small>{{ t.at | smartDate:'medium' }} · {{ t.actor }}</small>
                 </div>
               </li>
             }

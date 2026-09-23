@@ -38,7 +38,7 @@
               <div><small>{{ 'gateway.health.responseTime' | translate }}</small><strong>{{ h.responseTime | number:'1.0-0' }}ms</strong></div>
               <div><small>{{ 'gateway.health.errorRate' | translate }}</small><strong>{{ h.errorRate | number:'1.1-1' }}%</strong></div>
               <div><small>{{ 'gateway.health.uptime' | translate }}</small><strong>{{ h.uptime | number:'1.1-1' }}%</strong></div>
-              <div><small>{{ 'gateway.health.lastPing' | translate }}</small><strong>{{ h.lastPing | date:'HH:mm:ss' }}</strong></div>
+              <div><small>{{ 'gateway.health.lastPing' | translate }}</small><strong>{{ h.lastPing | smartDate:'HH:mm' }}</strong></div>
             </div>
           } @else {
             <p class="loading-text">{{ 'gateway.health.checking' | translate }}</p>

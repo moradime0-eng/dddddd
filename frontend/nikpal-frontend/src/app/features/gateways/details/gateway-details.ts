@@ -33,6 +33,7 @@ import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
 import { MiniChart, ChartPoint } from '../components/mini-chart';
 import { GatewayTerminalManager } from '../terminals/gateway-terminal-manager';
 import { GatewayNotesPanel } from '../notes/gateway-notes-panel';
+import { SmartDatePipe } from '../../../shared/pipes/smart-date.pipe';
 
 type TabKey = 'overview' | 'configuration' | 'terminals' | 'routing' | 'transactions' | 'settlement' | 'health' | 'logs' | 'analytics' | 'notes' | 'audit';
 
@@ -45,7 +46,7 @@ type TabKey = 'overview' | 'configuration' | 'terminals' | 'routing' | 'transact
     MatButtonModule, MatCardModule, MatChipsModule, MatIconModule,
     MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatProgressSpinnerModule, MatDialogModule,
     GatewayStatusChip, ProviderChip, HealthBadge, GatewaySkeleton, MiniChart,
-    GatewayTerminalManager, GatewayNotesPanel
+    GatewayTerminalManager, GatewayNotesPanel, SmartDatePipe
   ],
   templateUrl: './gateway-details.html',
   styleUrl: './gateway-details.scss'
@@ -218,9 +219,7 @@ export class GatewayDetails implements OnInit, OnDestroy {
     this.api.update(g._id, { environment: newEnv } as any).subscribe({
       next: () => {
         this.snack.open(
-          newEnv === 'sandbox'
-            ? 'درگاه به حالت آزمایشی (sandbox) تغییر کرد'
-            : 'درگاه به حالت عملیاتی (production) تغییر کرد',
+          this.translate.instant(newEnv === 'sandbox' ? 'gateway.details.modeSandbox' : 'gateway.details.modeProduction'),
           '', { duration: 3000, direction: 'rtl' }
         );
         this.load();
@@ -238,7 +237,7 @@ export class GatewayDetails implements OnInit, OnDestroy {
     this.api.testConnection(g._id).subscribe({
       next: (res) => {
         this.testing.set(false);
-        this.testResult.set({ success: true, message: 'اتصال موفق.', details: res.data });
+        this.testResult.set({ success: true, message: this.translate.instant('gateway.details.connectionSuccess'), details: res.data });
       },
       error: (err) => {
         this.testing.set(false);

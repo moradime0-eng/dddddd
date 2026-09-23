@@ -15,6 +15,7 @@ import { HealthBadge } from '../components/health-badge';
 import { ProviderChip } from '../components/provider-chip';
 import { GatewaySkeleton } from '../components/gateway-skeleton';
 import { GatewayEmptyState } from '../components/gateway-empty-state';
+import { SmartDatePipe } from '../../../shared/pipes/smart-date.pipe';
 
 @Component({
   selector: 'app-gateway-health',
@@ -23,7 +24,7 @@ import { GatewayEmptyState } from '../components/gateway-empty-state';
   imports: [
     CommonModule, RouterLink, TranslatePipe,
     MatButtonModule, MatCardModule, MatIconModule, MatSnackBarModule,
-    GatewayStatusChip, HealthBadge, ProviderChip, GatewaySkeleton, GatewayEmptyState
+    GatewayStatusChip, HealthBadge, ProviderChip, GatewaySkeleton, GatewayEmptyState, SmartDatePipe
   ],
   templateUrl: './gateway-health.html',
   styleUrl: './gateway-health.scss'

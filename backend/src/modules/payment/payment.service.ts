@@ -649,6 +649,46 @@ export class PaymentService {
     });
     const isSandbox = driverContext.shouldUseSandboxFallback;
 
+    // 3.5. Enforce gateway limits
+    if (!isSandbox) {
+      // Check min/max transaction amount
+      if (gateway.minTransaction > 0 && input.amount < gateway.minTransaction) {
+        return { success: false, authority: '', paymentUrl: '', message: `مبلغ تراکنش کمتر از حداقل (${gateway.minTransaction.toLocaleString()} ریال) است.` };
+      }
+      if (gateway.maxTransaction > 0 && input.amount > gateway.maxTransaction) {
+        return { success: false, authority: '', paymentUrl: '', message: `مبلغ تراکنش بیشتر از سقف (${gateway.maxTransaction.toLocaleString()} ریال) است.` };
+      }
+
+      // Check daily limit
+      if (gateway.dailyLimit > 0) {
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const dailyResult = await TransactionModel.aggregate([
+          { $match: { gatewayId: String(gateway._id), status: { $in: ['SUCCESS', 'VERIFIED'] }, createdAt: { $gte: todayStart } } },
+          { $group: { _id: null, total: { $sum: '$amount' } } },
+        ]);
+        const dailyTotal = dailyResult[0]?.total ?? 0;
+        if (dailyTotal + input.amount > gateway.dailyLimit) {
+          return { success: false, authority: '', paymentUrl: '', message: `سقف روزانه درگاه (${gateway.dailyLimit.toLocaleString()} ریال) پر شده است.` };
+        }
+      }
+
+      // Check monthly limit
+      if (gateway.monthlyLimit > 0) {
+        const monthStart = new Date();
+        monthStart.setDate(1);
+        monthStart.setHours(0, 0, 0, 0);
+        const monthlyResult = await TransactionModel.aggregate([
+          { $match: { gatewayId: String(gateway._id), status: { $in: ['SUCCESS', 'VERIFIED'] }, createdAt: { $gte: monthStart } } },
+          { $group: { _id: null, total: { $sum: '$amount' } } },
+        ]);
+        const monthlyTotal = monthlyResult[0]?.total ?? 0;
+        if (monthlyTotal + input.amount > gateway.monthlyLimit) {
+          return { success: false, authority: '', paymentUrl: '', message: `سقف ماهانه درگاه (${gateway.monthlyLimit.toLocaleString()} ریال) پر شده است.` };
+        }
+      }
+    }
+
     // 4. Generate authority and a server-side numeric orderId (for Mellat & numeric-order providers)
     const authority = generateAuthority();
     const orderId = await generateNumericOrderId();

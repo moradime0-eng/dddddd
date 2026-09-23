@@ -8,10 +8,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SmartCurrencyPipe, SmartDatePipe, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
+import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
 interface MerchantTransactionItem {
   _id: string;
@@ -30,6 +32,7 @@ interface MerchantTransactionItem {
 @Component({
   selector: 'app-merchant-transactions',
   standalone: true,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [CommonModule, FormsModule, TranslatePipe, MatCardModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatMenuModule, MatSelectModule, MatPaginatorModule, SmartCurrencyPipe, SmartDatePipe],
   template: `
     <div class="page-shell">
@@ -62,9 +65,20 @@ interface MerchantTransactionItem {
           <mat-label>{{ 'merchant.transactions.paymentStatus' | translate }}</mat-label>
           <mat-select [(ngModel)]="statusFilter" (selectionChange)="loadTransactions()">
             <mat-option value="">{{ 'common.all' | translate }}</mat-option>
+            <mat-option value="CREATED">{{ 'merchant.transactionStatus.CREATED' | translate }}</mat-option>
+            <mat-option value="PAYMENT_REQUESTED">{{ 'merchant.transactionStatus.PAYMENT_REQUESTED' | translate }}</mat-option>
+            <mat-option value="REDIRECTED_TO_BANK">{{ 'merchant.transactionStatus.REDIRECTED_TO_BANK' | translate }}</mat-option>
+            <mat-option value="CALLBACK_RECEIVED">{{ 'merchant.transactionStatus.CALLBACK_RECEIVED' | translate }}</mat-option>
+            <mat-option value="VERIFYING">{{ 'merchant.transactionStatus.VERIFYING' | translate }}</mat-option>
             <mat-option value="SUCCESS">{{ 'merchant.transactionStatus.SUCCESS' | translate }}</mat-option>
+            <mat-option value="VERIFIED">{{ 'merchant.transactionStatus.VERIFIED' | translate }}</mat-option>
             <mat-option value="FAILED">{{ 'merchant.transactionStatus.FAILED' | translate }}</mat-option>
-            <mat-option value="PENDING">{{ 'merchant.transactionStatus.PENDING' | translate }}</mat-option>
+            <mat-option value="REQUEST_FAILED">{{ 'merchant.transactionStatus.REQUEST_FAILED' | translate }}</mat-option>
+            <mat-option value="VERIFY_FAILED">{{ 'merchant.transactionStatus.VERIFY_FAILED' | translate }}</mat-option>
+            <mat-option value="CALLBACK_FAILED">{{ 'merchant.transactionStatus.CALLBACK_FAILED' | translate }}</mat-option>
+            <mat-option value="CANCELLED">{{ 'merchant.transactionStatus.CANCELLED' | translate }}</mat-option>
+            <mat-option value="EXPIRED">{{ 'merchant.transactionStatus.EXPIRED' | translate }}</mat-option>
+            <mat-option value="UNKNOWN">{{ 'merchant.transactionStatus.UNKNOWN' | translate }}</mat-option>
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -149,8 +163,8 @@ interface MerchantTransactionItem {
     `.mono { font-family:monospace; font-size:0.82rem; direction:ltr; }`,
     `.status-badge { display:inline-flex; padding:4px 12px; border-radius:999px; font-size:0.72rem; font-weight:700; }`,
     `.status-SUCCESS, .status-SETTLED, .status-VERIFIED { background:#dcfce7; color:#166534; }`,
-    `.status-FAILED, .status-VERIFY_FAILED, .status-REQUEST_FAILED, .status-CANCELLED, .status-CANCELED, .status-UNSETTLED { background:#fee2e2; color:#991b1b; }`,
-    `.status-PENDING, .status-SETTLING, .status-CREATED, .status-PREPARING { background:#fef3c7; color:#92400e; }`,
+    `.status-FAILED, .status-VERIFY_FAILED, .status-REQUEST_FAILED, .status-CALLBACK_FAILED, .status-CANCELLED, .status-CANCELED, .status-UNSETTLED, .status-EXPIRED, .status-UNKNOWN { background:#fee2e2; color:#991b1b; }`,
+    `.status-PENDING, .status-SETTLING, .status-CREATED, .status-PREPARING, .status-PAYMENT_REQUESTED, .status-REDIRECTED_TO_BANK, .status-CALLBACK_RECEIVED, .status-VERIFYING { background:#fef3c7; color:#92400e; }`,
     `.empty-state { text-align:center; color:#94a3b8; padding:32px; }`,
     `.spin { animation: spin 1s linear infinite; }`,
     `@keyframes spin { to { transform: rotate(360deg); } }`,

@@ -8,6 +8,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -23,11 +24,13 @@ import { GatewayToolbar } from '../components/gateway-toolbar';
 import { GatewaySkeleton } from '../components/gateway-skeleton';
 import { GatewayEmptyState } from '../components/gateway-empty-state';
 import { GatewayConfirmDialog } from '../components/gateway-confirm-dialog';
+import { AppPaginatorIntl } from '../../../core/i18n/paginator-intl';
 
 @Component({
   selector: 'app-gateway-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [
     CommonModule, FormsModule, RouterLink, TranslatePipe,
     MatButtonModule, MatCardModule, MatCheckboxModule, MatIconModule, MatMenuModule,

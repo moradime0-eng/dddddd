@@ -55,11 +55,21 @@
   "payment": {
     "status": {
       "CREATED": "Created",
+      "PAYMENT_REQUESTED": "Payment Requested",
       "PENDING": "Pending",
+      "REDIRECTED_TO_BANK": "Redirected to Bank",
+      "CALLBACK_RECEIVED": "Callback Received",
+      "CALLBACK_FAILED": "Callback Failed",
+      "VERIFYING": "Verifying",
+      "VERIFIED": "Verified",
       "SUCCESS": "Success",
-      "FAILED": "Failed",
+      "REQUEST_FAILED": "Request Failed",
+      "VERIFY_FAILED": "Verify Failed",
+      "CANCELLED": "Cancelled",
       "CANCELED": "Canceled",
-      "VERIFIED": "Verified"
+      "FAILED": "Failed",
+      "EXPIRED": "Expired",
+      "UNKNOWN": "Unknown"
     },
     "create": {
       "title": "Create Payment Request",
@@ -687,14 +697,21 @@
     },
     "transactionStatus": {
       "CREATED": "Created",
+      "PAYMENT_REQUESTED": "Payment Requested",
       "PENDING": "Pending",
-      "SUCCESS": "Successful",
+      "REDIRECTED_TO_BANK": "Redirected to Bank",
+      "CALLBACK_RECEIVED": "Callback Received",
+      "CALLBACK_FAILED": "Callback Failed",
+      "VERIFYING": "Verifying",
       "VERIFIED": "Verified",
-      "FAILED": "Failed",
-      "CANCELED": "Canceled",
-      "CANCELLED": "Cancelled",
+      "SUCCESS": "Successful",
+      "REQUEST_FAILED": "Request Failed",
       "VERIFY_FAILED": "Verify Failed",
-      "REQUEST_FAILED": "Request Failed"
+      "CANCELLED": "Cancelled",
+      "CANCELED": "Canceled",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired",
+      "UNKNOWN": "Unknown"
     },
     "settlementStatus": {
       "UNSETTLED": "Unsettled",

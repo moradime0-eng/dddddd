@@ -28,7 +28,10 @@ import { AuthService } from '../../core/auth/auth.service';
 
           <mat-form-field appearance="outline">
             <mat-label>رمز عبور</mat-label>
-            <input matInput type="password" formControlName="password" autocomplete="current-password" />
+            <input matInput [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" />
+            <button mat-icon-button matSuffix type="button" (click)="showPassword.update(v => !v)" tabindex="-1">
+              <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
           </mat-form-field>
 
           @if (error()) {
@@ -64,6 +67,7 @@ export class MerchantLogin {
 
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly showPassword = signal(false);
   readonly form = this.fb.nonNullable.group({
     identifier: ['', [Validators.required, Validators.minLength(3)]],
     password: ['', [Validators.required]],

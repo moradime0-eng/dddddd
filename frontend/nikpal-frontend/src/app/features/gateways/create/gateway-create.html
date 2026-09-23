@@ -8,5 +8,5 @@
     </div>
   </header>
 
-  <gateway-form [submitLabel]="'gateway.create.submit' | translate" (saved)="onSaved($event)" />
+  <gateway-form [submitLabel]="'gateway.create.submit' | translate" [submitting]="submitting()" (saved)="onSaved($event)" />
 </section>

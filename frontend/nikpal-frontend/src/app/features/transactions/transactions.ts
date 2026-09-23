@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
@@ -18,10 +19,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { PaymentService, Transaction, GatewayWithTerminals } from '../payment/payment.service';
 import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
+import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
 @Component({
   selector: 'app-transactions',
   standalone: true,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [
     CommonModule, FormsModule, TranslatePipe,
     MatTableModule, MatPaginatorModule, MatButtonModule,
@@ -54,12 +57,9 @@ import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
     th { background: #f8fafc; font-weight: 600; color: #475569; padding: 12px 16px; text-align: right; }
     td { padding: 12px 16px; color: #1e293b; }
     .status-chip { font-size: 0.75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; white-space: nowrap; }
-    .status-CREATED { background: #e0e0e0; color: #424242; }
-    .status-PENDING { background: #fff3e0; color: #e65100; }
-    .status-SUCCESS { background: #e8f5e9; color: #2e7d32; }
-    .status-FAILED { background: #ffebee; color: #c62828; }
-    .status-CANCELED { background: #f3e5f5; color: #6a1b9a; }
-    .status-VERIFIED { background: #e3f2fd; color: #1565c0; }
+    .status-SUCCESS, .status-VERIFIED { background: #dcfce7; color: #166534; }
+    .status-FAILED, .status-REQUEST_FAILED, .status-VERIFY_FAILED, .status-CALLBACK_FAILED, .status-CANCELLED, .status-CANCELED, .status-EXPIRED, .status-UNKNOWN { background: #fee2e2; color: #991b1b; }
+    .status-CREATED, .status-PENDING, .status-PAYMENT_REQUESTED, .status-REDIRECTED_TO_BANK, .status-CALLBACK_RECEIVED, .status-VERIFYING { background: #fef3c7; color: #92400e; }
     .amount-cell { font-weight: 600; font-family: monospace; }
     .authority-cell { font-family: monospace; font-size: 0.85rem; }
     .actions-cell { white-space: nowrap; }
@@ -171,11 +171,18 @@ import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
         <mat-select [(ngModel)]="filterStatus" (selectionChange)="applyFilters()">
           <mat-option value="">{{ 'payment.list.allStatuses' | translate }}</mat-option>
           <mat-option value="CREATED">{{ 'payment.status.CREATED' | translate }}</mat-option>
-          <mat-option value="PENDING">{{ 'payment.status.PENDING' | translate }}</mat-option>
-          <mat-option value="SUCCESS">{{ 'payment.status.SUCCESS' | translate }}</mat-option>
-          <mat-option value="FAILED">{{ 'payment.status.FAILED' | translate }}</mat-option>
-          <mat-option value="CANCELED">{{ 'payment.status.CANCELED' | translate }}</mat-option>
+          <mat-option value="PAYMENT_REQUESTED">{{ 'payment.status.PAYMENT_REQUESTED' | translate }}</mat-option>
+          <mat-option value="REDIRECTED_TO_BANK">{{ 'payment.status.REDIRECTED_TO_BANK' | translate }}</mat-option>
+          <mat-option value="CALLBACK_RECEIVED">{{ 'payment.status.CALLBACK_RECEIVED' | translate }}</mat-option>
+          <mat-option value="VERIFYING">{{ 'payment.status.VERIFYING' | translate }}</mat-option>
           <mat-option value="VERIFIED">{{ 'payment.status.VERIFIED' | translate }}</mat-option>
+          <mat-option value="SUCCESS">{{ 'payment.status.SUCCESS' | translate }}</mat-option>
+          <mat-option value="REQUEST_FAILED">{{ 'payment.status.REQUEST_FAILED' | translate }}</mat-option>
+          <mat-option value="VERIFY_FAILED">{{ 'payment.status.VERIFY_FAILED' | translate }}</mat-option>
+          <mat-option value="CALLBACK_FAILED">{{ 'payment.status.CALLBACK_FAILED' | translate }}</mat-option>
+          <mat-option value="CANCELLED">{{ 'payment.status.CANCELLED' | translate }}</mat-option>
+          <mat-option value="EXPIRED">{{ 'payment.status.EXPIRED' | translate }}</mat-option>
+          <mat-option value="UNKNOWN">{{ 'payment.status.UNKNOWN' | translate }}</mat-option>
         </mat-select>
       </mat-form-field>
 

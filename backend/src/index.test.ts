@@ -2,6 +2,16 @@ import request from 'supertest';
 import { app } from './index';
 import { bootstrapService } from './modules/auth/bootstrap.service';
 import { paymentService } from './modules/payment/payment.service';
+import { tokenService } from './modules/auth/token.service';
+import { UserModel } from './modules/users/user.model';
+
+jest.mock('./modules/users/user.model', () => ({
+  UserModel: {
+    findById: jest.fn(),
+    exists: jest.fn(),
+    findOne: jest.fn(),
+  },
+}));
 
 describe('NikPal backend API', () => {
   it('returns ok for health check', async () => {
@@ -41,6 +51,17 @@ describe('NikPal backend API', () => {
   });
 
   it('covers the payment lifecycle HTTP contract and retained provider diagnostics', async () => {
+    // Mock auth for authenticated endpoints
+    jest.spyOn(tokenService, 'verifyAccessToken').mockReturnValue({ sub: 'admin-user-1', role: 'admin' } as any);
+    (UserModel.findById as jest.Mock).mockReturnValue({
+      populate: jest.fn().mockReturnThis(),
+      _id: 'admin-user-1',
+      id: 'admin-user-1',
+      status: 'active',
+      merchantId: undefined,
+      role: { key: 'admin', permissions: [{ key: 'payment.create' }, { key: 'payment.view' }] },
+    });
+
     const transaction = {
       _id: 'tx-phase-8',
       authority: 'AUTH-PHASE-8',
@@ -83,7 +104,9 @@ describe('NikPal backend API', () => {
     const eventsSpy = jest.spyOn(paymentService, 'listPaymentEventsByTransactionId').mockResolvedValue([event]);
 
     try {
-      const created = await request(app).post('/api/v1/payment/request').send({
+      const created = await request(app).post('/api/v1/payment/request')
+        .set('Authorization', 'Bearer valid-admin-token')
+        .send({
         merchantId: 'merchant-1', amount: 1000, callbackUrl: transaction.callbackUrl, idempotencyKey: 'phase-8-key',
       });
       expect(created.status).toBe(201);
@@ -91,9 +114,13 @@ describe('NikPal backend API', () => {
 
       const callback = await request(app).get('/api/v1/payment/callback').query({ Authority: transaction.authority, Status: 'OK' });
       const duplicate = await request(app).get('/api/v1/payment/callback').query({ Authority: transaction.authority, Status: 'OK' });
-      const verified = await request(app).post('/api/v1/payment/verify').send({ authority: transaction.authority });
-      const details = await request(app).get(`/api/v1/payment/transactions/${transaction.authority}`);
-      const events = await request(app).get(`/api/v1/payment/events/${transaction._id}`);
+      const verified = await request(app).post('/api/v1/payment/verify')
+        .set('Authorization', 'Bearer valid-admin-token')
+        .send({ authority: transaction.authority });
+      const details = await request(app).get(`/api/v1/payment/transactions/${transaction.authority}`)
+        .set('Authorization', 'Bearer valid-admin-token');
+      const events = await request(app).get(`/api/v1/payment/events/${transaction._id}`)
+        .set('Authorization', 'Bearer valid-admin-token');
 
       expect(callback.status).toBe(200);
       expect(duplicate.status).toBe(400);

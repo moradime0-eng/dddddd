@@ -56,11 +56,21 @@
   "payment": {
     "status": {
       "CREATED": "ایجاد شده",
+      "PAYMENT_REQUESTED": "در انتظار پرداخت",
       "PENDING": "در انتظار",
+      "REDIRECTED_TO_BANK": "هدایت به بانک",
+      "CALLBACK_RECEIVED": "بازگشت از بانک",
+      "CALLBACK_FAILED": "خطای بازگشت",
+      "VERIFYING": "در حال تایید",
+      "VERIFIED": "تایید شده",
       "SUCCESS": "موفق",
-      "FAILED": "ناموفق",
+      "REQUEST_FAILED": "خطای درخواست",
+      "VERIFY_FAILED": "خطای تایید",
+      "CANCELLED": "لغو شده",
       "CANCELED": "لغو شده",
-      "VERIFIED": "تایید شده"
+      "FAILED": "ناموفق",
+      "EXPIRED": "منقضی شده",
+      "UNKNOWN": "نامشخص"
     },
     "create": {
       "title": "ایجاد درخواست پرداخت",
@@ -688,14 +698,21 @@
     },
     "transactionStatus": {
       "CREATED": "ایجاد شده",
+      "PAYMENT_REQUESTED": "در انتظار پرداخت",
       "PENDING": "در انتظار",
-      "SUCCESS": "موفق",
+      "REDIRECTED_TO_BANK": "هدایت به بانک",
+      "CALLBACK_RECEIVED": "بازگشت از بانک",
+      "CALLBACK_FAILED": "خطای بازگشت",
+      "VERIFYING": "در حال تایید",
       "VERIFIED": "تایید شده",
-      "FAILED": "ناموفق",
-      "CANCELED": "لغو شده",
-      "CANCELLED": "لغو شده",
+      "SUCCESS": "موفق",
+      "REQUEST_FAILED": "خطای درخواست",
       "VERIFY_FAILED": "خطای تایید",
-      "REQUEST_FAILED": "خطای درخواست"
+      "CANCELLED": "لغو شده",
+      "CANCELED": "لغو شده",
+      "FAILED": "ناموفق",
+      "EXPIRED": "منقضی شده",
+      "UNKNOWN": "نامشخص"
     },
     "settlementStatus": {
       "UNSETTLED": "تسویه‌نشده",

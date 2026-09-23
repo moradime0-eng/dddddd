@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,13 +24,19 @@ export class GatewayCreate {
   private readonly snack = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
 
+  readonly submitting = signal(false);
+
   onSaved(value: GatewayFormValue): void {
+    this.submitting.set(true);
     this.api.create(value).subscribe({
       next: (res) => {
         this.snack.open(this.translate.instant('gateway.create.created'), '', { duration: 2500 });
         this.router.navigate(['/gateways', res.data.gateway._id]);
       },
-      error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
+      error: (err) => {
+        this.submitting.set(false);
+        this.snack.open(this.api.serverError(err), '', { duration: 3000 });
+      }
     });
   }
 }

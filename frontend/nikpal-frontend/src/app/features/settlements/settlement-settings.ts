@@ -7,6 +7,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -26,7 +27,7 @@ interface Settings {
   imports: [
     CommonModule, FormsModule, MatButtonModule, MatCardModule,
     MatDividerModule, MatIconModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule, MatSlideToggleModule,
+    MatInputModule, MatProgressSpinnerModule, MatSelectModule, MatSlideToggleModule,
     MatSnackBarModule, TranslatePipe,
   ],
   styles: [`
@@ -58,6 +59,8 @@ interface Settings {
     .toggle-label { font-size: 0.9rem; color: #334155; font-weight: 500; }
     .toggle-hint { font-size: 0.75rem; color: #94a3b8; }
     .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+    .actions button { display: flex; align-items: center; gap: 8px; }
+    mat-spinner { display: inline-block; }
   `],
   template: `
     <div class="section">
@@ -100,7 +103,8 @@ interface Settings {
       </div>
 
       <div class="actions">
-        <button mat-flat-button color="primary" (click)="save()" [disabled]="saving()">
+        <button mat-flat-button color="primary" (click)="save()" [disabled]="saving() || loading()">
+          @if (saving()) { <mat-spinner diameter="20"></mat-spinner> }
           {{ 'common.save' | translate }}
         </button>
       </div>
@@ -116,18 +120,25 @@ export class SettlementSettings implements OnInit {
   timeZone = 'Asia/Tehran';
   settlementEnabled = true;
   saving = signal(false);
+  loading = signal(true);
 
   ngOnInit(): void {
     this.loadSettings();
   }
 
   loadSettings(): void {
+    this.loading.set(true);
     this.http.get<{ data: { settings: Settings } }>('/api/settings').subscribe({
       next: (res) => {
         const s = res.data.settings;
         this.settlementHour = s.settlementHour || '02:00';
         this.timeZone = s.timeZone || 'Asia/Tehran';
         this.settlementEnabled = s.settlementEnabled !== false;
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.snack.open(this.translate.instant('settings.loadError'), '', { duration: 4000, direction: 'rtl' });
       },
     });
   }

@@ -9,6 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatStepperModule } from '@angular/material/stepper';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -31,7 +32,7 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
   imports: [
     CommonModule, FormsModule, ReactiveFormsModule, TranslatePipe,
     MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatSelectModule, MatStepperModule, MatChipsModule, MatSnackBarModule
+    MatInputModule, MatSelectModule, MatStepperModule, MatChipsModule, MatProgressSpinnerModule, MatSnackBarModule
   ],
   template: `
     <mat-card class="wiz-card">
@@ -83,6 +84,7 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
                 <mat-option value="production">{{ 'gateway.environment.production' | translate }}</mat-option>
                 <mat-option value="sandbox">{{ 'gateway.environment.sandbox' | translate }}</mat-option>
               </mat-select>
+              <mat-error>محیط اجرا الزامی است</mat-error>
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'gateway.create.status' | translate }}</mat-label>
@@ -92,10 +94,19 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
                 <mat-option value="maintenance">{{ 'gateway.status.maintenance' | translate }}</mat-option>
                 <mat-option value="degraded">{{ 'gateway.status.degraded' | translate }}</mat-option>
               </mat-select>
+              <mat-error>وضعیت الزامی است</mat-error>
             </mat-form-field>
             <div class="row-2">
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.priority' | translate }}</mat-label><input matInput type="number" formControlName="priority" /></mat-form-field>
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.weight' | translate }}</mat-label><input matInput type="number" formControlName="weight" /></mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.priority' | translate }}</mat-label>
+                <input matInput type="number" formControlName="priority" />
+                <mat-error>اولویت الزامی است</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.weight' | translate }}</mat-label>
+                <input matInput type="number" formControlName="weight" />
+                <mat-error>وزن الزامی است</mat-error>
+              </mat-form-field>
             </div>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'gateway.create.routingStrategy' | translate }}</mat-label>
@@ -107,6 +118,7 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
                 <mat-option value="least_loaded">{{ 'gateway.routing.strategy.least_loaded' | translate }}</mat-option>
                 <mat-option value="failover">{{ 'gateway.routing.strategy.failover' | translate }}</mat-option>
               </mat-select>
+              <mat-error>استراتیژی مسیریابی الزامی است</mat-error>
             </mat-form-field>
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>{{ 'common.back' | translate }}</button>
@@ -123,12 +135,14 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
               <mat-select formControlName="supportedMethods" multiple>
                 @for (m of allMethods; track m) { <mat-option [value]="m">{{ 'gateway.method.' + m | translate }}</mat-option> }
               </mat-select>
+              <mat-error>حداقل یک روش پرداخت انتخاب کنید</mat-error>
             </mat-form-field>
             <mat-form-field appearance="outline" class="full">
               <mat-label>{{ 'gateway.create.currencies' | translate }}</mat-label>
               <mat-select formControlName="supportedCurrencies" multiple>
                 @for (c of currencies; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
               </mat-select>
+              <mat-error>حداقل یک ارز انتخاب کنید</mat-error>
             </mat-form-field>
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>{{ 'common.back' | translate }}</button>
@@ -140,20 +154,58 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
         <!-- Step 4: Endpoints & Limits -->
         <mat-step [stepControl]="configForm" [label]="'gateway.create.stepConfig' | translate">
           <form [formGroup]="configForm" class="step-form">
-            <mat-form-field appearance="outline" class="full"><mat-label>{{ 'gateway.create.apiEndpoint' | translate }}</mat-label><input matInput dir="ltr" formControlName="apiEndpoint" /></mat-form-field>
-            <mat-form-field appearance="outline" class="full"><mat-label>{{ 'gateway.create.verifyEndpoint' | translate }}</mat-label><input matInput dir="ltr" formControlName="verifyEndpoint" /></mat-form-field>
-            <mat-form-field appearance="outline" class="full"><mat-label>{{ 'gateway.create.refundEndpoint' | translate }}</mat-label><input matInput dir="ltr" formControlName="refundEndpoint" /></mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>{{ 'gateway.create.apiEndpoint' | translate }}</mat-label>
+              <input matInput dir="ltr" formControlName="apiEndpoint" />
+              <mat-error>آدرس API الزامی است</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>{{ 'gateway.create.verifyEndpoint' | translate }}</mat-label>
+              <input matInput dir="ltr" formControlName="verifyEndpoint" />
+              <mat-error>آدرس تأیید الزامی است</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>{{ 'gateway.create.refundEndpoint' | translate }}</mat-label>
+              <input matInput dir="ltr" formControlName="refundEndpoint" />
+              <mat-error>آدرس بازپرداخت الزامی است</mat-error>
+            </mat-form-field>
             <div class="row-2">
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.timeout' | translate }}</mat-label><input matInput type="number" formControlName="timeout" /></mat-form-field>
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.settlementDelay' | translate }}</mat-label><input matInput type="number" formControlName="settlementDelay" /></mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.timeout' | translate }}</mat-label>
+                <input matInput type="number" formControlName="timeout" />
+                <mat-hint>میلی‌ثانیه</mat-hint>
+                <mat-error>مهلت زمانی الزامی است</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.settlementDelay' | translate }}</mat-label>
+                <input matInput type="number" formControlName="settlementDelay" />
+                <mat-hint>ساعت</mat-hint>
+                <mat-error>تأخیر تسویه الزامی است</mat-error>
+              </mat-form-field>
             </div>
             <div class="row-2">
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.dailyLimit' | translate }}</mat-label><input matInput type="number" formControlName="dailyLimit" /></mat-form-field>
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.monthlyLimit' | translate }}</mat-label><input matInput type="number" formControlName="monthlyLimit" /></mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.dailyLimit' | translate }}</mat-label>
+                <input matInput type="number" formControlName="dailyLimit" />
+                <mat-error>سقف روزانه الزامی است</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.monthlyLimit' | translate }}</mat-label>
+                <input matInput type="number" formControlName="monthlyLimit" />
+                <mat-error>سقف ماهانه الزامی است</mat-error>
+              </mat-form-field>
             </div>
             <div class="row-2">
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.maxTransaction' | translate }}</mat-label><input matInput type="number" formControlName="maxTransaction" /></mat-form-field>
-              <mat-form-field appearance="outline"><mat-label>{{ 'gateway.create.minTransaction' | translate }}</mat-label><input matInput type="number" formControlName="minTransaction" /></mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.maxTransaction' | translate }}</mat-label>
+                <input matInput type="number" formControlName="maxTransaction" />
+                <mat-error>حداکثر مبلغ الزامی است</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'gateway.create.minTransaction' | translate }}</mat-label>
+                <input matInput type="number" formControlName="minTransaction" />
+                <mat-error>حداقل مبلغ الزامی است</mat-error>
+              </mat-form-field>
             </div>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'gateway.create.feeModel' | translate }}</mat-label>
@@ -163,6 +215,7 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
                 <mat-option value="percent_plus_flat">{{ 'gateway.fee.percent_plus_flat' | translate }}</mat-option>
                 <mat-option value="tiered">{{ 'gateway.fee.tiered' | translate }}</mat-option>
               </mat-select>
+              <mat-error>مدل کارمزد الزامی است</mat-error>
             </mat-form-field>
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>{{ 'common.back' | translate }}</button>
@@ -174,12 +227,26 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
         <!-- Step 5: Accounts & Review -->
         <mat-step [stepControl]="accountsForm" [label]="'gateway.create.stepAccounts' | translate">
           <form [formGroup]="accountsForm" class="step-form">
-            <mat-form-field appearance="outline" class="full"><mat-label>{{ 'gateway.create.settlementAccount' | translate }}</mat-label><input matInput dir="ltr" formControlName="settlementAccount" /></mat-form-field>
-            <mat-form-field appearance="outline" class="full"><mat-label>{{ 'gateway.create.merchantAccount' | translate }}</mat-label><input matInput dir="ltr" formControlName="merchantAccount" /></mat-form-field>
-            <mat-form-field appearance="outline" class="full"><mat-label>{{ 'gateway.create.notes' | translate }}</mat-label><textarea matInput rows="2" formControlName="notes"></textarea></mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>{{ 'gateway.create.settlementAccount' | translate }}</mat-label>
+              <input matInput dir="ltr" formControlName="settlementAccount" />
+              <mat-error>حساب تسویه الزامی است</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>{{ 'gateway.create.merchantAccount' | translate }}</mat-label>
+              <input matInput dir="ltr" formControlName="merchantAccount" />
+              <mat-error>حساب پذیرنده الزامی است</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>{{ 'gateway.create.notes' | translate }}</mat-label>
+              <textarea matInput rows="2" formControlName="notes"></textarea>
+            </mat-form-field>
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>{{ 'common.back' | translate }}</button>
-              <button mat-flat-button color="primary" (click)="submit()">{{ submitLabel | translate }}</button>
+              <button mat-flat-button color="primary" (click)="submit()" [disabled]="submitting">
+                @if (submitting) { <mat-spinner diameter="20"></mat-spinner> }
+                {{ submitLabel | translate }}
+              </button>
             </div>
           </form>
         </mat-step>
@@ -193,11 +260,14 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .full { width: 100%; }
     .step-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+    .step-actions button { display: flex; align-items: center; gap: 8px; }
+    mat-spinner { display: inline-block; }
     @media (max-width: 600px) { .row-2 { grid-template-columns: 1fr; } }
   `]
 })
 export class GatewayForm {
   @Input() submitLabel = 'common.save';
+  @Input() submitting = false;
   @Input() set initial(g: GatewayDto | null) {
     if (g) {
       this.identityForm.patchValue({ name: g.name, displayName: g.displayName, providerCode: g.providerCode, type: g.type });

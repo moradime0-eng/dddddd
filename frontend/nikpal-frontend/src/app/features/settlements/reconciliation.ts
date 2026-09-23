@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
@@ -15,10 +16,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PaymentService } from '../payment/payment.service';
 import { SettlementBatch, SettlementService } from './settlement.service';
 import { ReconciliationDetail } from './reconciliation-detail';
+import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
 @Component({
   selector: 'app-settlement-reconciliation',
   standalone: true,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [
     CommonModule, FormsModule, TranslatePipe, MatTableModule, MatPaginatorModule,
     MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule,

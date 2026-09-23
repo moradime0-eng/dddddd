@@ -9,9 +9,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SmartCurrencyPipe, SmartDatePipe, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
+import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
 interface MerchantSettlementItem {
   _id: string;
@@ -27,6 +29,7 @@ interface MerchantSettlementItem {
 @Component({
   selector: 'app-merchant-settlements',
   standalone: true,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [CommonModule, FormsModule, TranslatePipe, MatCardModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatSelectModule, MatPaginatorModule, SmartCurrencyPipe, SmartDatePipe],
   template: `
     <div class="page-shell">

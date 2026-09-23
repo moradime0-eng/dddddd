@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
@@ -21,10 +22,12 @@ import { PaymentService } from '../payment/payment.service';
 import { ConfirmDialog } from './confirm-dialog';
 import { FailDialog } from './fail-dialog';
 import { DetailDrawer } from './detail-drawer';
+import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
 @Component({
   selector: 'app-settlements',
   standalone: true,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [
     CommonModule, FormsModule, TranslatePipe,
     MatTableModule, MatPaginatorModule, MatButtonModule,

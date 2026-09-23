@@ -7,6 +7,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -14,6 +15,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, takeUntil, finalize } from 'rxjs';
 
 import { MerchantApiService, MerchantDto } from '../merchant-api.service';
+import { SmartDatePipe } from '../../../shared/pipes/smart-date.pipe';
+import { AppPaginatorIntl } from '../../../core/i18n/paginator-intl';
 import { MerchantStatCard } from '../components/merchant-stat-card';
 import { MerchantStatusChip } from '../components/merchant-status-chip';
 import { MerchantRiskChip } from '../components/merchant-risk-chip';
@@ -26,12 +29,14 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
   selector: 'app-merchant-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [
     CommonModule, FormsModule, RouterLink, TranslatePipe,
     MatButtonModule, MatCardModule, MatIconModule, MatMenuModule,
     MatPaginatorModule, MatSnackBarModule, MatTooltipModule, MatDialogModule,
     MerchantStatCard, MerchantStatusChip, MerchantRiskChip,
-    MerchantToolbar, MerchantEmptyState, MerchantSkeleton
+    MerchantToolbar, MerchantEmptyState, MerchantSkeleton,
+    SmartDatePipe
   ],
   template: `
     <section class="page">
@@ -135,12 +140,13 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
                 <td>
                   <merchant-risk-chip [level]="m.riskLevel" [label]="riskLabel(m.riskLevel)" />
                 </td>
-                <td class="cell-date">{{ m.createdAt | date:'yyyy/MM/dd' }}</td>
+                <td class="cell-date">{{ m.createdAt | smartDate:'yyyy/MM/dd' }}</td>
                 <td (click)="$event.stopPropagation()">
                   <button mat-icon-button [matMenuTriggerFor]="rowMenu" [attr.aria-label]="'common.actions' | translate">
                     <mat-icon>more_vert</mat-icon>
                   </button>
                   <mat-menu #rowMenu="matMenu">
+
                     <button mat-menu-item [routerLink]="['/merchants', m._id]">
                       <mat-icon>visibility</mat-icon> {{ 'merchant.list.view' | translate }}
                     </button>
@@ -201,7 +207,7 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
           </div>
           <div class="mob-card__footer">
             <mat-icon>calendar_today</mat-icon>
-            <span>{{ m.createdAt | date:'yyyy/MM/dd' }}</span>
+            <span>{{ m.createdAt | smartDate:'yyyy/MM/dd' }}</span>
           </div>
         </mat-card>
       </div>

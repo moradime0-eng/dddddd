@@ -49,6 +49,108 @@ html[dir='rtl'] body {
   text-align: right;
 }
 
+/* Force Persian font on Material buttons and form fields */
+.mat-mdc-button,
+.mat-mdc-raised-button,
+.mat-mdc-flat-button,
+.mat-mdc-stroked-button,
+.mat-mdc-icon-button,
+.mat-mdc-fab,
+.mat-mdc-mini-fab,
+.mat-mdc-menu-item,
+.mat-mdc-tab,
+.mat-mdc-select,
+.mat-mdc-option,
+.mat-form-field,
+.mdc-button__label {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
+/* Ensure consistent button styling */
+.mat-mdc-flat-button.mat-primary,
+.mat-mdc-raised-button.mat-primary {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.mat-mdc-stroked-button {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Persian font on placeholders and form labels */
+.mat-mdc-floating-placeholder,
+.mdc-floating-label,
+.mat-mdc-select-value-text,
+.mat-mdc-option-text,
+.mat-hint,
+.mat-error,
+.mat-mdc-form-field-subscript-wrapper,
+.mat-mdc-input-element,
+.mdc-text-field__input,
+textarea.mat-mdc-input-element,
+input.mat-mdc-input-element {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
+/* Force Persian font on native placeholder text */
+input::placeholder,
+textarea::placeholder,
+.mat-mdc-input-element::placeholder,
+.mdc-text-field__input::placeholder {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+  opacity: 1;
+}
+
+/* Paginator RTL and font */
+.mat-mdc-paginator {
+  direction: rtl;
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
+/* Stepper font — labels, headers, step text */
+.mat-step-label,
+.mat-mdc-step-label,
+.mat-step-text,
+.mat-horizontal-stepper-header-container,
+.mat-vertical-stepper-header-container,
+.mat-horizontal-stepper-header,
+.mat-vertical-stepper-header,
+.mat-mdc-step-header,
+.mdc-step__label-text,
+.mat-mdc-step-header .mdc-step__label-text,
+.mat-stepper-header,
+.mat-stepper-header-text,
+.mat-step-text-label,
+.mat-horizontal-stepper-header .mat-step-text-label,
+.mat-vertical-stepper-header .mat-step-text-label {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
+/* Force all stepper children to inherit Persian font */
+.mat-stepper-horizontal,
+.mat-stepper-vertical,
+.mat-horizontal-stepper,
+.mat-vertical-stepper,
+.cdk-stepper,
+[cdkStepper] {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
+.mat-mdc-paginator-range-label {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.mat-mdc-paginator-page-size-label {
+  font-family: 'Vazirmatn', 'IRANSansX', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
+.mat-mdc-paginator-icon {
+  transform: scaleX(-1);
+}
+
 html[dir='ltr'] body {
   text-align: left;
 }

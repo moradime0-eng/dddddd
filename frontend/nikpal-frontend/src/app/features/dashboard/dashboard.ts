@@ -97,7 +97,7 @@ interface DashboardData {
                       <td class="mono">{{ tx.authority }}</td>
                       <td>{{ tx.merchantId }}</td>
                       <td class="amount">{{ tx.amount | smartCurrency }}</td>
-                      <td><span class="badge" [ngClass]="'badge-' + tx.status.toLowerCase()">{{ tx.status }}</span></td>
+                      <td><span class="badge" [ngClass]="'badge-' + tx.status.toLowerCase()">{{ 'payment.status.' + tx.status | translate }}</span></td>
                       <td>{{ tx.createdAt | smartDate:'medium' }}</td>
                     </tr>
                   }
@@ -120,7 +120,7 @@ interface DashboardData {
                     <a class="merchant-item" [routerLink]="['/merchants', m._id]">
                       <div class="merchant-avatar" [style.background]="avatarColor(m.businessName)">{{ m.businessName.charAt(0) }}</div>
                       <div class="merchant-info"><strong>{{ m.businessName }}</strong><small>{{ m.code }}</small></div>
-                      <span class="badge" [ngClass]="'badge-' + m.status">{{ m.status }}</span>
+                      <span class="badge" [ngClass]="'badge-' + m.status">{{ 'merchant.status.' + m.status | translate }}</span>
                     </a>
                   }
                 </div>
@@ -140,7 +140,7 @@ interface DashboardData {
                     <div class="gateway-item">
                       <div class="gateway-dot" [ngClass]="'dot-' + g.status"></div>
                       <div class="gateway-info"><strong>{{ g.displayName || g.name }}</strong><small>{{ g.providerCode }} · {{ g.environment }}</small></div>
-                      <span class="badge" [ngClass]="'badge-' + g.status">{{ g.status }}</span>
+                      <span class="badge" [ngClass]="'badge-' + g.status">{{ 'gateway.status.' + g.status | translate }}</span>
                     </div>
                   }
                 </div>
@@ -195,9 +195,9 @@ interface DashboardData {
     .mono { font-family: monospace; font-size: 0.8rem; direction: ltr; }
     .amount { font-weight: 700; color: #00a86b; }
     .badge { display: inline-flex; padding: 3px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; }
-    .badge-success, .badge-verified, .badge-active, .badge-online { background: #dcfce7; color: #166534; }
-    .badge-failed, .badge-cancelled, .badge-canceled, .badge-rejected, .badge-offline { background: #fee2e2; color: #991b1b; }
-    .badge-pending, .badge-kyc_pending, .badge-maintenance, .badge-degraded { background: #fef3c7; color: #92400e; }
+    .badge-success, .badge-verified, .badge-active, .badge-online, .badge-settled { background: #dcfce7; color: #166534; }
+    .badge-failed, .badge-cancelled, .badge-canceled, .badge-rejected, .badge-offline, .badge-request_failed, .badge-verify_failed, .badge-callback_failed, .badge-expired, .badge-unknown { background: #fee2e2; color: #991b1b; }
+    .badge-pending, .badge-kyc_pending, .badge-maintenance, .badge-degraded, .badge-created, .badge-payment_requested, .badge-redirected_to_bank, .badge-callback_received, .badge-verifying, .badge-settling, .badge-preparing { background: #fef3c7; color: #92400e; }
     .badge-suspended, .badge-archived { background: #e2e8f0; color: #334155; }
     .merchant-list { display: flex; flex-direction: column; gap: 8px; }
     .merchant-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; text-decoration: none; color: inherit; transition: background 0.2s; }

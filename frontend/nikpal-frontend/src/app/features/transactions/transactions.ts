@@ -20,6 +20,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PaymentService, Transaction, GatewayWithTerminals } from '../payment/payment.service';
 import { TransactionDetailDialog } from '../payment/transaction-detail-dialog';
 import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
+import { SmartDatePipe } from '../../shared/pipes/smart-date.pipe';
+import { todayJalali, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
 
 @Component({
   selector: 'app-transactions',
@@ -31,6 +33,7 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
     MatIconModule, MatCardModule, MatProgressSpinnerModule,
     MatFormFieldModule, MatInputModule, MatSelectModule,
     MatTooltipModule, MatDialogModule, MatSnackBarModule,
+    SmartDatePipe,
   ],
   styles: [`
     :host { display: block; direction: rtl; padding: 24px; }
@@ -54,8 +57,8 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
     .table-card { border-radius: 16px; overflow: hidden; }
     table { width: 100%; direction: rtl; }
-    th { background: #f8fafc; font-weight: 600; color: #475569; padding: 12px 16px; text-align: right; }
-    td { padding: 12px 16px; color: #1e293b; }
+    th { background: #f8fafc; font-weight: 600; color: #475569; padding: 12px 16px; text-align: right; font-family: 'Vazirmatn', sans-serif; }
+    td { padding: 12px 16px; color: #1e293b; font-family: 'Vazirmatn', sans-serif; }
     .status-chip { font-size: 0.75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; white-space: nowrap; }
     .status-SUCCESS, .status-VERIFIED { background: #dcfce7; color: #166534; }
     .status-FAILED, .status-REQUEST_FAILED, .status-VERIFY_FAILED, .status-CALLBACK_FAILED, .status-CANCELLED, .status-CANCELED, .status-EXPIRED, .status-UNKNOWN { background: #fee2e2; color: #991b1b; }
@@ -158,12 +161,12 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
       <mat-form-field appearance="outline" class="range-field">
         <mat-label>{{ 'payment.list.fromDate' | translate }}</mat-label>
-        <input matInput type="date" [(ngModel)]="filterFrom" (change)="applyFilters()" />
+        <input matInput [(ngModel)]="filterFrom" (keyup.enter)="applyFilters()" placeholder="1405/01/01" dir="ltr" />
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="range-field">
         <mat-label>{{ 'payment.list.toDate' | translate }}</mat-label>
-        <input matInput type="date" [(ngModel)]="filterTo" (change)="applyFilters()" />
+        <input matInput [(ngModel)]="filterTo" (keyup.enter)="applyFilters()" placeholder="1405/06/31" dir="ltr" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -257,7 +260,7 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
 
           <ng-container matColumnDef="createdAt">
             <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colCreatedAt' | translate }}</th>
-            <td mat-cell *matCellDef="let tx">{{ tx.createdAt | date:'jy/jm/jd HH:mm' }}</td>
+            <td mat-cell *matCellDef="let tx">{{ tx.createdAt | smartDate:'medium' }}</td>
           </ng-container>
 
           <ng-container matColumnDef="actions">
@@ -451,8 +454,8 @@ export class Transactions implements OnInit {
       terminalId: this.selectedTerminalIds.length > 0 ? this.selectedTerminalIds.join(',') : undefined,
       amountMin: this.filterAmountMin ?? undefined,
       amountMax: this.filterAmountMax ?? undefined,
-      from: this.filterFrom || undefined,
-      to: this.filterTo || undefined,
+      from: this.filterFrom ? (jalaliToIso(this.filterFrom) || this.filterFrom) : undefined,
+      to: this.filterTo ? (jalaliToIso(this.filterTo) || this.filterTo) : undefined,
     }).subscribe({
       next: (res) => {
         this.transactions.set(res.data.items);

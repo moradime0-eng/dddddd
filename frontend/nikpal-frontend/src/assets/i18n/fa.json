@@ -797,7 +797,7 @@
       "editTitle": "ویرایش قانون",
       "newTitle": "قانون جدید",
       "name": "نام قانون",
-      "strategy": "استراتژی",
+      "strategyLabel": "استراتژی",
       "conditions": "شرایط",
       "addCondition": "افزودن شرط",
       "conditionType": "نوع شرط",

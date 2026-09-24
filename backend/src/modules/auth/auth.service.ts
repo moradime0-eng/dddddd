@@ -1,3 +1,6 @@
+import { MerchantModel } from '../merchants/merchant.model';
+import { RoleModel } from '../roles/role.model';
+import { MerchantCounterModel } from '../merchants/merchant-counter.model';
 import crypto from 'crypto';
 import argon2 from 'argon2';
 import { UAParser } from 'ua-parser-js';
@@ -211,6 +214,104 @@ export class AuthService {
     const parser = new UAParser(userAgent);
     const device = parser.getDevice();
     return [device.vendor, device.model, device.type || 'desktop'].filter(Boolean).join(' ');
+  }
+
+  async merchantRegister(input: {
+    businessName: string;
+    ownerFullName: string;
+    nationalId?: string;
+    mobile: string;
+    email?: string;
+    username: string;
+    password: string;
+    context: UserAgentInfo;
+  }): Promise<{ user: any; merchant: any }> {
+      const normalizedUsername = input.username.trim().toLowerCase();
+
+    // Check unique username
+    const exists = await UserModel.exists({ username: normalizedUsername });
+    if (exists) throw new AuthError(409, 'این نام کاربری قبلاً ثبت شده است.');
+
+    // Check unique mobile
+    const mobileExists = await UserModel.exists({ mobile: input.mobile.trim() });
+    if (mobileExists) throw new AuthError(409, 'این شماره موبایل قبلاً ثبت شده است.');
+
+    // Generate merchant code
+    const cfg = getConfig();
+    const counter = await MerchantCounterModel.findOneAndUpdate(
+      { key: 'merchant_code' },
+      { $inc: { seq: 1 }, $setOnInsert: { key: 'merchant_code' } },
+      { upsert: true, new: true },
+    );
+    const pad = (n: number, w: number) => { const s = n.toString(); return s.length >= w ? s : '0'.repeat(w - s.length) + s; };
+    const code = `${cfg.merchant.codePrefix}${pad(counter.seq, cfg.merchant.codePadLength)}`;
+    const merchantId = new Types.ObjectId().toString();
+
+    // Create merchant
+    const merchant = await MerchantModel.create({
+      merchantId,
+      code,
+      businessName: input.businessName.trim(),
+      ownerFullName: input.ownerFullName.trim(),
+      nationalId: input.nationalId?.trim(),
+      mobile: input.mobile.trim(),
+      email: input.email?.trim(),
+      contactPerson: input.ownerFullName.trim(),
+      status: 'pending',
+      riskLevel: 'low',
+      isActive: false,
+      isSandboxEnabled: true,
+      tags: [],
+      metadata: { source: 'self-registration' },
+      apiKeyCount: 0,
+      webhookCount: 0,
+      createdBy: new Types.ObjectId(),
+    });
+
+    // Ensure merchant role exists
+    let merchantRole = await RoleModel.findOne({ key: 'merchant' });
+    if (!merchantRole) {
+      merchantRole = await RoleModel.create({
+        key: 'merchant',
+        name: 'Merchant',
+        description: 'Merchant portal account',
+        permissions: [],
+        isSystem: true,
+        isActive: true,
+      });
+    }
+
+    // Create user account
+    const user = await UserModel.create({
+      fullName: input.ownerFullName.trim(),
+      email: input.email?.trim(),
+      mobile: input.mobile.trim(),
+      username: normalizedUsername,
+      passwordHash: await argon2.hash(input.password),
+      merchantId,
+      role: merchantRole._id,
+      status: 'active',
+      twoFactorEnabled: false,
+      emailVerified: false,
+      mobileVerified: false,
+      failedLoginCount: 0,
+    });
+
+    // Audit
+    await auditService.record({
+      action: 'security_event',
+      target: merchant._id as Types.ObjectId,
+      ip: input.context.ip,
+      userAgent: input.context.userAgent,
+      metadata: { event: 'merchant_self_registered', username: normalizedUsername, businessName: input.businessName },
+      success: true,
+    });
+
+    const safeUser: any = user.toObject ? user.toObject() : user;
+    delete safeUser.passwordHash;
+    delete safeUser.refreshTokenHash;
+
+    return { user: safeUser, merchant: { _id: merchant._id, merchantId: merchant.merchantId, code: merchant.code, businessName: merchant.businessName, status: merchant.status } };
   }
 }
 

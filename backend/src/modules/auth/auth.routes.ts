@@ -6,6 +6,7 @@ import { authGuard } from './auth.middleware';
 import { changePasswordValidator, forgotPasswordValidator, loginValidator, resetPasswordValidator } from './auth.validators';
 import { bootstrapController } from './bootstrap.controller';
 import { initialSetupValidator } from './bootstrap.validators';
+import { merchantRegisterValidator } from './merchant-register.validators';
 
 export const authRouter = Router();
 
@@ -18,3 +19,4 @@ authRouter.post('/change-password', authGuard, changePasswordValidator, validate
 authRouter.post('/forgot-password', forgotPasswordValidator, validateRequest, asyncHandler((req, res) => authController.forgotPassword(req, res)));
 authRouter.post('/reset-password', resetPasswordValidator, validateRequest, asyncHandler((req, res) => authController.resetPassword(req, res)));
 authRouter.get('/me', authGuard, asyncHandler((req, res) => authController.me(req, res)));
+authRouter.post('/merchant-register', merchantRegisterValidator, validateRequest, asyncHandler((req, res) => authController.merchantRegister(req, res)));

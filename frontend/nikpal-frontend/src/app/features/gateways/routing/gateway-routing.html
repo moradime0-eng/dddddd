@@ -55,7 +55,7 @@
       <h3>{{ e._id ? ('gateway.routing.editTitle' | translate) : ('gateway.routing.newTitle' | translate) }}</h3>
       <div class="editor-grid">
         <mat-form-field appearance="outline"><mat-label>{{ 'gateway.routing.name' | translate }}</mat-label><input matInput [(ngModel)]="draft.name" /></mat-form-field>
-        <mat-form-field appearance="outline"><mat-label>{{ 'gateway.routing.strategy' | translate }}</mat-label>
+        <mat-form-field appearance="outline"><mat-label>{{ 'gateway.routing.strategyLabel' | translate }}</mat-label>
           <mat-select [(ngModel)]="draft.strategy">
             @for (s of strategies; track s) { <mat-option [value]="s">{{ 'gateway.routing.strategy.' + s | translate }}</mat-option> }
           </mat-select>

@@ -15,6 +15,7 @@ export const routes: Routes = [
       { path: '', redirectTo: 'login', pathMatch: 'full' }
     ]
   },
+  { path: 'register', canActivate: [guestGuard], loadComponent: () => import('./features/landing/register').then((m) => m.Register) },
   {
     path: 'merchant',
     children: [
@@ -75,5 +76,6 @@ export const routes: Routes = [
     path: 'docs',
     loadComponent: () => import('./features/docs/docs').then((m) => m.Docs),
   },
+  { path: '', loadComponent: () => import('./features/landing/landing').then((m) => m.Landing) },
   { path: '**', redirectTo: '' }
 ];

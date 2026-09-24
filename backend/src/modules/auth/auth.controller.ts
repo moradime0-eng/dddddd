@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { getConfig } from '../../platform/config/config';
-import { sendSuccess } from '../../shared/api-response';
+import { sendError, sendSuccess } from '../../shared/api-response';
 import { authService, AuthError } from './auth.service';
 import { AuthenticatedRequest, UserAgentInfo } from './auth.types';
 
@@ -76,6 +76,25 @@ export class AuthController {
   async me(req: AuthenticatedRequest, res: Response): Promise<Response> {
     const user = await authService.getMe(req.user!.id);
     return sendSuccess(res, 200, 'اطلاعات کاربر دریافت شد.', { user });
+  }
+
+  async merchantRegister(req: Request, res: Response): Promise<Response> {
+    try {
+      const result = await authService.merchantRegister({
+        businessName: req.body.businessName,
+        ownerFullName: req.body.ownerFullName,
+        nationalId: req.body.nationalId,
+        mobile: req.body.mobile,
+        email: req.body.email,
+        username: req.body.username,
+        password: req.body.password,
+        context: requestContext(req),
+      });
+      return sendSuccess(res, 201, 'ثبت‌نام با موفقیت انجام شد. حساب شما در انتظار تأیید است.', { user: result.user, merchant: result.merchant });
+    } catch (error) {
+      if (error instanceof AuthError) return sendError(res, error.statusCode, error.message);
+      return sendError(res, 500, 'خطای سرور.');
+    }
   }
 }
 

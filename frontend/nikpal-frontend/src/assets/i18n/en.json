@@ -796,7 +796,7 @@
       "editTitle": "Edit Rule",
       "newTitle": "New Rule",
       "name": "Rule Name",
-      "strategy": "Strategy",
+      "strategyLabel": "Strategy",
       "conditions": "Conditions",
       "addCondition": "Add Condition",
       "conditionType": "Condition Type",

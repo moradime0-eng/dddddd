@@ -9,7 +9,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatStepperModule } from '@angular/material/stepper';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/auth/auth.service';
 
@@ -18,7 +17,7 @@ import { AuthService } from '../../core/auth/auth.service';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ReactiveFormsModule, RouterLink, TranslatePipe,
+    ReactiveFormsModule, RouterLink,
     MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatProgressSpinnerModule, MatStepperModule
   ],

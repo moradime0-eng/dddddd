@@ -82,7 +82,7 @@ export class Login {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => {
         const user = this.auth.currentUser();
-        const target = user?.merchantId ? '/merchant/dashboard' : '/dashboard';
+        const target = user?.merchantId ? '/merchant/dashboard' : '/admin/dashboard';
         void this.router.navigateByUrl(target);
       },
       error: (err: HttpErrorResponse) => {

@@ -81,7 +81,7 @@ export class MerchantLogin {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => {
         const role = this.auth.currentUser()?.role;
-        const target = role === 'merchant' ? '/merchant/dashboard' : '/dashboard';
+        const target = role === 'merchant' ? '/merchant/dashboard' : '/admin/dashboard';
         void this.router.navigateByUrl(target);
       },
       error: (err: HttpErrorResponse) => {

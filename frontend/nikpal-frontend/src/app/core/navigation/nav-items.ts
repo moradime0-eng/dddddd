@@ -17,7 +17,7 @@ export const MERCHANT_NAV_ITEMS: NavItem[] = [
 ];
 
 export const NAV_ITEMS: NavItem[] = [
-  { labelKey: 'navigation.dashboard', route: '/dashboard', icon: 'space_dashboard' },
+  { labelKey: 'navigation.dashboard', route: '/admin/dashboard', icon: 'space_dashboard' },
   { labelKey: 'navigation.merchants', route: '/merchants', icon: 'storefront' },
   { labelKey: 'navigation.gateways', route: '/gateways', icon: 'lan' },
   { labelKey: 'navigation.transactions', route: '/transactions', icon: 'payments' },

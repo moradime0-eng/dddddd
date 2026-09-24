@@ -66,7 +66,7 @@ export const guestGuard: CanActivateFn = () => {
   const router = inject(Router);
   if (!auth.isAuthenticated()) return true;
   const user = auth.currentUser();
-  return router.createUrlTree(user?.merchantId ? ['/merchant/dashboard'] : ['/dashboard']);
+  return router.createUrlTree(user?.merchantId ? ['/merchant/dashboard'] : ['/admin/dashboard']);
 };
 
 export const adminOnlyGuard: CanActivateFn = () => {
@@ -82,7 +82,7 @@ export const merchantOnlyGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   if (!auth.isAuthenticated()) return router.createUrlTree(['/merchant/login']);
-  return auth.currentUser()?.merchantId ? true : router.createUrlTree(['/dashboard']);
+  return auth.currentUser()?.merchantId ? true : router.createUrlTree(['/admin/dashboard']);
 };
 
 export const roleGuard: CanActivateFn = () => true;

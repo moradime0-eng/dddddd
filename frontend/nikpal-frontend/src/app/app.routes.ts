@@ -40,7 +40,17 @@ export const routes: Routes = [
     ]
   },
   {
-    path: '',
+    path: 'payment/result',
+    loadComponent: () => import('./features/payment/result/payment-result').then((m) => m.PaymentResult),
+  },
+  {
+    path: 'docs',
+    loadComponent: () => import('./features/docs/docs').then((m) => m.Docs),
+  },
+  // Landing page — MUST be before the admin panel route (path: '') so it matches first for unauthenticated users
+  { path: '', loadComponent: () => import('./features/landing/landing').then((m) => m.Landing) },
+  {
+    path: 'admin',
     canActivate: [authGuard, adminOnlyGuard],
     loadComponent: () => import('./layout/app-shell/app-shell').then((m) => m.AppShell),
     children: [
@@ -68,14 +78,14 @@ export const routes: Routes = [
       { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
     ]
   },
-  {
-    path: 'payment/result',
-    loadComponent: () => import('./features/payment/result/payment-result').then((m) => m.PaymentResult),
-  },
-  {
-    path: 'docs',
-    loadComponent: () => import('./features/docs/docs').then((m) => m.Docs),
-  },
-  { path: '', loadComponent: () => import('./features/landing/landing').then((m) => m.Landing) },
+  // Backward compatibility: redirect old /dashboard to /admin/dashboard
+  { path: 'dashboard', redirectTo: 'admin/dashboard', pathMatch: 'full' },
+  { path: 'merchants', redirectTo: 'admin/merchants', pathMatch: 'full' },
+  { path: 'gateways', redirectTo: 'admin/gateways', pathMatch: 'full' },
+  { path: 'transactions', redirectTo: 'admin/transactions', pathMatch: 'full' },
+  { path: 'settlements', redirectTo: 'admin/settlements', pathMatch: 'full' },
+  { path: 'reports', redirectTo: 'admin/reports', pathMatch: 'full' },
+  { path: 'settings', redirectTo: 'admin/settings', pathMatch: 'full' },
+  { path: 'payments/new', redirectTo: 'admin/payments/new', pathMatch: 'full' },
   { path: '**', redirectTo: '' }
 ];

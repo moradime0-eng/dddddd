@@ -36,7 +36,7 @@ export class AppShell {
 
   protected readonly navItems = computed(() => NAV_ITEMS);
   protected readonly isCollapsed = signal(false);
-  protected readonly currentRoute = signal(this.router.url || '/dashboard');
+  protected readonly currentRoute = signal(this.router.url || '/admin/dashboard');
   protected readonly currentLanguage = this.languageService.currentLanguage;
   protected readonly isRTL = this.languageService.isRTL;
   protected readonly sidenavPosition = computed<'start' | 'end'>(() => 'start');

@@ -132,7 +132,7 @@ export class ChangePassword {
       next: () => {
         this.loading.set(false);
         this.success.set('رمز عبور با موفقیت تغییر کرد.');
-        setTimeout(() => this.router.navigate(['/dashboard']), 2000);
+        setTimeout(() => this.router.navigate(['/admin/dashboard']), 2000);
       },
       error: (err) => {
         this.loading.set(false);

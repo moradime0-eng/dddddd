@@ -1,15 +1,15 @@
 import { Types } from 'mongoose';
 import { GatewayModel, GatewayTerminalModel } from '../gateway.model';
-import { Response } from 'express';
-import { mellatService, MellatTerminalContext } from './mellat.service';
+import { mellatService } from './mellat.service';
+import { getProviderOperations, isProviderSupported } from './provider-registry';
 import {
   OperationExecutionResponse,
   OperationHealth,
   OperationHistoryEntry,
   OperationKind,
   OperationLogEntry,
-  isMellatOperation
 } from './operations.models';
+import { ProviderTerminalContext } from './provider-operations.interface';
 
 // In-memory stores for operation history & logs. In a production system these
 // would be persisted (MongoDB collections); kept in-memory here to keep the
@@ -62,21 +62,23 @@ function buildPaymentUrl(providerCode: string, token: string): string {
 }
 
 export class OperationsService {
-  /** Returns the operation catalog for a gateway (Mellat-only today). */
+  /** Returns the operation catalog for a gateway — provider-aware. */
   async catalog(gatewayId: string): Promise<{ operations: { kind: OperationKind; supported: boolean }[] }> {
     const gateway = await GatewayModel.findOne({ _id: gatewayId, deletedAt: { $exists: false } });
     if (!gateway) throw new Error('GATEWAY_NOT_FOUND');
-    const isMellat = gateway.providerCode === 'mellat';
-    const kinds: OperationKind[] = ['connection_test', 'purchase', 'verify', 'reverse', 'inquiry', 'health_check'];
+    const providerOps = getProviderOperations(gateway.providerCode);
+    const supported = providerOps?.supportedOperations ?? [];
+    const kinds: OperationKind[] = ['connection_test', 'purchase', 'verify', 'reverse', 'refund', 'inquiry', 'health_check'];
     return {
-      operations: kinds.map((kind) => ({ kind, supported: isMellat && isMellatOperation(kind) }))
+      operations: kinds.map((kind) => ({ kind, supported: supported.includes(kind) }))
     };
   }
 
-  private async buildContext(gatewayId: string, terminalId: string): Promise<MellatTerminalContext> {
+  private async buildContext(gatewayId: string, terminalId: string): Promise<ProviderTerminalContext> {
     const gateway = await GatewayModel.findOne({ _id: gatewayId, deletedAt: { $exists: false } });
     if (!gateway) throw new Error('GATEWAY_NOT_FOUND');
-    if (gateway.providerCode !== 'mellat') throw new Error('PROVIDER_NOT_SUPPORTED');
+    const providerOps = getProviderOperations(gateway.providerCode);
+    if (!providerOps) throw new Error('PROVIDER_NOT_SUPPORTED');
 
     const terminal = await GatewayTerminalModel.findOne({
       _id: terminalId,
@@ -85,7 +87,7 @@ export class OperationsService {
     });
     if (!terminal) throw new Error('TERMINAL_NOT_FOUND');
 
-    const creds = mellatService.resolveCredentials(terminal.credentials, {
+    const creds = providerOps.resolveCredentials(terminal.credentials, {
       terminalId: terminal.terminalId ?? '',
       environment: gateway.environment === 'sandbox' ? 'sandbox' : 'production'
     });
@@ -107,21 +109,24 @@ export class OperationsService {
     payload: Record<string, unknown>,
     operator: string
   ): Promise<OperationExecutionResponse> {
-    if (!isMellatOperation(operation)) throw new Error('OPERATION_NOT_SUPPORTED');
     const ctx = await this.buildContext(gatewayId, terminalId);
-    pushLog('info', 'backend', `Executing ${operation} for terminal ${ctx.terminalId}`);
+    const providerOps = getProviderOperations(ctx.providerCode);
+    if (!providerOps) throw new Error('PROVIDER_NOT_SUPPORTED');
+    if (!providerOps.supportedOperations.includes(operation)) throw new Error('OPERATION_NOT_SUPPORTED');
+
+    pushLog('info', 'backend', `Executing ${operation} for terminal ${ctx.terminalId} (${ctx.providerCode})`);
     const started = Date.now();
     let response: OperationExecutionResponse;
 
     switch (operation) {
       case 'connection_test':
-        response = await mellatService.connectionTest(ctx, num(payload['timeout'], 30000));
+        response = await providerOps.connectionTest(ctx, num(payload['timeout'], 30000));
         break;
       case 'health_check':
-        response = await mellatService.healthCheck(ctx, num(payload['timeout'], 30000));
+        response = await providerOps.healthCheck(ctx, num(payload['timeout'], 30000));
         break;
       case 'purchase':
-        response = await mellatService.purchase(ctx, {
+        response = await providerOps.purchase(ctx, {
           amount: num(payload['amount'], 1000),
           orderId: str(payload['orderId']) || String(Date.now()),
           description: str(payload['description']) || 'خرید آزمایشی',
@@ -130,19 +135,28 @@ export class OperationsService {
         });
         break;
       case 'verify':
-        response = await mellatService.verify(ctx, {
+        response = await providerOps.verify(ctx, {
           authority: str(payload['authority']),
           timeoutMs: num(payload['timeout'], 30000)
         });
         break;
       case 'reverse':
-        response = await mellatService.reverse(ctx, {
+        if (!providerOps.reverse) throw new Error('OPERATION_NOT_SUPPORTED');
+        response = await providerOps.reverse(ctx, {
           referenceNumber: str(payload['referenceNumber']),
           timeoutMs: num(payload['timeout'], 30000)
         });
         break;
+      case 'refund':
+        if (!providerOps.refund) throw new Error('OPERATION_NOT_SUPPORTED');
+        response = await providerOps.refund(ctx, {
+          referenceNumber: str(payload['referenceNumber']),
+          amount: num(payload['amount'], 0),
+          timeoutMs: num(payload['timeout'], 30000)
+        });
+        break;
       case 'inquiry':
-        response = await mellatService.inquiry(ctx, {
+        response = await providerOps.inquiry(ctx, {
           transactionId: str(payload['transactionId']),
           referenceNumber: str(payload['referenceNumber']),
           orderId: str(payload['orderId']),

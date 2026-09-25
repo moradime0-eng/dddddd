@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../../../shared/api-response';
 import { operationsService } from './operations.service';
-import { isMellatOperation } from './operations.models';
+import { OperationKind } from './operations.models';
 import { GatewayModel } from '../gateway.model';
 import { paymentDebugService, PaymentDebugContext } from '../../../modules/payment-debug/payment-debug.service';
 
@@ -16,8 +16,7 @@ export class OperationsController {
   }
 
   async execute(req: Request, res: Response): Promise<Response> {
-    const operation = String(req.params.operation);
-    if (!isMellatOperation(operation)) return sendError(res, 400, 'عملیات پشتیبانی نمی‌شود.');
+    const operation = String(req.params.operation) as OperationKind;
     const terminalId = String(req.body.terminalId ?? req.body.terminal_id ?? '');
     if (!terminalId) return sendError(res, 400, 'شناسه پایانه الزامی است.');
     const operator = (req as any).user?.username ?? (req as any).user?.id ?? 'system';

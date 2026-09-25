@@ -3,7 +3,8 @@ import http from 'http';
 import { URL } from 'url';
 import { decryptJSON } from '../../../platform/security/crypto';
 import { createProviderCommunicationLog } from './provider-communication-log';
-import { ExecutionStep, OperationExecutionResponse } from './operations.models';
+import { ExecutionStep, OperationExecutionResponse, OperationKind } from './operations.models';
+import { ProviderOperationsService, ProviderCredentials, ProviderTerminalContext, PurchaseParams, VerifyParams, InquiryParams } from './provider-operations.interface';
 
 // ============================================================================
 // MELLAT BANK OPERATIONS SERVICE
@@ -157,19 +158,24 @@ function esc(v: unknown): string {
   return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export class MellatService {
+export class MellatService implements ProviderOperationsService {
+  readonly providerCode = 'mellat';
+  readonly supportedOperations: OperationKind[] = [
+    'connection_test', 'purchase', 'verify', 'reverse', 'inquiry', 'health_check'
+  ];
+
   private endpoint(env: 'production' | 'sandbox'): string {
     return ENDPOINTS[env] ?? ENDPOINTS.production;
   }
 
   /** Resolves and decrypts the Mellat credentials stored on a terminal. */
-  resolveCredentials(encrypted: string | undefined, fallback: Partial<MellatCredentials>): MellatCredentials {
+  resolveCredentials(encrypted: string | undefined, fallback: Record<string, unknown>): ProviderCredentials {
     const decrypted = encrypted ? (decryptJSON<Partial<MellatCredentials>>(encrypted) ?? {}) : {};
     return {
-      terminalId: decrypted.terminalId ?? fallback.terminalId ?? '',
-      username: decrypted.username ?? fallback.username ?? '',
-      password: decrypted.password ?? fallback.password ?? '',
-      environment: decrypted.environment ?? fallback.environment ?? 'production'
+      terminalId: decrypted.terminalId ?? (fallback.terminalId as string) ?? '',
+      username: decrypted.username ?? (fallback.username as string) ?? '',
+      password: decrypted.password ?? (fallback.password as string) ?? '',
+      environment: decrypted.environment ?? (fallback.environment as string) ?? 'production'
     };
   }
 
@@ -216,7 +222,7 @@ export class MellatService {
   }
 
   /** Connection Test — verifies SOAP channel reachability with a lightweight call. */
-  async connectionTest(ctx: MellatTerminalContext, timeoutMs = 30000): Promise<OperationExecutionResponse> {
+  async connectionTest(ctx: ProviderTerminalContext, timeoutMs = 30000): Promise<OperationExecutionResponse> {
     const steps = this.pendingSteps();
     this.markRunning(steps, 'prepare');
     this.markDone(steps, 'prepare');
@@ -279,8 +285,7 @@ export class MellatService {
   }
 
   /** Purchase (bpPayRequest) — returns the redirect token (RefId). */
-  async purchase(
-    ctx: MellatTerminalContext,
+  async purchase(ctx: ProviderTerminalContext,
     params: { amount: number; orderId: string; description?: string; callbackUrl?: string; timeoutMs?: number }
   ): Promise<OperationExecutionResponse> {
     const steps = this.pendingSteps();
@@ -344,7 +349,7 @@ export class MellatService {
   }
 
   /** Verify (bpVerifyRequest) — confirms a transaction using SaleReferenceId. */
-  async verify(ctx: MellatTerminalContext, params: { authority: string; timeoutMs?: number }): Promise<OperationExecutionResponse> {
+  async verify(ctx: ProviderTerminalContext, params: { authority: string; timeoutMs?: number }): Promise<OperationExecutionResponse> {
     const steps = this.pendingSteps();
     this.markRunning(steps, 'prepare');
     this.markDone(steps, 'prepare');
@@ -397,7 +402,7 @@ export class MellatService {
   }
 
   /** Reverse (bpReversalRequest) — reverses a settled transaction. */
-  async reverse(ctx: MellatTerminalContext, params: { referenceNumber: string; timeoutMs?: number }): Promise<OperationExecutionResponse> {
+  async reverse(ctx: ProviderTerminalContext, params: { referenceNumber: string; timeoutMs?: number }): Promise<OperationExecutionResponse> {
     const steps = this.pendingSteps();
     this.markRunning(steps, 'prepare');
     this.markDone(steps, 'prepare');
@@ -450,7 +455,7 @@ export class MellatService {
   }
 
   /** Inquiry (bpInquiryRequest) — queries the status of a transaction. */
-  async inquiry(ctx: MellatTerminalContext, params: { transactionId?: string; referenceNumber?: string; orderId?: string; timeoutMs?: number }): Promise<OperationExecutionResponse> {
+  async inquiry(ctx: ProviderTerminalContext, params: { transactionId?: string; referenceNumber?: string; orderId?: string; timeoutMs?: number }): Promise<OperationExecutionResponse> {
     const steps = this.pendingSteps();
     this.markRunning(steps, 'prepare');
     this.markDone(steps, 'prepare');
@@ -504,7 +509,7 @@ export class MellatService {
   }
 
   /** Health Check — connectivity + auth validation without a business call. */
-  async healthCheck(ctx: MellatTerminalContext, timeoutMs = 30000): Promise<OperationExecutionResponse> {
+  async healthCheck(ctx: ProviderTerminalContext, timeoutMs = 30000): Promise<OperationExecutionResponse> {
     return this.connectionTest(ctx, timeoutMs);
   }
 

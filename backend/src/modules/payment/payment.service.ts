@@ -577,8 +577,18 @@ export class PaymentService {
         }).sort({ priority: 1 });
       }
 
+      if (!gateway && !input.sandbox) {
+        // No real gateway found and sandbox not explicitly requested — surface the error
+        return {
+          success: false,
+          authority: '',
+          paymentUrl: '',
+          message: 'هیچ درگاه پرداخت فعالی برای این پذیرنده یافت نشد. لطفاً ابتدا یک درگاه پرداخت ایجاد و فعال کنید.',
+        };
+      }
+
       if (!gateway) {
-        // Last resort: create a virtual sandbox gateway for testing
+        // Sandbox explicitly requested and no real gateway exists — create a virtual sandbox gateway
         gateway = await GatewayModel.create({
           gatewayId: new Types.ObjectId().toString(),
           code: 'GW-SANDBOX',

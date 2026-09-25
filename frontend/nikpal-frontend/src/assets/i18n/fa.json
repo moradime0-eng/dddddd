@@ -195,7 +195,8 @@
     "previewOnly": "فقط داده نمایشی",
     "toggleNavigation": "باز و بسته کردن منو",
     "navigation": "ناوبری اصلی",
-    "themeToggle": "تغییر حالت نمایش"
+    "themeToggle": "تغییر حالت نمایش",
+    "logout": "خروج"
   },
   "dashboard": {
     "eyebrow": "نیک‌پال",

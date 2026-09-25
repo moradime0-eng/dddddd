@@ -4,7 +4,7 @@
     <gateway-skeleton height="400px" class="mt" />
   } @else if (gateway(); as g) {
     <header class="wiz-header">
-      <button mat-icon-button [routerLink]="['/gateways', g._id]" [attr.aria-label]="'gateway.edit.back' | translate"><mat-icon>arrow_back</mat-icon></button>
+      <button mat-icon-button [routerLink]="['/admin/gateways', g._id]" [attr.aria-label]="'gateway.edit.back' | translate"><mat-icon>arrow_back</mat-icon></button>
       <div>
         <p class="eyebrow">{{ 'gateway.edit.eyebrow' | translate }}</p>
         <h1>{{ g.displayName }}</h1>

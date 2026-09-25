@@ -31,7 +31,7 @@ export class GatewayCreate {
     this.api.create(value).subscribe({
       next: (res) => {
         this.snack.open(this.translate.instant('gateway.create.created'), '', { duration: 2500 });
-        this.router.navigate(['/gateways', res.data.gateway._id]);
+        this.router.navigate(['/admin/gateways', res.data.gateway._id]);
       },
       error: (err) => {
         this.submitting.set(false);

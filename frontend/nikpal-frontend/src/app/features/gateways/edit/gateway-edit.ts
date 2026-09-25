@@ -51,7 +51,7 @@ export class GatewayEdit implements OnInit, OnDestroy {
     this.api.update(this.id, value).subscribe({
       next: (res) => {
         this.snack.open(this.translate.instant('gateway.edit.updated'), '', { duration: 2500 });
-        this.router.navigate(['/gateways', res.data.gateway._id]);
+        this.router.navigate(['/admin/gateways', res.data.gateway._id]);
       },
       error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
     });

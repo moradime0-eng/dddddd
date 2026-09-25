@@ -140,7 +140,7 @@ export class GatewayTerminalManager {
   @Input() providerCode = '';
 
   openOperations(t: GatewayTerminal): void {
-    if (this.gatewayId) this.router.navigate(['/gateways', this.gatewayId, 'operations', t._id]);
+    if (this.gatewayId) this.router.navigate(['/admin/gateways', this.gatewayId, 'operations', t._id]);
   }
   @Input() terminals: GatewayTerminal[] = [];
   @Output() changed = new EventEmitter<void>();

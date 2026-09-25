@@ -52,7 +52,7 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
             <mat-icon>refresh</mat-icon>
             {{ 'merchant.list.refresh' | translate }}
           </button>
-          <button mat-flat-button color="primary" [routerLink]="['/merchants/new']">
+          <button mat-flat-button color="primary" [routerLink]="['/admin/merchants/new']">
             <mat-icon>add</mat-icon>
             {{ 'merchant.list.newMerchant' | translate }}
           </button>
@@ -95,7 +95,7 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
         [title]="'merchant.list.emptyTitle' | translate"
         [description]="hasFilters() ? ('merchant.list.emptyFilterDesc' | translate) : ('merchant.list.emptyNoFilterDesc' | translate)"
       >
-        <button mat-flat-button color="primary" [routerLink]="['/merchants/new']" *ngIf="!hasFilters()">
+        <button mat-flat-button color="primary" [routerLink]="['/admin/merchants/new']" *ngIf="!hasFilters()">
           <mat-icon>add</mat-icon>
           {{ 'merchant.list.createFirst' | translate }}
         </button>
@@ -116,7 +116,7 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let m of merchants()" class="table-row" [routerLink]="['/merchants', m._id]">
+              <tr *ngFor="let m of merchants()" class="table-row" [routerLink]="['/admin/merchants', m._id]">
                 <td>
                   <div class="cell-merchant">
                     <div class="avatar" [style.background]="avatarColor(m.businessName)">
@@ -147,10 +147,10 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
                   </button>
                   <mat-menu #rowMenu="matMenu">
 
-                    <button mat-menu-item [routerLink]="['/merchants', m._id]">
+                    <button mat-menu-item [routerLink]="['/admin/merchants', m._id]">
                       <mat-icon>visibility</mat-icon> {{ 'merchant.list.view' | translate }}
                     </button>
-                    <button mat-menu-item [routerLink]="['/merchants', m._id, 'edit']">
+                    <button mat-menu-item [routerLink]="['/admin/merchants', m._id, 'edit']">
                       <mat-icon>edit</mat-icon> {{ 'merchant.list.edit' | translate }}
                     </button>
                     <button mat-menu-item (click)="toggleStatus(m)">
@@ -178,7 +178,7 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
 
       <!-- Mobile Cards -->
       <div class="mobile-cards" *ngIf="!loading() && merchants().length > 0">
-        <mat-card class="mob-card" *ngFor="let m of merchants()" [routerLink]="['/merchants', m._id]">
+        <mat-card class="mob-card" *ngFor="let m of merchants()" [routerLink]="['/admin/merchants', m._id]">
           <div class="mob-card__top">
             <div class="cell-merchant">
               <div class="avatar" [style.background]="avatarColor(m.businessName)">
@@ -193,8 +193,8 @@ import { MerchantConfirmDialog } from '../components/merchant-confirm-dialog';
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #mobMenu="matMenu">
-              <button mat-menu-item [routerLink]="['/merchants', m._id]"><mat-icon>visibility</mat-icon> {{ 'merchant.list.view' | translate }}</button>
-              <button mat-menu-item [routerLink]="['/merchants', m._id, 'edit']"><mat-icon>edit</mat-icon> {{ 'merchant.list.edit' | translate }}</button>
+              <button mat-menu-item [routerLink]="['/admin/merchants', m._id]"><mat-icon>visibility</mat-icon> {{ 'merchant.list.view' | translate }}</button>
+              <button mat-menu-item [routerLink]="['/admin/merchants', m._id, 'edit']"><mat-icon>edit</mat-icon> {{ 'merchant.list.edit' | translate }}</button>
               <button mat-menu-item (click)="toggleStatus(m)"><mat-icon>swap_horiz</mat-icon> {{ 'merchant.list.toggleStatus' | translate }}</button>
               <button mat-menu-item (click)="confirmDelete(m)"><mat-icon color="warn">delete</mat-icon> {{ 'merchant.list.delete' | translate }}</button>
             </mat-menu>

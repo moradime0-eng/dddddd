@@ -11,6 +11,7 @@ import { filter } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
 import { MERCHANT_NAV_ITEMS, NAV_ITEMS, NavItem } from '../../core/navigation/nav-items';
 import { LanguageSwitcher } from '../../shared/components/language-switcher/language-switcher';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-shell',
@@ -33,6 +34,7 @@ import { LanguageSwitcher } from '../../shared/components/language-switcher/lang
 export class AppShell {
   private readonly languageService = inject(LanguageService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   protected readonly navItems = computed(() => NAV_ITEMS);
   protected readonly isCollapsed = signal(false);
@@ -56,6 +58,13 @@ export class AppShell {
 
   toggleSidenav(): void {
     this.isCollapsed.update((value) => !value);
+  }
+
+  logout(): void {
+    this.auth.logout().subscribe({
+      next: () => void this.router.navigateByUrl('/auth/login'),
+      error: () => void this.router.navigateByUrl('/auth/login'),
+    });
   }
 
   routeLabelKey(route = this.currentRoute()): string {

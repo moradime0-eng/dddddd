@@ -237,10 +237,6 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
               <input matInput dir="ltr" formControlName="merchantAccount" />
               <mat-error>حساب پذیرنده الزامی است</mat-error>
             </mat-form-field>
-            <mat-form-field appearance="outline" class="full">
-              <mat-label>{{ 'gateway.create.notes' | translate }}</mat-label>
-              <textarea matInput rows="2" formControlName="notes"></textarea>
-            </mat-form-field>
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>{{ 'common.back' | translate }}</button>
               <button mat-flat-button color="primary" (click)="submit()" [disabled]="submitting">
@@ -278,7 +274,7 @@ export class GatewayForm {
         timeout: g.timeout, settlementDelay: g.settlementDelay, dailyLimit: g.dailyLimit,
         monthlyLimit: g.monthlyLimit, maxTransaction: g.maxTransaction, minTransaction: g.minTransaction, feeModel: g.feeModel
       });
-      this.accountsForm.patchValue({ settlementAccount: g.settlementAccount, merchantAccount: g.merchantAccount, notes: g.notes ?? '' });
+      this.accountsForm.patchValue({ settlementAccount: g.settlementAccount, merchantAccount: g.merchantAccount });
     }
   }
   @Output() saved = new EventEmitter<GatewayFormValue>();
@@ -325,8 +321,7 @@ export class GatewayForm {
 
   readonly accountsForm = this.fb.group({
     settlementAccount: ['', Validators.required],
-    merchantAccount: ['', Validators.required],
-    notes: ['']
+    merchantAccount: ['', Validators.required]
   });
 
   onProviderChange(code: string): void {

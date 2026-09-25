@@ -48,7 +48,7 @@ interface DashboardData {
         </div>
 
         <div class="stats-grid">
-          <div class="stat-card" routerLink="/merchants">
+          <div class="stat-card" routerLink="/admin/merchants">
             <div class="stat-icon merchants"><mat-icon>storefront</mat-icon></div>
             <div class="stat-body">
               <span class="stat-value">{{ d.merchants.total | smartNumber }}</span>
@@ -56,7 +56,7 @@ interface DashboardData {
               <span class="stat-sub">{{ 'dashboard.activeMerchants' | translate }}: {{ d.merchants.active | smartNumber }}</span>
             </div>
           </div>
-          <div class="stat-card" routerLink="/transactions">
+          <div class="stat-card" routerLink="/admin/transactions">
             <div class="stat-icon transactions"><mat-icon>payments</mat-icon></div>
             <div class="stat-body">
               <span class="stat-value">{{ d.today.successful | smartNumber }}</span>
@@ -72,7 +72,7 @@ interface DashboardData {
               <span class="stat-sub">{{ 'dashboard.thisMonth' | translate }}</span>
             </div>
           </div>
-          <div class="stat-card" routerLink="/gateways">
+          <div class="stat-card" routerLink="/admin/gateways">
             <div class="stat-icon gateways"><mat-icon>lan</mat-icon></div>
             <div class="stat-body">
               <span class="stat-value">{{ d.gateways.length }}</span>
@@ -86,7 +86,7 @@ interface DashboardData {
           <mat-card class="content-card">
             <div class="card-header">
               <div><h3>{{ 'dashboard.recentTransactions' | translate }}</h3><p>{{ 'dashboard.recentTransactionsSub' | translate }}</p></div>
-              <a mat-stroked-button routerLink="/transactions">{{ 'dashboard.viewAll' | translate }}</a>
+              <a mat-stroked-button routerLink="/admin/transactions">{{ 'dashboard.viewAll' | translate }}</a>
             </div>
             @if (d.recentTransactions.length > 0) {
               <table class="data-table">
@@ -112,12 +112,12 @@ interface DashboardData {
             <mat-card class="content-card">
               <div class="card-header">
                 <div><h3>{{ 'dashboard.recentMerchants' | translate }}</h3></div>
-                <a mat-stroked-button routerLink="/merchants/new">{{ 'dashboard.newMerchant' | translate }}</a>
+                <a mat-stroked-button routerLink="/admin/merchants/new">{{ 'dashboard.newMerchant' | translate }}</a>
               </div>
               @if (d.recentMerchants.length > 0) {
                 <div class="merchant-list">
                   @for (m of d.recentMerchants; track m._id) {
-                    <a class="merchant-item" [routerLink]="['/merchants', m._id]">
+                    <a class="merchant-item" [routerLink]="['/admin/merchants', m._id]">
                       <div class="merchant-avatar" [style.background]="avatarColor(m.businessName)">{{ m.businessName.charAt(0) }}</div>
                       <div class="merchant-info"><strong>{{ m.businessName }}</strong><small>{{ m.code }}</small></div>
                       <span class="badge" [ngClass]="'badge-' + m.status">{{ 'merchant.status.' + m.status | translate }}</span>
@@ -132,7 +132,7 @@ interface DashboardData {
             <mat-card class="content-card">
               <div class="card-header">
                 <div><h3>{{ 'dashboard.gateways' | translate }}</h3></div>
-                <a mat-stroked-button routerLink="/gateways">{{ 'dashboard.manage' | translate }}</a>
+                <a mat-stroked-button routerLink="/admin/gateways">{{ 'dashboard.manage' | translate }}</a>
               </div>
               @if (d.gateways.length > 0) {
                 <div class="gateway-list">

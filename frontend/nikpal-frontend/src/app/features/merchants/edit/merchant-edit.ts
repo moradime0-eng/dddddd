@@ -29,7 +29,7 @@ import { MerchantSkeleton } from '../components/merchant-skeleton';
     <section class="page" *ngIf="!loading(); else loadingTpl">
       <header class="edit-header">
         <div>
-          <button mat-icon-button routerLink="/merchants" [attr.aria-label]="'merchant.edit.back' | translate"><mat-icon>arrow_back</mat-icon></button>
+          <button mat-icon-button routerLink="/admin/merchants" [attr.aria-label]="'merchant.edit.back' | translate"><mat-icon>arrow_back</mat-icon></button>
         </div>
         <div>
           <p class="eyebrow">{{ 'merchant.edit.eyebrow' | translate }}</p>
@@ -146,7 +146,7 @@ import { MerchantSkeleton } from '../components/merchant-skeleton';
           </div>
 
           <div class="form-actions">
-            <button mat-stroked-button type="button" routerLink="/merchants">{{ 'merchant.edit.cancel' | translate }}</button>
+            <button mat-stroked-button type="button" routerLink="/admin/merchants">{{ 'merchant.edit.cancel' | translate }}</button>
             <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">
               @if (saving()) {
                 <mat-spinner diameter="20"></mat-spinner>
@@ -217,7 +217,7 @@ export class MerchantEdit implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
       const id = params.get('id');
-      if (!id) { this.router.navigate(['/merchants']); return; }
+      if (!id) { this.router.navigate(['/admin/merchants']); return; }
       this.merchantId = id;
       this.loadMerchant(id);
     });
@@ -249,7 +249,7 @@ export class MerchantEdit implements OnInit, OnDestroy {
         },
         error: () => {
           this.snack.open(this.translate.instant('merchant.edit.loadError'), undefined, { duration: 4000 });
-          this.router.navigate(['/merchants']);
+          this.router.navigate(['/admin/merchants']);
         }
       });
   }
@@ -279,7 +279,7 @@ export class MerchantEdit implements OnInit, OnDestroy {
     this.api.update(this.merchantId, payload).subscribe({
       next: () => {
         this.snack.open(this.translate.instant('merchant.edit.success'), undefined, { duration: 3000 });
-        this.router.navigate(['/merchants', this.merchantId]);
+        this.router.navigate(['/admin/merchants', this.merchantId]);
       },
       error: (err) => {
         this.saving.set(false);

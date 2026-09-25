@@ -3,7 +3,7 @@
 
   <header class="detail-header">
     <div class="header-left">
-      <button mat-icon-button routerLink="/gateways" [attr.aria-label]="'gateway.details.back' | translate"><mat-icon>arrow_back</mat-icon></button>
+      <button mat-icon-button routerLink="/admin/gateways" [attr.aria-label]="'gateway.details.back' | translate"><mat-icon>arrow_back</mat-icon></button>
       <div class="avatar" [style.background]="avatarColor(g.displayName)">{{ g.displayName.charAt(0).toUpperCase() }}</div>
       <div>
         <p class="eyebrow">{{ 'gateway.details.eyebrow' | translate }}</p>
@@ -14,7 +14,7 @@
     <div class="header-actions">
       <gateway-status-chip [status]="g.status" [label]="'gateway.status.' + g.status | translate" />
       <health-badge [status]="g.healthStatus" [label]="'gateway.health.' + g.healthStatus | translate" />
-      <button mat-stroked-button [routerLink]="['/gateways', g._id, 'edit']"><mat-icon>edit</mat-icon> {{ 'gateway.details.edit' | translate }}</button>
+      <button mat-stroked-button [routerLink]="['/admin/gateways', g._id, 'edit']"><mat-icon>edit</mat-icon> {{ 'gateway.details.edit' | translate }}</button>
       <button mat-icon-button [matMenuTriggerFor]="moreMenu" [attr.aria-label]="'common.actions' | translate"><mat-icon>more_vert</mat-icon></button>
       <mat-menu #moreMenu="matMenu">
         <button mat-menu-item (click)="toggleStatus()"><mat-icon>swap_horiz</mat-icon> {{ 'gateway.details.toggleStatus' | translate }}</button>
@@ -178,7 +178,7 @@
             }
           </ul>
         }
-        <a mat-stroked-button color="primary" routerLink="/gateways/routing" class="mt"><mat-icon>open_in_new</mat-icon> {{ 'gateway.details.openRouting' | translate }}</a>
+        <a mat-stroked-button color="primary" routerLink="/admin/gateways/routing" class="mt"><mat-icon>open_in_new</mat-icon> {{ 'gateway.details.openRouting' | translate }}</a>
       </mat-card>
     }
 
@@ -199,7 +199,7 @@
           <div class="info-item"><label>{{ 'gateway.details.settlementDelay' | translate }}</label><span>{{ g.settlementDelay }}h</span></div>
           <div class="info-item"><label>{{ 'gateway.details.feeModel' | translate }}</label><span>{{ 'gateway.fee.' + g.feeModel | translate }}</span></div>
         </div>
-        <a mat-stroked-button color="primary" [routerLink]="['/gateways', g._id, 'settlement']" class="mt"><mat-icon>tune</mat-icon> {{ 'gateway.details.manageSettlement' | translate }}</a>
+        <a mat-stroked-button color="primary" [routerLink]="['/admin/gateways', g._id, 'settlement']" class="mt"><mat-icon>tune</mat-icon> {{ 'gateway.details.manageSettlement' | translate }}</a>
       </mat-card>
     }
 

@@ -194,7 +194,8 @@
     "previewOnly": "Demo data only",
     "toggleNavigation": "Toggle navigation",
     "navigation": "Main navigation",
-    "themeToggle": "Toggle theme"
+    "themeToggle": "Toggle theme",
+    "logout": "Log out"
   },
   "dashboard": {
     "eyebrow": "NikPal",

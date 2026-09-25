@@ -36,7 +36,7 @@ interface StepDef {
       <!-- Left Sidebar: Step Navigator -->
       <aside class="sidebar">
         <div class="sidebar-header">
-          <button mat-icon-button routerLink="/merchants" class="back-btn">
+          <button mat-icon-button routerLink="/admin/merchants" class="back-btn">
             <mat-icon>arrow_forward</mat-icon>
           </button>
           <div>
@@ -593,7 +593,7 @@ export class MerchantCreate {
     this.api.create(payload).subscribe({
       next: (res) => {
         this.snack.open(this.translate.instant('merchant.create.success'), undefined, { duration: 3000 });
-        this.router.navigate(['/merchants', res.data.merchant._id]);
+        this.router.navigate(['/admin/merchants', res.data.merchant._id]);
       },
       error: (err) => {
         this.submitting.set(false);

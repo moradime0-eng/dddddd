@@ -186,7 +186,7 @@ export class GatewayDetails implements OnInit, OnDestroy {
         this.api.remove(g._id).subscribe({
           next: () => {
             this.snack.open(this.translate.instant('gateway.details.deleted'), '', { duration: 2500 });
-            this.router.navigate(['/gateways']);
+            this.router.navigate(['/admin/gateways']);
           },
           error: (err) => this.snack.open(this.api.serverError(err), '', { duration: 3000 })
         });

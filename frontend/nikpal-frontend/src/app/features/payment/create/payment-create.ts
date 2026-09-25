@@ -306,7 +306,7 @@ export class PaymentCreate implements OnInit {
   }
 
   goBack(): void {
-    this.router.navigate(['/transactions']);
+    this.router.navigate(['/admin/transactions']);
   }
 
   /** Resets the form and clears any prior payment result so the user can start another payment. */
@@ -382,7 +382,7 @@ export class PaymentCreate implements OnInit {
           if (result === 'create-another') {
             this.resetForm();
           } else if (result === 'go-to-transactions') {
-            this.router.navigate(['/transactions']);
+            this.router.navigate(['/admin/transactions']);
           }
           // 'close' or undefined: do nothing — remain on the same page.
         });

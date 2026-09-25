@@ -85,6 +85,10 @@
         </div>
       </div>
 
+      <button mat-icon-button type="button" class="toolbar-action" (click)="logout()" [attr.aria-label]="'shell.logout' | translate">
+        <mat-icon>logout</mat-icon>
+      </button>
+
       <button mat-icon-button type="button" class="collapse-button" (click)="toggleSidenav()" [attr.aria-label]="'shell.toggleNavigation' | translate">
         <mat-icon>{{ collapseIcon() }}</mat-icon>
       </button>

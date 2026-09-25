@@ -38,7 +38,7 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
       <!-- Header -->
       <header class="detail-header">
         <div class="header-left">
-          <button mat-icon-button routerLink="/merchants" [attr.aria-label]="'merchant.details.back' | translate">
+          <button mat-icon-button routerLink="/admin/merchants" [attr.aria-label]="'merchant.details.back' | translate">
             <mat-icon>arrow_back</mat-icon>
           </button>
           <div class="avatar" [style.background]="avatarColor(merchant()!.businessName)">
@@ -53,7 +53,7 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
         <div class="header-actions">
           <merchant-status-chip [status]="merchant()!.status" [label]="statusLabel(merchant()!.status)" />
           <merchant-risk-chip [level]="merchant()!.riskLevel" [label]="riskLabel(merchant()!.riskLevel)" />
-          <button mat-stroked-button [routerLink]="['/merchants', merchant()!._id, 'edit']">
+          <button mat-stroked-button [routerLink]="['/admin/merchants', merchant()!._id, 'edit']">
             <mat-icon>edit</mat-icon> {{ 'merchant.details.edit' | translate }}
           </button>
           <button mat-icon-button [matMenuTriggerFor]="moreMenu" [attr.aria-label]="'common.actions' | translate">
@@ -352,7 +352,7 @@ export class MerchantDetails implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
       const id = params.get('id');
-      if (!id) { this.router.navigate(['/merchants']); return; }
+      if (!id) { this.router.navigate(['/admin/merchants']); return; }
       this.loadMerchant(id);
     });
   }
@@ -369,7 +369,7 @@ export class MerchantDetails implements OnInit, OnDestroy {
         },
         error: () => {
           this.snack.open(this.translate.instant('merchant.details.loadError'), undefined, { duration: 4000 });
-          this.router.navigate(['/merchants']);
+          this.router.navigate(['/admin/merchants']);
         }
       });
   }
@@ -503,7 +503,7 @@ export class MerchantDetails implements OnInit, OnDestroy {
       this.api.remove(m._id).subscribe({
         next: () => {
           this.snack.open(this.translate.instant('merchant.details.deleted'), undefined, { duration: 3000 });
-          this.router.navigate(['/merchants']);
+          this.router.navigate(['/admin/merchants']);
         },
         error: () => this.snack.open(this.translate.instant('merchant.details.deleteError'), undefined, { duration: 4000 })
       });

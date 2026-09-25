@@ -315,6 +315,6 @@ export class GatewayOperations implements OnInit, OnDestroy {
   }
 
   close(): void {
-    this.router.navigate(['/gateways', this.id]);
+    this.router.navigate(['/admin/gateways', this.id]);
   }
 }

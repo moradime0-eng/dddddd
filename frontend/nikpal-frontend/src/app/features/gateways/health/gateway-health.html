@@ -6,7 +6,7 @@
       <p class="subtitle">{{ 'gateway.health.subtitle' | translate }}</p>
     </div>
     <div class="header-actions">
-      <button mat-stroked-button routerLink="/gateways"><mat-icon>arrow_back</mat-icon> {{ 'gateway.health.back' | translate }}</button>
+      <button mat-stroked-button routerLink="/admin/gateways"><mat-icon>arrow_back</mat-icon> {{ 'gateway.health.back' | translate }}</button>
       <button mat-stroked-button (click)="load()"><mat-icon>refresh</mat-icon> {{ 'common.refresh' | translate }}</button>
     </div>
   </header>
@@ -20,7 +20,7 @@
   } @else {
     <div class="health-grid">
       @for (g of gateways(); track g._id) {
-        <mat-card class="health-card" [routerLink]="['/gateways', g._id, 'health']">
+        <mat-card class="health-card" [routerLink]="['/admin/gateways', g._id, 'health']">
           <div class="health-card__head">
             <div class="hc-id">
               <strong>{{ g.displayName }}</strong>

@@ -17,14 +17,14 @@ export interface MerchantAttrs {
   merchantId: string; // immutable internal id (uuid-like or ObjectId as string)
   code: string; // NKP-00000001 (public ID)
   businessName: string;
-  legalName: string;
+  legalName?: string;
   ownerFullName: string;
-  nationalId: string;
-  registrationNumber: string;
+  nationalId?: string;
+  registrationNumber?: string;
   economicCode?: string;
   contactPerson: string;
   mobile: string;
-  email: string;
+  email?: string;
   website?: string;
   description?: string;
   logo?: {
@@ -74,14 +74,14 @@ const merchantSchema = new Schema<MerchantAttrs>({
   merchantId: { type: String, required: true, unique: true, index: true },
   code: { type: String, required: true, unique: true, index: true },
   businessName: { type: String, required: true, index: true },
-  legalName: { type: String, required: true },
+  legalName: { type: String, default: '' },
   ownerFullName: { type: String, required: true },
-  nationalId: { type: String, required: true, index: true },
-  registrationNumber: { type: String, required: true },
+  nationalId: { type: String, index: true, sparse: true },
+  registrationNumber: { type: String, default: '' },
   economicCode: { type: String },
   contactPerson: { type: String, required: true },
   mobile: { type: String, required: true, index: true },
-  email: { type: String, required: true, index: true },
+  email: { type: String, index: true, sparse: true },
   website: { type: String },
   description: { type: String },
   logo: {

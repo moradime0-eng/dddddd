@@ -10,7 +10,7 @@
         <p class="subtitle">{{ 'gateway.settlement.subtitle' | translate }}</p>
       </div>
       <div class="header-actions">
-        <button mat-stroked-button [routerLink]="['/gateways', g._id]"><mat-icon>arrow_back</mat-icon> {{ 'gateway.settlement.back' | translate }}</button>
+        <button mat-stroked-button [routerLink]="['/admin/gateways', g._id]"><mat-icon>arrow_back</mat-icon> {{ 'gateway.settlement.back' | translate }}</button>
         <button mat-flat-button color="primary" (click)="save()"><mat-icon>save</mat-icon> {{ 'gateway.settlement.save' | translate }}</button>
       </div>
     </header>

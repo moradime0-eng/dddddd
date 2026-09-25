@@ -510,7 +510,7 @@ export class Transactions implements OnInit {
   }
 
   goToCreate(): void {
-    this.router.navigate(['/payments/new']);
+    this.router.navigate(['/admin/payments/new']);
   }
 
   viewDetail(tx: Transaction): void {

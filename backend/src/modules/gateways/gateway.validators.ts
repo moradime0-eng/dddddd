@@ -65,7 +65,7 @@ export const terminalValidators = {
   list: [param('id').isString().notEmpty()],
   create: [
     param('id').isString().notEmpty(),
-    body('terminalId').isString().trim().notEmpty(),
+    body('terminalId').optional().isString().trim(),
     body('terminalName').optional().isString().trim(),
     body('acceptorId').optional().isString().trim(),
     body('merchantId').optional().isString().trim(),

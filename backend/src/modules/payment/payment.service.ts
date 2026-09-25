@@ -371,7 +371,7 @@ export class PaymentService {
           displayName: g.displayName,
           providerCode: g.providerCode,
           environment: g.environment,
-          terminals: terminals.map((t) => ({ _id: t._id.toString(), terminalName: t.terminalName, terminalId: t.terminalId })),
+          terminals: terminals.map((t) => ({ _id: t._id.toString(), terminalName: t.terminalName, terminalId: t.terminalId ?? '' })),
         });
       }
     }

@@ -86,7 +86,7 @@ export class OperationsService {
     if (!terminal) throw new Error('TERMINAL_NOT_FOUND');
 
     const creds = mellatService.resolveCredentials(terminal.credentials, {
-      terminalId: terminal.terminalId,
+      terminalId: terminal.terminalId ?? '',
       environment: gateway.environment === 'sandbox' ? 'sandbox' : 'production'
     });
 
@@ -94,7 +94,7 @@ export class OperationsService {
       gatewayId,
       gatewayName: gateway.displayName,
       providerCode: gateway.providerCode,
-      terminalId: terminal.terminalId,
+      terminalId: terminal.terminalId ?? '',
       credentials: creds,
       environment: gateway.environment === 'sandbox' ? 'sandbox' : 'production'
     };

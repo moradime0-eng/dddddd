@@ -184,10 +184,11 @@ export class GatewayService {
   }
 
   async addTerminal(gatewayId: string, data: Partial<GatewayTerminalAttrs>, actorId: string) {
+    // Auto-generate terminalId for API-based providers that don't use one.
     if (!data.terminalId || !data.terminalId.trim()) {
-      throw new Error('TERMINAL_ID_REQUIRED');
+      data.terminalId = `auto-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     }
-    // Provider-specific required credentials (Mellat today).
+    // Provider-specific required credentials.
     const creds = (data.credentials ?? {}) as Record<string, unknown>;
     if (data.psp === 'mellat') {
       if (!creds['username'] || !String(creds['username']).trim()) throw new Error('MELLAT_USERNAME_REQUIRED');

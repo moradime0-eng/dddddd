@@ -34,7 +34,7 @@ export interface GatewayNote {
 
 export interface GatewayTerminalAttrs {
   gatewayId: string;
-  terminalId: string;
+  terminalId?: string;
   terminalName: string;
   acceptorId: string;
   merchantId: string;
@@ -107,7 +107,7 @@ const noteSchema = new Schema<GatewayNote>({
 
 const terminalSchema = new Schema<GatewayTerminalAttrs>({
   gatewayId: { type: String, required: true, index: true },
-  terminalId: { type: String, required: true },
+  terminalId: { type: String, default: '' },
   terminalName: { type: String, default: '' },
   acceptorId: { type: String, default: '' },
   merchantId: { type: String, default: '' },

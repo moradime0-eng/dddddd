@@ -1177,8 +1177,16 @@
       "fields": {
         "terminalName": "Terminal Name",
         "terminalId": "Terminal ID",
+        "terminalCode": "Terminal Code",
+        "merchantCode": "Merchant Code",
         "username": "Username",
         "password": "Password",
+        "pin": "PIN Code",
+        "apiKey": "API Key",
+        "apiSecret": "API Secret",
+        "privateKey": "Private Key (RSA)",
+        "certificate": "Digital Certificate",
+        "sandboxMode": "Sandbox Mode",
         "environment": "Environment",
         "status": "Status",
         "priority": "Priority",
@@ -1191,8 +1199,16 @@
       "help": {
         "terminalName": "A friendly name to identify this terminal in the admin panel.",
         "terminalId": "The terminal identifier assigned by the provider (numeric).",
+        "terminalCode": "The terminal code assigned by the bank (numeric).",
+        "merchantCode": "The merchant code assigned by the bank (numeric).",
         "username": "The username used to authenticate with the provider.",
         "password": "The secret password used to authenticate with the provider.",
+        "pin": "The secret PIN code provided by the payment provider.",
+        "apiKey": "The API key used to authenticate with the service.",
+        "apiSecret": "The API secret key (if required).",
+        "privateKey": "RSA private key used to sign requests.",
+        "certificate": "Digital certificate for mutual authentication.",
+        "sandboxMode": "Enable sandbox mode for testing.",
         "environment": "Production or sandbox endpoint used for this terminal.",
         "status": "Internal routing status of the terminal.",
         "priority": "Routing priority relative to other terminals (higher = preferred).",
@@ -1200,7 +1216,11 @@
         "dailyLimit": "Maximum allowed transaction volume per day (0 = unlimited).",
         "acceptorId": "Acceptor identifier (optional, provider-specific).",
         "merchantId": "Merchant identifier (optional, provider-specific).",
-        "bankTerminalCode": "Bank terminal code (optional, provider-specific)."
+        "bankTerminalCode": "Bank terminal code (optional, provider-specific).",
+        "samanMerchantId": "Saman bank merchant identifier (numeric).",
+        "iranKishAcceptorId": "Iran Kish acceptor identifier (numeric).",
+        "zarinpalMerchantId": "ZarinPal Merchant ID.",
+        "zarinpalApiKey": "ZarinPal API Key (Authority)."
       },
       "validation": {
         "required": "This field is required.",
@@ -1215,8 +1235,25 @@
     },
     "providers": {
       "mellat": "Mellat",
+      "parsian": "Parsian",
+      "saman": "Saman",
+      "sep": "SEP (Saman Electronic Payment)",
+      "pasargad": "Pasargad",
+      "asan_pardakht": "Asan Pardakht",
+      "beh_pardakht": "Beh Pardakht",
+      "iran_kish": "Iran Kish",
+      "fanava": "Fanava",
+      "zarinpal": "ZarinPal",
+      "idpay": "IDPay",
+      "nextpay": "NextPay",
+      "pay_ir": "Pay.ir",
       "auth": {
-        "username_password": "Username / Password"
+        "username_password": "Username / Password",
+        "pin_based": "PIN Code",
+        "terminal_password": "Terminal ID / Password",
+        "certificate": "Digital Certificate (RSA)",
+        "api_key": "API Key",
+        "merchant_authority": "Merchant ID / API Key"
       }
     },
     "ops": {

@@ -1,8 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatPaginatorIntl } from '@angular/material/paginator';
 import { MatButtonModule } from '@angular/material/button';
@@ -17,6 +15,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SmartCurrencyPipe, SmartDatePipe } from '../../shared/pipes/smart-date.pipe';
 import { SettlementService, SettlementBatch, SettlementSummary } from './settlement.service';
 import { PaymentService } from '../payment/payment.service';
 import { ConfirmDialog } from './confirm-dialog';
@@ -30,44 +29,63 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
   providers: [{ provide: MatPaginatorIntl, useClass: AppPaginatorIntl }],
   imports: [
     CommonModule, FormsModule, TranslatePipe,
-    MatTableModule, MatPaginatorModule, MatButtonModule,
+    MatPaginatorModule, MatButtonModule,
     MatIconModule, MatCardModule, MatProgressSpinnerModule,
     MatFormFieldModule, MatInputModule, MatSelectModule,
     MatTooltipModule, MatDialogModule, MatSnackBarModule,
+    SmartDatePipe, SmartCurrencyPipe,
   ],
   styles: [`
-    :host { display: block; direction: rtl; padding: 24px; }
+    :host { display: block; direction: rtl; padding: 24px; max-width: 1200px; margin: 0 auto; }
     .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
     .page-header__left { display: flex; align-items: center; gap: 12px; }
     .page-header h1 { font-size: 1.5rem; font-weight: 700; color: #0f172a; margin: 0; }
     .page-header mat-icon { color: #00a86b; font-size: 32px; width: 32px; height: 32px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .summary-card { padding: 18px; border-radius: 16px; border: 1px solid #e8ecf1; display: flex; flex-direction: column; gap: 8px; }
+    .summary-card__icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+    .summary-card__icon mat-icon { font-size: 20px; width: 20px; height: 20px; }
+    .summary-card__label { font-size: 0.75rem; color: #64748b; font-weight: 600; }
+    .summary-card__value { font-size: 1.3rem; font-weight: 800; color: #0f172a; }
+    .summary-card__value.prepared { color: #ea580c; }
+    .summary-card__value.processing { color: #2563eb; }
+    .summary-card__value.settled { color: #16a34a; }
+    .summary-card__value.pending { color: #7c3aed; }
     .filters-bar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
-    .filters-bar mat-form-field { min-width: 160px; }
-    .filters-bar .range-field { max-width: 160px; }
-    .summary-bar { display: flex; gap: 20px; margin-bottom: 16px; padding: 16px; background: #f8fafc; border-radius: 12px; border: 1px solid #e8ecf1; flex-wrap: wrap; }
-    .summary-item { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
-    .summary-item small { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; }
-    .summary-item span { font-size: 1.1rem; font-weight: 700; color: #0f172a; }
-    .summary-item span.prepared { color: #ea580c; }
-    .summary-item span.settled { color: #16a34a; }
-    .summary-item span.pending-amt { color: #2563eb; }
-    .table-card { border-radius: 16px; overflow: hidden; }
-    table { width: 100%; direction: rtl; }
-    th { background: #f8fafc; font-weight: 600; color: #475569; padding: 12px 16px; text-align: right; }
-    td { padding: 12px 16px; color: #1e293b; }
-    .status-chip { font-size: 0.75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; white-space: nowrap; }
-    .status-PREPARED { background: #fff3e0; color: #e65100; }
-    .status-PROCESSING { background: #e3f2fd; color: #1565c0; }
-    .status-SETTLED { background: #e8f5e9; color: #2e7d32; }
-    .status-FAILED { background: #ffebee; color: #c62828; }
-    .status-CANCELLED { background: #f3e5f5; color: #6a1b9a; }
-    .amount-cell { font-weight: 600; font-family: monospace; }
-    .actions-cell { white-space: nowrap; }
-    .actions-cell button { min-width: 0; padding: 0 8px; }
+    .filters-bar mat-form-field { min-width: 150px; }
+    .filters-bar .range-field { max-width: 150px; }
+    .settlement-grid { display: flex; flex-direction: column; gap: 12px; }
+    .settlement-card { padding: 18px 20px; border-radius: 16px; border: 1px solid #e8ecf1; transition: box-shadow 0.2s; }
+    .settlement-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+    .settlement-card__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .settlement-card__merchant { display: flex; align-items: center; gap: 10px; }
+    .merchant-avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 1rem; flex-shrink: 0; }
+    .merchant-avatar.m0 { background: linear-gradient(135deg, #0ea5e9, #6366f1); }
+    .merchant-avatar.m1 { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+    .merchant-avatar.m2 { background: linear-gradient(135deg, #10b981, #06b6d4); }
+    .merchant-avatar.m3 { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
+    .settlement-card__name { font-weight: 700; color: #0f172a; font-size: 0.95rem; }
+    .settlement-card__date { color: #64748b; font-size: 0.78rem; }
+    .settlement-card__status { font-size: 0.72rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+    .st-PREPARED { background: #fff3e0; color: #e65100; }
+    .st-PROCESSING { background: #e3f2fd; color: #1565c0; }
+    .st-SETTLED { background: #e8f5e9; color: #2e7d32; }
+    .st-FAILED { background: #ffebee; color: #c62828; }
+    .st-CANCELLED { background: #f3e5f5; color: #6a1b9a; }
+    .settlement-card__meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .meta-item { display: flex; flex-direction: column; gap: 2px; }
+    .meta-item__label { font-size: 0.68rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; }
+    .meta-item__value { font-size: 0.9rem; color: #0f172a; font-weight: 600; }
+    .meta-item__value.amount { color: #00a86b; font-weight: 800; font-size: 1rem; }
+    .meta-item__value.fee { color: #dc2626; font-weight: 600; }
+    .meta-item__value.net { color: #16a34a; font-weight: 800; }
+    .settlement-card__actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; border-top: 1px solid #f1f5f9; padding-top: 12px; }
+    .settlement-card__actions button { display: flex; align-items: center; gap: 6px; }
     .empty-state { text-align: center; padding: 48px; color: #64748b; }
     .empty-state mat-icon { font-size: 48px; width: 48px; height: 48px; color: #cbd5e1; }
     .empty-state p { margin-top: 16px; }
     .loading { display: flex; justify-content: center; padding: 48px; }
+    @media (max-width: 768px) { :host { padding: 16px; } .summary-grid { grid-template-columns: 1fr 1fr; } .settlement-card__meta { grid-template-columns: 1fr 1fr; } }
   `],
   template: `
     <div class="page-header">
@@ -76,142 +94,101 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
         <h1>{{ 'settlement.page.title' | translate }}</h1>
       </div>
       <button mat-flat-button color="primary" (click)="runNow()" [disabled]="running()">
-        @if (running()) {
-          <mat-spinner diameter="20"></mat-spinner>
-        } @else {
-          <mat-icon>play_arrow</mat-icon>
-        }
+        @if (running()) { <mat-spinner diameter="20"></mat-spinner> } @else { <mat-icon>play_arrow</mat-icon> }
         {{ 'settlement.page.runNow' | translate }}
       </button>
     </div>
 
-    <!-- Summary -->
     @if (!loading()) {
-      <div class="summary-bar">
-        <div class="summary-item">
-          <small>{{ 'settlement.page.prepared' | translate }}</small>
-          <span class="prepared">{{ summary().prepared | number }}</span>
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="summary-card__icon" style="background:#fff3e0"><mat-icon style="color:#ea580c">pending_actions</mat-icon></div>
+          <span class="summary-card__label">{{ 'settlement.page.prepared' | translate }}</span>
+          <span class="summary-card__value prepared">{{ summary().prepared | number }}</span>
         </div>
-        <div class="summary-item">
-          <small>{{ 'settlement.page.processing' | translate }}</small>
-          <span>{{ summary().processing | number }}</span>
+        <div class="summary-card">
+          <div class="summary-card__icon" style="background:#e3f2fd"><mat-icon style="color:#2563eb">sync</mat-icon></div>
+          <span class="summary-card__label">{{ 'settlement.page.processing' | translate }}</span>
+          <span class="summary-card__value processing">{{ summary().processing | number }}</span>
         </div>
-        <div class="summary-item">
-          <small>{{ 'settlement.page.settledToday' | translate }}</small>
-          <span class="settled">{{ summary().settledToday | number }}</span>
+        <div class="summary-card">
+          <div class="summary-card__icon" style="background:#e8f5e9"><mat-icon style="color:#16a34a">check_circle</mat-icon></div>
+          <span class="summary-card__label">{{ 'settlement.page.settledToday' | translate }}</span>
+          <span class="summary-card__value settled">{{ summary().settledToday | number }}</span>
         </div>
-        <div class="summary-item">
-          <small>{{ 'settlement.page.pendingAmount' | translate }}</small>
-          <span class="pending-amt">{{ summary().pendingAmount | number }} {{ 'common.rial' | translate }}</span>
+        <div class="summary-card">
+          <div class="summary-card__icon" style="background:#f3e8ff"><mat-icon style="color:#7c3aed">payments</mat-icon></div>
+          <span class="summary-card__label">{{ 'settlement.page.pendingAmount' | translate }}</span>
+          <span class="summary-card__value pending">{{ summary().pendingAmount | smartCurrency }}</span>
         </div>
       </div>
     }
 
-    <!-- Filters -->
     <div class="filters-bar">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settlement.page.merchantFilter' | translate }}</mat-label>
         <mat-select [(ngModel)]="filterMerchant" multiple (selectionChange)="applyFilters()">
-          @for (m of merchants(); track m.merchantId) {
-            <mat-option [value]="m.merchantId">{{ m.businessName }}</mat-option>
-          }
+          @for (m of merchants(); track m.merchantId) { <mat-option [value]="m.merchantId">{{ m.businessName }}</mat-option> }
         </mat-select>
       </mat-form-field>
-
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settlement.page.statusFilter' | translate }}</mat-label>
         <mat-select [(ngModel)]="filterStatus" (selectionChange)="applyFilters()">
           <mat-option value="">{{ 'settlement.page.allStatuses' | translate }}</mat-option>
-          <mat-option value="PREPARED">{{ 'settlement.status.PREPARED' | translate }}</mat-option>
-          <mat-option value="PROCESSING">{{ 'settlement.status.PROCESSING' | translate }}</mat-option>
-          <mat-option value="SETTLED">{{ 'settlement.status.SETTLED' | translate }}</mat-option>
-          <mat-option value="FAILED">{{ 'settlement.status.FAILED' | translate }}</mat-option>
-          <mat-option value="CANCELLED">{{ 'settlement.status.CANCELLED' | translate }}</mat-option>
+          @for (s of ['PREPARED','PROCESSING','SETTLED','FAILED','CANCELLED']; track s) {
+            <mat-option [value]="s">{{ 'settlement.status.' + s | translate }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
-
       <mat-form-field appearance="outline" class="range-field">
         <mat-label>{{ 'settlement.page.dateFrom' | translate }}</mat-label>
         <input matInput type="date" [(ngModel)]="filterDateFrom" (change)="applyFilters()" />
       </mat-form-field>
-
       <mat-form-field appearance="outline" class="range-field">
         <mat-label>{{ 'settlement.page.dateTo' | translate }}</mat-label>
         <input matInput type="date" [(ngModel)]="filterDateTo" (change)="applyFilters()" />
       </mat-form-field>
-
-      <button mat-stroked-button (click)="resetFilters()">
-        <mat-icon>refresh</mat-icon> {{ 'common.reset' | translate }}
-      </button>
+      <button mat-stroked-button (click)="resetFilters()"><mat-icon>refresh</mat-icon> {{ 'common.reset' | translate }}</button>
     </div>
 
     @if (loading()) {
-      <div class="loading">
-        <mat-spinner diameter="40"></mat-spinner>
-      </div>
+      <div class="loading"><mat-spinner diameter="40"></mat-spinner></div>
     } @else if (batches().length === 0) {
-      <mat-card class="empty-state">
-        <mat-icon>account_balance</mat-icon>
-        <p>{{ 'settlement.page.empty' | translate }}</p>
-      </mat-card>
+      <mat-card class="empty-state"><mat-icon>account_balance</mat-icon><p>{{ 'settlement.page.empty' | translate }}</p></mat-card>
     } @else {
-      <mat-card class="table-card">
-        <table mat-table [dataSource]="batches()">
-          <ng-container matColumnDef="merchantId">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colMerchant' | translate }}</th>
-            <td mat-cell *matCellDef="let b">{{ getMerchantName(b.merchantId) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="businessDate">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colDate' | translate }}</th>
-            <td mat-cell *matCellDef="let b">{{ b.businessDate }}</td>
-          </ng-container>
-          <ng-container matColumnDef="amount">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colAmount' | translate }}</th>
-            <td mat-cell *matCellDef="let b" class="amount-cell">{{ b.amount | number }} {{ 'common.rial' | translate }}</td>
-          </ng-container>
-          <ng-container matColumnDef="transactionCount">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colTxCount' | translate }}</th>
-            <td mat-cell *matCellDef="let b">{{ b.transactionCount }}</td>
-          </ng-container>
-          <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colStatus' | translate }}</th>
-            <td mat-cell *matCellDef="let b">
-              <span class="status-chip" [ngClass]="'status-' + b.status">{{ 'settlement.status.' + b.status | translate }}</span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="createdAt">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colCreatedAt' | translate }}</th>
-            <td mat-cell *matCellDef="let b">{{ b.createdAt | date:'jy/jm/jd HH:mm' }}</td>
-          </ng-container>
-          <ng-container matColumnDef="settledAt">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colSettledAt' | translate }}</th>
-            <td mat-cell *matCellDef="let b">{{ b.settledAt ? (b.settledAt | date:'jy/jm/jd HH:mm') : '-' }}</td>
-          </ng-container>
-          <ng-container matColumnDef="referenceNumber">
-            <th mat-header-cell *matHeaderCellDef>{{ 'settlement.page.colRef' | translate }}</th>
-            <td mat-cell *matCellDef="let b">{{ b.referenceNumber || '-' }}</td>
-          </ng-container>
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef></th>
-            <td mat-cell *matCellDef="let b" class="actions-cell">
+      <div class="settlement-grid">
+        @for (b of batches(); track b._id; let i = $index) {
+          <mat-card class="settlement-card">
+            <div class="settlement-card__top">
+              <div class="settlement-card__merchant">
+                <div class="merchant-avatar m{{ i % 4 }}">{{ getMerchantName(b.merchantId).charAt(0) }}</div>
+                <div>
+                  <div class="settlement-card__name">{{ getMerchantName(b.merchantId) }}</div>
+                  <div class="settlement-card__date">{{ b.businessDate }}</div>
+                </div>
+              </div>
+              <span class="settlement-card__status st-{{ b.status }}">{{ 'settlement.status.' + b.status | translate }}</span>
+            </div>
+            <div class="settlement-card__meta">
+              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colAmount' | translate }}</span><span class="meta-item__value amount">{{ b.amount | smartCurrency }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.fee' | translate }}</span><span class="meta-item__value fee">{{ calcFee(b.amount) | smartCurrency }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.netAmount' | translate }}</span><span class="meta-item__value net">{{ (b.amount - calcFee(b.amount)) | smartCurrency }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colTxCount' | translate }}</span><span class="meta-item__value">{{ b.transactionCount }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colCreatedAt' | translate }}</span><span class="meta-item__value">{{ b.createdAt | smartDate:'medium' }}</span></div>
+              @if (b.settledAt) { <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colSettledAt' | translate }}</span><span class="meta-item__value">{{ b.settledAt | smartDate:'medium' }}</span></div> }
+              @if (b.referenceNumber) { <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colRef' | translate }}</span><span class="meta-item__value" dir="ltr">{{ b.referenceNumber }}</span></div> }
+            </div>
+            <div class="settlement-card__actions">
               @if (b.status === 'PREPARED' || b.status === 'PROCESSING') {
-                <button mat-flat-button color="primary" (click)="confirmSettlement(b)">
-                  <mat-icon>check_circle</mat-icon> {{ 'settlement.page.confirmBtn' | translate }}
-                </button>
-                <button mat-stroked-button color="warn" style="margin-inline-start:4px" (click)="markFailed(b)">
-                  <mat-icon>cancel</mat-icon>
-                </button>
+                <button mat-flat-button color="primary" (click)="confirmSettlement(b)"><mat-icon>check_circle</mat-icon> {{ 'settlement.page.confirmBtn' | translate }}</button>
+                <button mat-stroked-button color="warn" (click)="markFailed(b)"><mat-icon>cancel</mat-icon> {{ 'settlement.page.markFailed' | translate }}</button>
               }
-              <button mat-icon-button (click)="viewDetails(b)">
-                <mat-icon>visibility</mat-icon>
-              </button>
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-        </table>
-        <mat-paginator [length]="total()" [pageSize]="pageSize()" [pageSizeOptions]="[10, 20, 50]" (page)="onPageChange($event)" showFirstLastButtons dir="rtl" />
-      </mat-card>
+              <button mat-icon-button (click)="viewDetails(b)" [matTooltip]="'settlement.page.viewDetails' | translate"><mat-icon>visibility</mat-icon></button>
+            </div>
+          </mat-card>
+        }
+      </div>
+      <mat-paginator [length]="total()" [pageIndex]="page() - 1" [pageSize]="pageSize()" [pageSizeOptions]="[10, 20, 50]" (page)="onPageChange($event)" showFirstLastButtons dir="rtl" />
     }
   `,
 })
@@ -236,11 +213,24 @@ export class Settlements implements OnInit {
   filterStatus = '';
   filterDateFrom = '';
   filterDateTo = '';
+  feePercent = 1.5;
 
   ngOnInit(): void {
     this.loadMerchants();
     this.loadSummary();
     this.loadBatches();
+    this.loadFeeSettings();
+  }
+
+  loadFeeSettings(): void {
+    this.settlementService.getFeeSettings().subscribe({
+      next: (res) => { if (res.data?.feePercent !== undefined) this.feePercent = res.data.feePercent; },
+      error: () => {},
+    });
+  }
+
+  calcFee(amount: number): number {
+    return Math.round(amount * this.feePercent / 100);
   }
 
   loadMerchants(): void {
@@ -319,9 +309,11 @@ export class Settlements implements OnInit {
   }
 
   confirmSettlement(batch: SettlementBatch): void {
+    const fee = this.calcFee(batch.amount);
+    const net = batch.amount - fee;
     const dialogRef = this.dialog.open(ConfirmDialog, {
-      data: { batch, merchantName: this.getMerchantName(batch.merchantId) },
-      width: '480px', direction: 'rtl',
+      data: { batch, merchantName: this.getMerchantName(batch.merchantId), fee, net, feePercent: this.feePercent },
+      width: '520px', direction: 'rtl',
     });
     dialogRef.afterClosed().subscribe((result) => {
       if (result?.confirmed) {

@@ -148,4 +148,8 @@ export class SettlementService {
   resolveReconciliation(id: string, input: { mismatchReason?: string; reviewerNotes?: string; reviewResult: string }): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/reconciliation/${id}/resolve`, input);
   }
+
+  getFeeSettings(): Observable<{ data: { feePercent: number } }> {
+    return this.http.get<{ data: { feePercent: number } }>(`${this.baseUrl}/fee-settings`);
+  }
 }

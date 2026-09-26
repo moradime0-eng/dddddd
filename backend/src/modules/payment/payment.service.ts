@@ -563,16 +563,20 @@ export class PaymentService {
       }
     } else {
       // No specific terminal → find gateway by default config
-      const gatewayCode = cfg.payment?.defaultGateway ?? 'dummy';
-      gateway = await GatewayModel.findOne({
-        providerCode: gatewayCode,
-        deletedAt: { $exists: false },
-      });
+      const gatewayCode = cfg.payment?.defaultGateway;
+      if (gatewayCode) {
+        gateway = await GatewayModel.findOne({
+          providerCode: gatewayCode,
+          deletedAt: { $exists: false },
+        });
+      }
 
-      if (!gateway && gatewayCode !== 'dummy') {
-        // Fallback: use any online gateway
+      if (!gateway) {
+        // Fallback: use any online production gateway (exclude dummy/sandbox)
         gateway = await GatewayModel.findOne({
           status: 'online',
+          providerCode: { $ne: 'dummy' },
+          environment: { $ne: 'sandbox' },
           deletedAt: { $exists: false },
         }).sort({ priority: 1 });
       }

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -9,6 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -30,7 +32,7 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
   imports: [
     CommonModule, FormsModule, RouterLink, TranslatePipe,
     MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatDialogModule,
+    MatMenuModule, MatSnackBarModule, MatTabsModule, MatTooltipModule, MatDialogModule, MatProgressSpinnerModule,
     MerchantStatusChip, MerchantRiskChip, MerchantSkeleton
   ],
   template: `
@@ -75,6 +77,7 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
       <mat-card class="tabs-card">
         <nav mat-tab-nav-bar [tabPanel]="tabPanel">
           <a mat-tab-link [active]="activeTab() === 'overview'" (click)="activeTab.set('overview')">{{ 'merchant.details.tabOverview' | translate }}</a>
+          <a mat-tab-link [active]="activeTab() === 'terminals'" (click)="activeTab.set('terminals'); loadTerminals()">{{ 'merchant.details.tabTerminals' | translate }}</a>
           <a mat-tab-link [active]="activeTab() === 'timeline'" (click)="activeTab.set('timeline'); loadTimeline()">{{ 'merchant.details.tabTimeline' | translate }}</a>
           <a mat-tab-link [active]="activeTab() === 'notes'" (click)="activeTab.set('notes'); loadNotes()">{{ 'merchant.details.tabNotes' | translate }}</a>
           <a mat-tab-link [active]="activeTab() === 'settings'" (click)="activeTab.set('settings')">{{ 'merchant.details.tabSettings' | translate }}</a>
@@ -141,6 +144,59 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
               </button>
             </mat-card>
           </div>
+        </div>
+
+        <!-- Terminals Tab -->
+        <div class="tab-content" *ngIf="activeTab() === 'terminals'">
+          <mat-card class="info-card">
+            <h3>{{ 'merchant.terminals.title' | translate }}</h3>
+            <p class="danger-desc">{{ 'merchant.terminals.description' | translate }}</p>
+
+            <div class="routing-mode-toggle">
+              <mat-card class="mode-option" [class.active]="terminalRoutingMode() === 'all'" (click)="terminalRoutingMode.set('all')">
+                <mat-icon>dns</mat-icon>
+                <strong>{{ 'merchant.terminals.modeAll' | translate }}</strong>
+                <small>{{ 'merchant.terminals.modeAllDesc' | translate }}</small>
+              </mat-card>
+              <mat-card class="mode-option" [class.active]="terminalRoutingMode() === 'assigned'" (click)="terminalRoutingMode.set('assigned')">
+                <mat-icon>tune</mat-icon>
+                <strong>{{ 'merchant.terminals.modeAssigned' | translate }}</strong>
+                <small>{{ 'merchant.terminals.modeAssignedDesc' | translate }}</small>
+              </mat-card>
+            </div>
+
+            @if (terminalRoutingMode() === 'assigned') {
+              <div class="terminal-list">
+                @if (terminalsLoading()) {
+                  <p class="empty-msg">{{ 'common.loading' | translate }}</p>
+                } @else if (allTerminals().length === 0) {
+                  <p class="empty-msg">{{ 'merchant.terminals.noTerminals' | translate }}</p>
+                } @else {
+                  @for (t of allTerminals(); track t._id) {
+                    <div class="terminal-item" [class.selected]="selectedTerminalIds().has(t._id)" (click)="toggleTerminal(t._id)">
+                      <div class="terminal-check">
+                        <mat-icon>{{ selectedTerminalIds().has(t._id) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                      </div>
+                      <div class="terminal-info">
+                        <strong>{{ t.terminalName || t.terminalId || ('merchant.terminals.unnamed' | translate) }}</strong>
+                        <small>{{ t.psp }} · {{ t.terminalId }}</small>
+                      </div>
+                      <span class="terminal-status" [class.active]="t.status === 'active'">
+                        {{ t.status === 'active' ? ('merchant.terminals.active' | translate) : t.status }}
+                      </span>
+                    </div>
+                  }
+                }
+              </div>
+
+              <div class="terminals-actions">
+                <button mat-flat-button color="primary" (click)="saveTerminalAssignment()" [disabled]="terminalsSaving()">
+                  @if (terminalsSaving()) { <mat-spinner diameter="20"></mat-spinner> }
+                  {{ 'merchant.terminals.save' | translate }}
+                </button>
+              </div>
+            }
+          </mat-card>
         </div>
 
         <!-- Timeline Tab -->
@@ -319,9 +375,35 @@ import { MerchantApiCredentialsDialog } from '../components/merchant-api-credent
     .account-row strong { color: #0f172a; font-size: 0.95rem; }
     .password-form { display: grid; gap: 12px; }
     .account-actions { margin-top: 4px; }
+    .routing-mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .mode-option {
+      padding: 16px; border-radius: 14px; cursor: pointer; border: 2px solid #e8ecf1;
+      transition: all 0.2s; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .mode-option mat-icon { font-size: 28px; width: 28px; height: 28px; color: #94a3b8; }
+    .mode-option strong { font-size: 0.9rem; color: #334155; }
+    .mode-option small { color: #94a3b8; font-size: 0.75rem; }
+    .mode-option.active { border-color: #00a86b; background: #ecfdf5; }
+    .mode-option.active mat-icon { color: #00a86b; }
+    .terminal-list { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+    .terminal-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+      border: 1px solid #e8ecf1; border-radius: 12px; cursor: pointer; transition: all 0.2s;
+    }
+    .terminal-item:hover { background: #f8fafc; }
+    .terminal-item.selected { border-color: #00a86b; background: #ecfdf5; }
+    .terminal-check mat-icon { color: #94a3b8; font-size: 22px; width: 22px; height: 22px; }
+    .terminal-item.selected .terminal-check mat-icon { color: #00a86b; }
+    .terminal-info { flex: 1; }
+    .terminal-info strong { display: block; font-size: 0.88rem; color: #0f172a; }
+    .terminal-info small { color: #94a3b8; font-size: 0.75rem; }
+    .terminal-status { font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #e2e8f0; color: #475569; }
+    .terminal-status.active { background: #dcfce7; color: #166534; }
+    .terminals-actions { margin-top: 16px; display: flex; justify-content: flex-end; }
     @media (max-width: 768px) {
       .page { padding: 16px; }
       .overview-grid { grid-template-columns: 1fr; }
+      .routing-mode-toggle { grid-template-columns: 1fr; }
     }
   `]
 })
@@ -332,6 +414,7 @@ export class MerchantDetails implements OnInit, OnDestroy {
   private snack = inject(MatSnackBar);
   private translate = inject(TranslateService);
   private dialog = inject(MatDialog);
+  private http = inject(HttpClient);
   private destroy$ = new Subject<void>();
 
   merchant = signal<MerchantDto | null>(null);
@@ -348,6 +431,12 @@ export class MerchantDetails implements OnInit, OnDestroy {
   timelineLoading = signal(false);
   notes = signal<MerchantNote[]>([]);
   notesLoading = signal(false);
+  // Terminal assignment
+  terminalRoutingMode = signal<'all' | 'assigned'>('all');
+  allTerminals = signal<any[]>([]);
+  selectedTerminalIds = signal<Set<string>>(new Set());
+  terminalsLoading = signal(false);
+  terminalsSaving = signal(false);
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
@@ -471,6 +560,75 @@ export class MerchantDetails implements OnInit, OnDestroy {
     this.notesLoading.set(true);
     this.api.listNotes(m._id).pipe(takeUntil(this.destroy$), finalize(() => this.notesLoading.set(false)))
       .subscribe({ next: (res) => this.notes.set(res.data.notes ?? []) });
+  }
+
+  loadTerminals(): void {
+    const m = this.merchant();
+    if (!m) return;
+    // Initialize routing mode from merchant data
+    this.terminalRoutingMode.set((m as any).terminalRoutingMode || 'all');
+    const assigned = (m as any).assignedTerminals || [];
+    this.selectedTerminalIds.set(new Set(assigned.map(String)));
+
+    if (this.allTerminals().length > 0) return; // already loaded
+    this.terminalsLoading.set(true);
+    // Fetch all gateways with terminals
+    this.http.get<any>('/api/gateways?pageSize=200', { withCredentials: true })
+      .pipe(takeUntil(this.destroy$), finalize(() => this.terminalsLoading.set(false)))
+      .subscribe({
+        next: (res) => {
+          const gateways = res.data?.gateways ?? [];
+          const terminals: any[] = [];
+          // We need to fetch terminals per gateway
+          const gwIds = gateways.map((g: any) => g._id);
+          if (gwIds.length === 0) { this.allTerminals.set([]); return; }
+          let loaded = 0;
+          for (const gw of gateways) {
+            this.http.get<any>(`/api/gateways/${gw._id}/terminals`, { withCredentials: true })
+              .pipe(takeUntil(this.destroy$))
+              .subscribe({
+                next: (tRes) => {
+                  const terms = (tRes.data?.terminals ?? []).map((t: any) => ({ ...t, gatewayName: gw.displayName, gatewayProvider: gw.providerCode }));
+                  terminals.push(...terms);
+                  loaded++;
+                  if (loaded === gateways.length) {
+                    this.allTerminals.set(terminals);
+                  }
+                },
+                error: () => { loaded++; if (loaded === gateways.length) this.allTerminals.set(terminals); }
+              });
+          }
+        },
+        error: () => this.allTerminals.set([])
+      });
+  }
+
+  toggleTerminal(terminalId: string): void {
+    const current = new Set(this.selectedTerminalIds());
+    if (current.has(terminalId)) {
+      current.delete(terminalId);
+    } else {
+      current.add(terminalId);
+    }
+    this.selectedTerminalIds.set(current);
+  }
+
+  saveTerminalAssignment(): void {
+    const m = this.merchant();
+    if (!m) return;
+    this.terminalsSaving.set(true);
+    const payload = {
+      terminalRoutingMode: this.terminalRoutingMode(),
+      assignedTerminals: this.terminalRoutingMode() === 'assigned' ? [...this.selectedTerminalIds()] : [],
+    };
+    this.http.patch<any>(`/api/merchants/${m._id}/terminals`, payload, { withCredentials: true })
+      .pipe(takeUntil(this.destroy$), finalize(() => this.terminalsSaving.set(false)))
+      .subscribe({
+        next: () => {
+          this.snack.open(this.translate.instant('merchant.terminals.saved'), undefined, { duration: 3000 });
+        },
+        error: (err) => this.snack.open(err?.error?.message || 'خطا در ذخیره پایانه‌ها', undefined, { duration: 4000 })
+      });
   }
 
   toggleStatus(): void {

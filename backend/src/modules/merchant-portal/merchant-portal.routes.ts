@@ -654,28 +654,69 @@ merchantPortalRouter.post(
     if (!selectedTerminal && merchant.defaultGatewayId) {
       const g = await GatewayModel.findOne({ _id: merchant.defaultGatewayId, status: 'online', deletedAt: { $exists: false } }).lean();
       if (g) {
-        const allTerminals = await GatewayTerminalModel.find({ gatewayId: String(g._id), status: 'active', deletedAt: { $exists: false } }).lean();
-        if (allTerminals.length > 0) {
-          selectedTerminal = selectTerminal(allTerminals, g.routingStrategy || 'priority', String(g._id));
+        let candidates = await GatewayTerminalModel.find({ gatewayId: String(g._id), status: 'active', deletedAt: { $exists: false } }).lean();
+        // Filter by assignedTerminals if mode is 'assigned'
+        if (merchant.terminalRoutingMode === 'assigned' && merchant.assignedTerminals?.length) {
+          candidates = candidates.filter((t) => merchant.assignedTerminals!.includes(String(t._id)));
+        }
+        if (candidates.length > 0) {
+          selectedTerminal = selectTerminal(candidates, g.routingStrategy || 'priority', String(g._id));
         }
       }
     }
 
     // 3. Fallback: assigned or global gateways — use routing service
     if (!selectedTerminal) {
-      const gateways = await GatewayModel.find({
-        $or: [{ merchantAssignment: { $in: merchantRefs } }, { merchantAssignment: { $size: 0 } }],
-        status: 'online',
-        providerCode: { $ne: 'dummy' },
-        environment: { $ne: 'sandbox' },
-        deletedAt: { $exists: false },
-      }).sort({ priority: 1 }).lean();
+      // If merchant has assignedTerminals in 'assigned' mode, use those directly
+      if (merchant.terminalRoutingMode === 'assigned' && merchant.assignedTerminals?.length) {
+        const assignedIds = merchant.assignedTerminals.map((id) => String(id));
+        const candidates = await GatewayTerminalModel.find({
+          _id: { $in: assignedIds },
+          status: 'active',
+          deletedAt: { $exists: false },
+        }).lean();
 
-      for (const gw of gateways) {
-        const allTerminals = await GatewayTerminalModel.find({ gatewayId: String(gw._id), status: 'active', deletedAt: { $exists: false } }).lean();
-        if (allTerminals.length > 0) {
-          selectedTerminal = selectTerminal(allTerminals, gw.routingStrategy || 'priority', String(gw._id));
-          break;
+        if (candidates.length > 0) {
+          // Group by gateway to apply per-gateway routing strategy
+          const byGateway = new Map<string, typeof candidates>();
+          for (const t of candidates) {
+            const gid = String(t.gatewayId);
+            if (!byGateway.has(gid)) byGateway.set(gid, []);
+            byGateway.get(gid)!.push(t);
+          }
+          // Pick the gateway with highest priority, then route within it
+          const gateways = await GatewayModel.find({
+            _id: { $in: [...byGateway.keys()] },
+            status: 'online',
+            deletedAt: { $exists: false },
+          }).sort({ priority: 1 }).lean();
+
+          for (const gw of gateways) {
+            const gwTerminals = byGateway.get(String(gw._id));
+            if (gwTerminals?.length) {
+              selectedTerminal = selectTerminal(gwTerminals, gw.routingStrategy || 'priority', String(gw._id));
+              break;
+            }
+          }
+        }
+      }
+
+      // Standard fallback: all active terminals from assigned/global gateways
+      if (!selectedTerminal) {
+        const gateways = await GatewayModel.find({
+          $or: [{ merchantAssignment: { $in: merchantRefs } }, { merchantAssignment: { $size: 0 } }],
+          status: 'online',
+          providerCode: { $ne: 'dummy' },
+          environment: { $ne: 'sandbox' },
+          deletedAt: { $exists: false },
+        }).sort({ priority: 1 }).lean();
+
+        for (const gw of gateways) {
+          const allTerminals = await GatewayTerminalModel.find({ gatewayId: String(gw._id), status: 'active', deletedAt: { $exists: false } }).lean();
+          if (allTerminals.length > 0) {
+            selectedTerminal = selectTerminal(allTerminals, gw.routingStrategy || 'priority', String(gw._id));
+            break;
+          }
         }
       }
     }

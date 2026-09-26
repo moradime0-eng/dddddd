@@ -334,6 +334,7 @@
       "activate": "Activate",
       "delete": "Delete",
       "tabOverview": "Overview",
+      "tabTerminals": "Terminals",
       "tabTimeline": "Timeline",
       "tabNotes": "Notes",
       "tabSettings": "Settings",
@@ -377,6 +378,19 @@
       "deleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
       "deleteConfirm": "Delete",
       "deleteCancel": "Cancel"
+    },
+    "terminals": {
+      "title": "Assigned Terminals",
+      "description": "Choose which terminals this merchant can use. In 'All' mode, all active terminals are available.",
+      "modeAll": "All Terminals",
+      "modeAllDesc": "Use all active terminals",
+      "modeAssigned": "Assigned Terminals",
+      "modeAssignedDesc": "Only selected terminals",
+      "active": "Active",
+      "unnamed": "Unnamed",
+      "noTerminals": "No terminals found. Create terminals in the gateway management first.",
+      "save": "Save Terminals",
+      "saved": "Terminal assignment saved successfully."
     },
     "apiCredentials": {
       "title": "API access keys",

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../../shared/api-response';
 import { merchantService } from './merchant.service';
+import { MerchantModel } from './merchant.model';
 import { Types } from 'mongoose';
 
 export class MerchantsController {
@@ -140,6 +141,31 @@ export class MerchantsController {
   async timeline(req: Request, res: Response): Promise<Response> {
     const list = await merchantService.getTimeline(String(req.params.id));
     return sendSuccess(res, 200, 'خط زمانی پذیرنده دریافت شد.', { timeline: list });
+  }
+
+  async updateTerminalAssignment(req: Request, res: Response): Promise<Response> {
+    const actorId = (req as any).user?.id as string | undefined;
+    if (!actorId) return sendError(res, 401, 'احراز هویت لازم است.');
+    const { assignedTerminals, terminalRoutingMode } = req.body;
+    if (terminalRoutingMode && !['all', 'assigned'].includes(terminalRoutingMode)) {
+      return sendError(res, 422, 'حالت مسیریابی نامعتبر است.');
+    }
+    if (assignedTerminals !== undefined && !Array.isArray(assignedTerminals)) {
+      return sendError(res, 422, 'لیست پایانه‌ها باید آرایه باشد.');
+    }
+    const update: Record<string, any> = {};
+    if (assignedTerminals !== undefined) update.assignedTerminals = assignedTerminals.map(String);
+    if (terminalRoutingMode !== undefined) update.terminalRoutingMode = terminalRoutingMode;
+    const merchant = await MerchantModel.findOneAndUpdate(
+      { _id: req.params.id, deletedAt: { $exists: false } },
+      { $set: update, updatedBy: new (require('mongoose').Types.ObjectId)(actorId) },
+      { new: true }
+    ).lean();
+    if (!merchant) return sendError(res, 404, 'پذیرنده یافت نشد.');
+    return sendSuccess(res, 200, 'پایانه‌های اختصاصی بروزرسانی شد.', {
+      assignedTerminals: merchant.assignedTerminals ?? [],
+      terminalRoutingMode: merchant.terminalRoutingMode ?? 'all',
+    });
   }
 }
 

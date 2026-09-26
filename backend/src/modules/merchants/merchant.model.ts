@@ -51,6 +51,8 @@ export interface MerchantAttrs {
   settlementAccountHolder?: string;
   defaultGatewayId?: string;
   defaultTerminalId?: string;
+  assignedTerminals?: string[]; // _id of GatewayTerminal documents
+  terminalRoutingMode?: 'all' | 'assigned'; // 'all' = use all active terminals, 'assigned' = only assignedTerminals
   apiKeyCount: number;
   webhookCount: number;
   notes: MerchantNote[];
@@ -108,6 +110,8 @@ const merchantSchema = new Schema<MerchantAttrs>({
   settlementAccountHolder: { type: String, trim: true },
   defaultGatewayId: { type: String },
   defaultTerminalId: { type: String },
+  assignedTerminals: { type: [String], default: [] },
+  terminalRoutingMode: { type: String, enum: ['all', 'assigned'], default: 'all' },
   apiKeyCount: { type: Number, default: 0 },
   webhookCount: { type: Number, default: 0 },
   notes: { type: [noteSchema], default: [] },

@@ -23,3 +23,4 @@ merchantsRouter.get('/:id/notes', authGuard, permissionGuard(['merchant.note']),
 merchantsRouter.post('/:id/notes', authGuard, permissionGuard(['merchant.note']), notesValidators.create, validateRequest, (req: Request, res: Response) => merchantsController.addNote(req, res));
 merchantsRouter.put('/:id/notes/:noteId', authGuard, permissionGuard(['merchant.note']), notesValidators.update, validateRequest, (req: Request, res: Response) => merchantsController.updateNote(req, res));
 merchantsRouter.delete('/:id/notes/:noteId', authGuard, permissionGuard(['merchant.note']), notesValidators.remove, validateRequest, (req: Request, res: Response) => merchantsController.removeNote(req, res));
+merchantsRouter.patch('/:id/terminals', authGuard, permissionGuard(['merchant.update']), (req: Request, res: Response) => merchantsController.updateTerminalAssignment(req, res));

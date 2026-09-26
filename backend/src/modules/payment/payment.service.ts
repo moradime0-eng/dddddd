@@ -635,11 +635,18 @@ export class PaymentService {
 
       // Auto-select terminal using gateway routing strategy
       if (gateway.environment !== 'sandbox' && !input.sandbox) {
-        const allTerminals = await GatewayTerminalModel.find({
+        let allTerminals = await GatewayTerminalModel.find({
           gatewayId: String(gateway._id),
           status: 'active',
           deletedAt: { $exists: false },
         }).lean();
+
+        // Respect merchant's assignedTerminals if mode is 'assigned'
+        if (merchant.terminalRoutingMode === 'assigned' && merchant.assignedTerminals?.length) {
+          const assignedIds = new Set(merchant.assignedTerminals.map(String));
+          allTerminals = allTerminals.filter((t) => assignedIds.has(String(t._id)));
+        }
+
         if (allTerminals.length > 0) {
           const selected = selectTerminal(
             allTerminals,
@@ -652,6 +659,7 @@ export class PaymentService {
             terminalId,
             terminalName: (selected as any).terminalName || selected.terminalId,
             totalCandidates: allTerminals.length,
+            merchantRoutingMode: merchant.terminalRoutingMode || 'all',
           });
           if (selected.credentials) {
             const decrypted = decryptJSON<Record<string, any>>(selected.credentials);

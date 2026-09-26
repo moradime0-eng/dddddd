@@ -15,7 +15,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { SmartCurrencyPipe, SmartDatePipe } from '../../shared/pipes/smart-date.pipe';
+import { SmartCurrencyPipe, SmartDatePipe, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
 import { SettlementService, SettlementBatch, SettlementSummary } from './settlement.service';
 import { PaymentService } from '../payment/payment.service';
 import { ConfirmDialog } from './confirm-dialog';
@@ -142,11 +142,13 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
       </mat-form-field>
       <mat-form-field appearance="outline" class="range-field">
         <mat-label>{{ 'settlement.page.dateFrom' | translate }}</mat-label>
-        <input matInput type="date" [(ngModel)]="filterDateFrom" (change)="applyFilters()" />
+        <input matInput [(ngModel)]="filterDateFrom" placeholder="1405/06/28" (keyup.enter)="applyFilters()" />
+        <mat-hint>yyyy/mm/dd</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline" class="range-field">
         <mat-label>{{ 'settlement.page.dateTo' | translate }}</mat-label>
-        <input matInput type="date" [(ngModel)]="filterDateTo" (change)="applyFilters()" />
+        <input matInput [(ngModel)]="filterDateTo" placeholder="1405/06/28" (keyup.enter)="applyFilters()" />
+        <mat-hint>yyyy/mm/dd</mat-hint>
       </mat-form-field>
       <button mat-stroked-button (click)="resetFilters()"><mat-icon>refresh</mat-icon> {{ 'common.reset' | translate }}</button>
     </div>
@@ -254,8 +256,8 @@ export class Settlements implements OnInit {
       pageSize: this.pageSize(),
       merchantId: this.filterMerchant.length > 0 ? this.filterMerchant.join(',') : undefined,
       status: this.filterStatus || undefined,
-      dateFrom: this.filterDateFrom || undefined,
-      dateTo: this.filterDateTo || undefined,
+      dateFrom: this.filterDateFrom ? (jalaliToIso(this.filterDateFrom) || this.filterDateFrom) : undefined,
+      dateTo: this.filterDateTo ? (jalaliToIso(this.filterDateTo) || this.filterDateTo) : undefined,
     }).subscribe({
       next: (res) => {
         this.batches.set(res.data.items);

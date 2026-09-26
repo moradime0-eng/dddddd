@@ -572,33 +572,10 @@ export class MerchantDetails implements OnInit, OnDestroy {
 
     if (this.allTerminals().length > 0) return; // already loaded
     this.terminalsLoading.set(true);
-    // Fetch all gateways with terminals
-    this.http.get<any>('/api/gateways?pageSize=200', { withCredentials: true })
+    this.http.get<any>('/api/gateways/terminals/all', { withCredentials: true })
       .pipe(takeUntil(this.destroy$), finalize(() => this.terminalsLoading.set(false)))
       .subscribe({
-        next: (res) => {
-          const gateways = res.data?.gateways ?? [];
-          const terminals: any[] = [];
-          // We need to fetch terminals per gateway
-          const gwIds = gateways.map((g: any) => g._id);
-          if (gwIds.length === 0) { this.allTerminals.set([]); return; }
-          let loaded = 0;
-          for (const gw of gateways) {
-            this.http.get<any>(`/api/gateways/${gw._id}/terminals`, { withCredentials: true })
-              .pipe(takeUntil(this.destroy$))
-              .subscribe({
-                next: (tRes) => {
-                  const terms = (tRes.data?.terminals ?? []).map((t: any) => ({ ...t, gatewayName: gw.displayName, gatewayProvider: gw.providerCode }));
-                  terminals.push(...terms);
-                  loaded++;
-                  if (loaded === gateways.length) {
-                    this.allTerminals.set(terminals);
-                  }
-                },
-                error: () => { loaded++; if (loaded === gateways.length) this.allTerminals.set(terminals); }
-              });
-          }
-        },
+        next: (res) => this.allTerminals.set(res.data?.terminals ?? []),
         error: () => this.allTerminals.set([])
       });
   }

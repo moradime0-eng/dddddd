@@ -21,6 +21,9 @@ export const gatewaysRouter = Router();
 // Specific routes BEFORE /:id to avoid param capture
 gatewaysRouter.get('/dashboard/summary', authGuard, permissionGuard(['gateway.view']), asyncHandler((req: Request, res: Response) => gatewaysController.dashboard(req, res)));
 
+// All terminals across all gateways (for terminal assignment UI)
+gatewaysRouter.get('/terminals/all', authGuard, permissionGuard(['gateway.view']), asyncHandler((req: Request, res: Response) => gatewaysController.listAllTerminals(req, res)));
+
 gatewaysRouter.get('/routing/rules', authGuard, permissionGuard(['gateway.routing']), routingValidators.list, validateRequest, asyncHandler((req: Request, res: Response) => gatewaysController.listRoutingRules(req, res)));
 gatewaysRouter.post('/routing/rules', authGuard, permissionGuard(['gateway.routing']), routingValidators.create, validateRequest, asyncHandler((req: Request, res: Response) => gatewaysController.createRoutingRule(req, res)));
 gatewaysRouter.put('/routing/rules/:ruleId', authGuard, permissionGuard(['gateway.routing']), routingValidators.update, validateRequest, asyncHandler((req: Request, res: Response) => gatewaysController.updateRoutingRule(req, res)));

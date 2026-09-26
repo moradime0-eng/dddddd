@@ -1,12 +1,29 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../../shared/api-response';
 import { gatewayService } from './gateway.service';
+import { GatewayModel, GatewayTerminalModel } from './gateway.model';
 import { Types } from 'mongoose';
 
 export class GatewaysController {
   async dashboard(req: Request, res: Response): Promise<Response> {
     const summary = await gatewayService.dashboardSummary();
     return sendSuccess(res, 200, 'خلاصه داشبورد دریافت شد.', summary);
+  }
+
+  async listAllTerminals(req: Request, res: Response): Promise<Response> {
+    const gateways = await GatewayModel.find({ deletedAt: { $exists: false }, providerCode: { $ne: 'dummy' } })
+      .select('code displayName providerCode environment status')
+      .lean();
+    const result: any[] = [];
+    for (const gw of gateways) {
+      const terminals = await GatewayTerminalModel.find({ gatewayId: String(gw._id), deletedAt: { $exists: false } })
+        .select('terminalId terminalName status priority weight successRate responseTime psp acceptorId merchantId')
+        .lean();
+      for (const t of terminals) {
+        result.push({ ...t, gatewayId: String(gw._id), gatewayName: gw.displayName, gatewayProvider: gw.providerCode, gatewayStatus: gw.status });
+      }
+    }
+    return sendSuccess(res, 200, 'لیست پایانه‌ها دریافت شد.', { terminals: result });
   }
 
   async list(req: Request, res: Response): Promise<Response> {

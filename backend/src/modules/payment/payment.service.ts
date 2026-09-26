@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { TransactionAttrs, TransactionModel, TransactionStatus } from './transaction.model';
 import { MerchantModel } from '../merchants/merchant.model';
 import { GatewayModel, GatewayTerminalModel } from '../gateways/gateway.model';
+import { selectTerminal } from '../gateways/terminal-routing.service';
 import { createDriver } from './drivers';
 import { decryptJSON } from '../../platform/security/crypto';
 import { getConfig } from '../../platform/config/config';
@@ -632,22 +633,33 @@ export class PaymentService {
         });
       }
 
-      // Auto-select first active terminal for production gateways
+      // Auto-select terminal using gateway routing strategy
       if (gateway.environment !== 'sandbox' && !input.sandbox) {
-        const terminal = await GatewayTerminalModel.findOne({
+        const allTerminals = await GatewayTerminalModel.find({
           gatewayId: String(gateway._id),
           status: 'active',
           deletedAt: { $exists: false },
-        });
-        if (terminal) {
-          terminalId = terminal._id.toString();
-          if (terminal.credentials) {
-            const decrypted = decryptJSON<Record<string, any>>(terminal.credentials);
+        }).lean();
+        if (allTerminals.length > 0) {
+          const selected = selectTerminal(
+            allTerminals,
+            gateway.routingStrategy || 'priority',
+            String(gateway._id)
+          );
+          terminalId = String(selected._id);
+          paymentsLog.info('Terminal selected by routing', {
+            strategy: gateway.routingStrategy || 'priority',
+            terminalId,
+            terminalName: (selected as any).terminalName || selected.terminalId,
+            totalCandidates: allTerminals.length,
+          });
+          if (selected.credentials) {
+            const decrypted = decryptJSON<Record<string, any>>(selected.credentials);
             if (decrypted) credentials = decrypted;
           }
           // Merge terminal's own terminalId (the bank terminal number) into credentials
-          if (terminal.terminalId && !credentials.terminalId) {
-            credentials.terminalId = terminal.terminalId;
+          if (selected.terminalId && !credentials.terminalId) {
+            credentials.terminalId = selected.terminalId;
           }
         }
       }

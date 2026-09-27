@@ -9,81 +9,72 @@ import {
   VerifyPaymentResult,
 } from '../gateway-driver.interface';
 
+// Parsian NewIPG REST API endpoints
 const ENDPOINTS = {
-  production: 'https://pec.shaparak.ir/NewIPG/Service.asmx',
-  sandbox: 'https://pec.shaparak.ir/NewIPG/Service.asmx',
+  payment: 'https://pec.shaparak.ir/NewIPG/',
+  verify: 'https://pec.shaparak.ir/NewIPG/Verify',
+  refund: 'https://pec.shaparak.ir/NewIPG/Refund',
+  sandbox_payment: 'https://pec.shaparak.ir/NewIPG/',
+  sandbox_verify: 'https://pec.shaparak.ir/NewIPG/Verify',
+  sandbox_refund: 'https://pec.shaparak.ir/NewIPG/Refund',
 };
 
-function soapEnvelope(method: string, body: string): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:pec="http://tempuri.org/">
-  <soapenv:Header/>
-  <soapenv:Body>
-    <pec:${method}>
-      ${body}
-    </pec:${method}>
-  </soapenv:Body>
-</soapenv:Envelope>`;
+interface ParsianApiResponse {
+  Status: number;
+  Token?: string;
+  Message?: string;
+  RRN?: string;
+  [key: string]: unknown;
 }
 
-function extractTag(xml: string, tag: string): string | null {
-  const m = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
-  return m ? m[1].trim() : null;
-}
-
-function soapCall(endpoint: string, method: string, body: string, timeoutMs: number): Promise<{ statusCode: number; xml: string }> {
-  const payload = soapEnvelope(method, body);
+function restCall(url: string, body: Record<string, unknown>, timeoutMs: number): Promise<{ statusCode: number; data: ParsianApiResponse }> {
   return new Promise((resolve, reject) => {
-    const doRequest = (reqUrl: URL, redirectCount = 0) => {
-      if (redirectCount > 5) { reject(new Error('Too many redirects')); return; }
-      const lib = reqUrl.protocol === 'https:' ? https : http;
-      console.log(`[PARSIAN_SOAP] ${redirectCount > 0 ? '(redirect ' + redirectCount + ') ' : ''}POST ${reqUrl.href}`);
-      const req = lib.request(
-        {
-          method: 'POST',
-          hostname: reqUrl.hostname,
-          port: reqUrl.port || (reqUrl.protocol === 'https:' ? 443 : 80),
-          path: reqUrl.pathname + reqUrl.search,
-          headers: {
-            'Content-Type': 'text/xml; charset=utf-8',
-            SOAPAction: `"http://tempuri.org/${method}"`,
-            'Content-Length': Buffer.byteLength(payload),
-            'Accept': 'text/xml',
-          },
-          timeout: timeoutMs,
+    const reqUrl = new URL(url);
+    const lib = reqUrl.protocol === 'https:' ? https : http;
+    const payload = JSON.stringify(body);
+
+    console.log(`[PARSIAN_API] POST ${url}`);
+    console.log(`[PARSIAN_API] Request body: ${payload}`);
+
+    const req = lib.request(
+      {
+        method: 'POST',
+        hostname: reqUrl.hostname,
+        port: reqUrl.port || (reqUrl.protocol === 'https:' ? 443 : 80),
+        path: reqUrl.pathname + reqUrl.search,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
         },
-        (res) => {
-          if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-            const redirectUrl = new URL(res.headers.location, `${reqUrl.protocol}//${reqUrl.host}`);
-            console.log(`[PARSIAN_SOAP] Redirect ${res.statusCode} -> ${redirectUrl.href}`);
-            res.resume();
-            doRequest(redirectUrl, redirectCount + 1);
-            return;
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => {
+          console.log(`[PARSIAN_API] Response status: ${res.statusCode}, body: ${data.substring(0, 500)}`);
+          try {
+            const json = JSON.parse(data) as ParsianApiResponse;
+            resolve({ statusCode: res.statusCode ?? 0, data: json });
+          } catch {
+            resolve({ statusCode: res.statusCode ?? 0, data: { Status: -1, Message: data } });
           }
-          let data = '';
-          res.on('data', (c) => (data += c));
-          res.on('end', () => {
-            console.log(`[PARSIAN_SOAP] Response status: ${res.statusCode}, body length: ${data.length}`);
-            if (data.length < 500) console.log(`[PARSIAN_SOAP] Body: ${data}`);
-            resolve({ statusCode: res.statusCode ?? 0, xml: data });
-          });
-        }
-      );
-      req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
-      req.on('error', (err) => {
-        console.log(`[PARSIAN_SOAP] Error: ${err.message}`);
-        reject(err);
-      });
-      req.write(payload);
-      req.end();
-    };
-    doRequest(new URL(endpoint));
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
+    req.on('error', (err) => {
+      console.log(`[PARSIAN_API] Error: ${err.message}`);
+      reject(err);
+    });
+    req.write(payload);
+    req.end();
   });
 }
 
 export interface ParsianDriverConfig {
-  merchantId: string;
-  password: string;
+  pin: string; // LoginAccount / PIN from Parsian merchant panel
   environment?: 'production' | 'sandbox';
 }
 
@@ -96,52 +87,68 @@ export class ParsianDriver implements GatewayDriver {
     this.environment = config.environment ?? 'production';
   }
 
-  private get endpoint(): string {
-    return ENDPOINTS[this.environment] ?? ENDPOINTS.production;
-  }
-
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
-    const body = `
-      <req:MerchantId>${this.config.merchantId}</req:MerchantId>
-      <req:Amount>${Math.round(input.amount)}</req:Amount>
-      <req:CallBackUrl>${input.callbackUrl}</req:CallBackUrl>
-      <req:OrderId>${input.authority}</req:OrderId>
-      <req:AdditionalData>${input.description ?? ''}</req:AdditionalData>`;
+    const url = this.environment === 'sandbox' ? ENDPOINTS.sandbox_payment : ENDPOINTS.payment;
+    const body = {
+      LoginAccount: this.config.pin,
+      Amount: Math.round(input.amount),
+      OrderId: input.authority,
+      CallBackUrl: input.callbackUrl,
+      AdditionalData: input.description ?? '',
+    };
 
-    const res = await soapCall(this.endpoint, 'SalePaymentRequest', body, 30000);
-    const token = extractTag(res.xml, 'Token');
-    const status = extractTag(res.xml, 'Status');
+    console.log(`[PARSIAN] Creating payment: Amount=${body.Amount}, OrderId=${body.OrderId}`);
+    const res = await restCall(url, body, 30000);
 
-    if (status === '0' && token) {
-      const paymentUrl = `https://pec.shaparak.ir/NewIPG/?Token=${token}`;
-      return { success: true, paymentUrl, token, message: 'درخواست پرداخت با موفقیت ایجاد شد.' };
+    // Parsian returns Status: 0 on success
+    if (res.data.Status === 0 && res.data.Token) {
+      const paymentUrl = `https://pec.shaparak.ir/NewIPG/` + res.data.Token;
+      console.log(`[PARSIAN] Payment created successfully. Token: ${res.data.Token}`);
+      return {
+        success: true,
+        paymentUrl,
+        token: String(res.data.Token),
+        message: 'درخواست پرداخت با موفقیت ایجاد شد.',
+      };
     }
 
+    console.log(`[PARSIAN] Payment creation failed. Status: ${res.data.Status}, Message: ${res.data.Message}`);
     return {
       success: false,
       paymentUrl: '',
-      message: `خطای Parsian: ${status}`,
+      message: `خطای Parsian (${res.data.Status}): ${res.data.Message || 'خطای نامشخص'}`,
       details: {
         providerCode: 'parsian',
-        statusCode: status,
-        rawResponse: res.xml,
+        statusCode: res.data.Status,
+        rawResponse: JSON.stringify(res.data),
       },
     };
   }
 
   async verifyPayment(input: VerifyPaymentInput): Promise<VerifyPaymentResult> {
-    const body = `
-      <req:MerchantId>${this.config.merchantId}</req:MerchantId>
-      <req:Token>${input.authority}</req:Token>`;
+    const url = this.environment === 'sandbox' ? ENDPOINTS.sandbox_verify : ENDPOINTS.verify;
+    const body = {
+      LoginAccount: this.config.pin,
+      Token: input.authority,
+    };
 
-    const res = await soapCall(this.endpoint, 'SaleConfirmationRequest', body, 30000);
-    const status = extractTag(res.xml, 'Status');
-    const rrn = extractTag(res.xml, 'RRN');
+    console.log(`[PARSIAN] Verifying payment: Token=${input.authority}`);
+    const res = await restCall(url, body, 30000);
 
-    if (status === '0') {
-      return { success: true, referenceNumber: rrn ?? input.authority, gatewayTrackingCode: rrn ?? undefined, message: 'تراکنش تایید شد.' };
+    if (res.data.Status === 0) {
+      console.log(`[PARSIAN] Payment verified successfully. RRN: ${res.data.RRN}`);
+      return {
+        success: true,
+        referenceNumber: String(res.data.RRN ?? input.authority),
+        gatewayTrackingCode: res.data.RRN ? String(res.data.RRN) : undefined,
+        message: 'تراکنش تایید شد.',
+      };
     }
 
-    return { success: false, message: `خطای تایید Parsian: ${status}` };
+    console.log(`[PARSIAN] Payment verification failed. Status: ${res.data.Status}, Message: ${res.data.Message}`);
+    return {
+      success: false,
+      message: `خطای تایید Parsian (${res.data.Status}): ${res.data.Message || 'خطای نامشخص'}`,
+    };
   }
 }

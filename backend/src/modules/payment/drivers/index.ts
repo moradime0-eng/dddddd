@@ -29,8 +29,7 @@ export function createDriver(ctx: DriverContext): GatewayDriver {
     case 'parsian': {
       const creds = ctx.credentials ?? {};
       return new ParsianDriver({
-        merchantId: creds.merchantId ?? '',
-        password: creds.password ?? '',
+        pin: creds.pin ?? creds.merchantId ?? '',
         environment: ctx.environment,
       });
     }

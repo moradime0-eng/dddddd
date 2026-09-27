@@ -1,11 +1,11 @@
 import { ProviderDefinition } from './provider-config.models';
 
-// PARSIAN BANK — PEC (به پرداخت ملت is Mellat, this is Parsian)
-// Auth: PIN + Terminal ID
+// PARSIAN BANK — PEC NewIPG REST API
+// Auth: PIN (LoginAccount) only
 export const PARSIAN_PROVIDER: ProviderDefinition = {
   code: 'parsian',
   nameKey: 'gateway.providers.parsian',
-  authMethod: 'token',
+  authMethod: 'api_key',
   authMethodKey: 'gateway.providers.auth.pin_based',
   supportedOperations: [
     'connection_test',
@@ -29,20 +29,12 @@ export const PARSIAN_PROVIDER: ProviderDefinition = {
       section: 'information',
       validation: { required: true, maxLength: 120 }
     },
-    {
-      key: 'terminalId',
-      labelKey: 'gateway.terminal.fields.terminalId',
-      descriptionKey: 'gateway.terminal.help.terminalId',
-      type: 'text',
-      section: 'information',
-      validation: { required: true, maxLength: 64, pattern: '^[0-9]+$', patternMessageKey: 'gateway.terminal.validation.numeric' }
-    },
 
     // ---- Provider Credentials ----
     {
       key: 'pin',
       labelKey: 'gateway.terminal.fields.pin',
-      descriptionKey: 'gateway.terminal.help.pin',
+      descriptionKey: 'gateway.terminal.help.parsianPin',
       type: 'password',
       section: 'credentials',
       sensitive: true,

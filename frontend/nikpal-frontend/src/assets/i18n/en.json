@@ -1218,6 +1218,7 @@
         "username": "The username used to authenticate with the provider.",
         "password": "The secret password used to authenticate with the provider.",
         "pin": "The secret PIN code provided by the payment provider.",
+        "parsianPin": "PIN (LoginAccount) from Parsian merchant panel. Used to authenticate with the Parsian API.",
         "apiKey": "The API key used to authenticate with the service.",
         "apiSecret": "The API secret key (if required).",
         "privateKey": "RSA private key used to sign requests.",

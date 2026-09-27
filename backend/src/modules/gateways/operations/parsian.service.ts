@@ -58,12 +58,12 @@ interface SoapCallResult {
 
 function soapCall(endpoint: string, method: string, body: string, timeoutMs: number): Promise<SoapCallResult> {
   const started = Date.now();
-  const url = new URL(endpoint);
   const payload = soapEnvelope(method, body);
-  const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const doRequest = (reqUrl: URL, redirectCount = 0) => {
       if (redirectCount > 5) { reject(new Error('Too many redirects')); return; }
+      const lib = reqUrl.protocol === 'https:' ? https : http;
+      console.log(`[PARSIAN_OPS] ${redirectCount > 0 ? '(redirect ' + redirectCount + ') ' : ''}POST ${reqUrl.href}`);
       const req = lib.request(
         {
           method: 'POST',
@@ -74,19 +74,24 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
             'Content-Type': 'text/xml; charset=utf-8',
             SOAPAction: `"${NAMESPACE}${method}"`,
             'Content-Length': Buffer.byteLength(payload),
+            'Accept': 'text/xml',
           },
           timeout: timeoutMs,
         },
         (res) => {
           if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-            const redirectUrl = new URL(res.headers.location, endpoint);
-            res.resume(); // drain the response
+            const redirectUrl = new URL(res.headers.location, `${reqUrl.protocol}//${reqUrl.host}`);
+            console.log(`[PARSIAN_OPS] Redirect ${res.statusCode} -> ${redirectUrl.href}`);
+            res.resume();
             doRequest(redirectUrl, redirectCount + 1);
             return;
           }
           let data = '';
           res.on('data', (c) => (data += c));
-          res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started }));
+          res.on('end', () => {
+            console.log(`[PARSIAN_OPS] Response status: ${res.statusCode}, body length: ${data.length}`);
+            resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started });
+          });
         }
       );
       req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
@@ -94,7 +99,7 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
       req.write(payload);
       req.end();
     };
-    doRequest(url);
+    doRequest(new URL(endpoint));
   });
 }
 

@@ -26,20 +26,20 @@ export interface ParsianCredentials {
 }
 
 const ENDPOINTS = {
-  production: 'https://pec.shaparak.ir/NewIPG/services/OnlinePayment?wsdl',
-  sandbox: 'https://pec.shaparak.ir/NewIPG/services/OnlinePayment?wsdl',
+  production: 'https://pec.shaparak.ir/NewIPG/Service.asmx',
+  sandbox: 'https://pec.shaparak.ir/NewIPG/Service.asmx',
 };
 
-const NAMESPACE = 'http://interfaces.core.sw.bps.com/';
+const NAMESPACE = 'http://tempuri.org/';
 
 function soapEnvelope(method: string, body: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
-<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:int="${NAMESPACE}">
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:pec="${NAMESPACE}">
   <soapenv:Header/>
   <soapenv:Body>
-    <int:${method}>
+    <pec:${method}>
       ${body}
-    </int:${method}>
+    </pec:${method}>
   </soapenv:Body>
 </soapenv:Envelope>`;
 }

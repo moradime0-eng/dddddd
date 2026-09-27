@@ -20,6 +20,7 @@ import {
 
 export interface ParsianCredentials {
   pin: string;
+  merchantId?: string;
   terminalId?: string;
   environment?: 'production' | 'sandbox';
   [key: string]: unknown;
@@ -61,29 +62,39 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
   const payload = soapEnvelope(method, body);
   const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
-    const req = lib.request(
-      {
-        method: 'POST',
-        hostname: url.hostname,
-        port: url.port || (url.protocol === 'https:' ? 443 : 80),
-        path: url.pathname + url.search,
-        headers: {
-          'Content-Type': 'text/xml; charset=utf-8',
-          SOAPAction: `"${NAMESPACE}${method}"`,
-          'Content-Length': Buffer.byteLength(payload),
+    const doRequest = (reqUrl: URL, redirectCount = 0) => {
+      if (redirectCount > 5) { reject(new Error('Too many redirects')); return; }
+      const req = lib.request(
+        {
+          method: 'POST',
+          hostname: reqUrl.hostname,
+          port: reqUrl.port || (reqUrl.protocol === 'https:' ? 443 : 80),
+          path: reqUrl.pathname + reqUrl.search,
+          headers: {
+            'Content-Type': 'text/xml; charset=utf-8',
+            SOAPAction: `"${NAMESPACE}${method}"`,
+            'Content-Length': Buffer.byteLength(payload),
+          },
+          timeout: timeoutMs,
         },
-        timeout: timeoutMs,
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => (data += c));
-        res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started }));
-      }
-    );
-    req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
-    req.on('error', reject);
-    req.write(payload);
-    req.end();
+        (res) => {
+          if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+            const redirectUrl = new URL(res.headers.location, endpoint);
+            res.resume(); // drain the response
+            doRequest(redirectUrl, redirectCount + 1);
+            return;
+          }
+          let data = '';
+          res.on('data', (c) => (data += c));
+          res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs: Date.now() - started }));
+        }
+      );
+      req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
+      req.on('error', reject);
+      req.write(payload);
+      req.end();
+    };
+    doRequest(url);
   });
 }
 
@@ -147,6 +158,7 @@ export class ParsianService implements ProviderOperationsService {
     const decrypted = encrypted ? (decryptJSON<Partial<ParsianCredentials>>(encrypted) ?? {}) : {};
     return {
       pin: String(decrypted.pin ?? fallback['pin'] ?? ''),
+      merchantId: String(decrypted.merchantId ?? fallback['merchantId'] ?? decrypted.pin ?? fallback['pin'] ?? ''),
       terminalId: String(decrypted.terminalId ?? fallback['terminalId'] ?? ''),
       environment: (decrypted.environment ?? fallback['environment'] ?? 'production') as 'production' | 'sandbox',
     };
@@ -163,7 +175,8 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'connect');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = `<pin>${esc(creds.pin)}</pin><amount>1000</amount><orderId>0</orderId><callbackUrl>https://example.com/cb</callbackUrl>`;
+      const merchantId = creds.merchantId || creds.pin;
+      const body = `<req:MerchantId>${esc(merchantId)}</req:MerchantId><req:Amount>1000</req:Amount><req:OrderId>0</req:OrderId><req:CallBackUrl>https://example.com/cb</req:CallBackUrl><req:AdditionalData></req:AdditionalData>`;
       markDone(steps, 'connect');
       markRunning(steps, 'call');
       const res = await soapCall(this.endpoint(ctx.environment), 'SalePaymentRequest', body, timeoutMs);
@@ -200,11 +213,13 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
+      const merchantId = creds.merchantId || creds.pin;
       const body = `
-        <pin>${esc(creds.pin)}</pin>
-        <amount>${esc(Math.round(params.amount))}</amount>
-        <orderId>${esc(params.orderId)}</orderId>
-        <callbackUrl>${esc(params.callbackUrl ?? 'https://example.com/callback')}</callbackUrl>`;
+        <req:MerchantId>${esc(merchantId)}</req:MerchantId>
+        <req:Amount>${esc(Math.round(params.amount))}</req:Amount>
+        <req:OrderId>${esc(params.orderId)}</req:OrderId>
+        <req:CallBackUrl>${esc(params.callbackUrl ?? 'https://example.com/callback')}</req:CallBackUrl>
+        <req:AdditionalData>${esc(params.description ?? '')}</req:AdditionalData>`;
       const res = await soapCall(this.endpoint(ctx.environment), 'SalePaymentRequest', body, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
@@ -242,8 +257,9 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = `<pin>${esc(creds.pin)}</pin><token>${esc(params.authority)}</token>`;
-      const res = await soapCall(this.endpoint(ctx.environment), 'ConfirmPayment', body, params.timeoutMs ?? 30000);
+      const merchantId = creds.merchantId || creds.pin;
+      const body = `<req:MerchantId>${esc(merchantId)}</req:MerchantId><req:Token>${esc(params.authority)}</req:Token>`;
+      const res = await soapCall(this.endpoint(ctx.environment), 'SaleConfirmationRequest', body, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';
@@ -280,8 +296,9 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = `<pin>${esc(creds.pin)}</pin><token>${esc(params.referenceNumber)}</token>`;
-      const res = await soapCall(this.endpoint(ctx.environment), 'ReversePayment', body, params.timeoutMs ?? 30000);
+      const merchantId = creds.merchantId || creds.pin;
+      const body = `<req:MerchantId>${esc(merchantId)}</req:MerchantId><req:Token>${esc(params.referenceNumber)}</req:Token>`;
+      const res = await soapCall(this.endpoint(ctx.environment), 'ReversalRequest', body, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';
@@ -317,8 +334,9 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = `<pin>${esc(creds.pin)}</pin><token>${esc(params.referenceNumber ?? params.transactionId ?? '')}</token>`;
-      const res = await soapCall(this.endpoint(ctx.environment), 'ConfirmPayment', body, params.timeoutMs ?? 30000);
+      const merchantId = creds.merchantId || creds.pin;
+      const body = `<req:MerchantId>${esc(merchantId)}</req:MerchantId><req:Token>${esc(params.referenceNumber ?? params.transactionId ?? '')}</req:Token>`;
+      const res = await soapCall(this.endpoint(ctx.environment), 'SaleConfirmationRequest', body, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';

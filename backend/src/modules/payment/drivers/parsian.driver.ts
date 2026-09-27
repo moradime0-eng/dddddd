@@ -36,29 +36,39 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
   const payload = soapEnvelope(method, body);
   const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
-    const req = lib.request(
-      {
-        method: 'POST',
-        hostname: url.hostname,
-        port: url.port || (url.protocol === 'https:' ? 443 : 80),
-        path: url.pathname + url.search,
-        headers: {
-          'Content-Type': 'text/xml; charset=utf-8',
-          SOAPAction: `"http://tempuri.org/${method}"`,
-          'Content-Length': Buffer.byteLength(payload),
+    const doRequest = (reqUrl: URL, redirectCount = 0) => {
+      if (redirectCount > 5) { reject(new Error('Too many redirects')); return; }
+      const req = lib.request(
+        {
+          method: 'POST',
+          hostname: reqUrl.hostname,
+          port: reqUrl.port || (reqUrl.protocol === 'https:' ? 443 : 80),
+          path: reqUrl.pathname + reqUrl.search,
+          headers: {
+            'Content-Type': 'text/xml; charset=utf-8',
+            SOAPAction: `"http://tempuri.org/${method}"`,
+            'Content-Length': Buffer.byteLength(payload),
+          },
+          timeout: timeoutMs,
         },
-        timeout: timeoutMs,
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => (data += c));
-        res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, xml: data }));
-      }
-    );
-    req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
-    req.on('error', reject);
-    req.write(payload);
-    req.end();
+        (res) => {
+          if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+            const redirectUrl = new URL(res.headers.location, endpoint);
+            res.resume();
+            doRequest(redirectUrl, redirectCount + 1);
+            return;
+          }
+          let data = '';
+          res.on('data', (c) => (data += c));
+          res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, xml: data }));
+        }
+      );
+      req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
+      req.on('error', reject);
+      req.write(payload);
+      req.end();
+    };
+    doRequest(url);
   });
 }
 

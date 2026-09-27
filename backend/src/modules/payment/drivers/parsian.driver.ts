@@ -31,10 +31,11 @@ function restCall(url: string, body: Record<string, unknown>, timeoutMs: number)
   return new Promise((resolve, reject) => {
     const reqUrl = new URL(url);
     const lib = reqUrl.protocol === 'https:' ? https : http;
+    // Parsian NewIPG API — send as JSON
     const payload = JSON.stringify(body);
 
     console.log(`[PARSIAN_API] POST ${url}`);
-    console.log(`[PARSIAN_API] Request body: ${payload}`);
+    console.log(`[PARSIAN_API] Body: ${payload}`);
 
     const req = lib.request(
       {
@@ -50,15 +51,35 @@ function restCall(url: string, body: Record<string, unknown>, timeoutMs: number)
         timeout: timeoutMs,
       },
       (res) => {
+        // Don't follow redirects — return the redirect location as an error
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          const location = res.headers.location;
+          console.log(`[PARSIAN_API] Redirect ${res.statusCode} -> ${location}`);
+          res.resume();
+          if (location.includes('InvalidToken')) {
+            resolve({ statusCode: 400, data: { Status: -1, Message: `پارامتر نامعتبر — LoginAccount (PIN) یا درخواست اشتباه است. Redirect: ${location}` } });
+          } else {
+            resolve({ statusCode: res.statusCode, data: { Status: -1, Message: `Redirect: ${location}` } });
+          }
+          return;
+        }
         let data = '';
         res.on('data', (c) => (data += c));
         res.on('end', () => {
-          console.log(`[PARSIAN_API] Response status: ${res.statusCode}, body: ${data.substring(0, 500)}`);
+          console.log(`[PARSIAN_API] Response: ${res.statusCode}, body: ${data.substring(0, 300)}`);
+          // Check if response is HTML (proxy converts 302 redirect to HTML body)
+          if (data.trim().startsWith('<') || data.includes('InvalidToken') || data.includes('Object moved')) {
+            let detail = 'پاسخ HTML نامعتبر از پارسیان';
+            const match = data.match(/href="([^"]*InvalidToken[^"]*)"/);
+            if (match) detail = `پارامتر نامعتبر — LoginAccount (PIN) یا فرمت درخواست اشتباه است.`;
+            resolve({ statusCode: 400, data: { Status: -1, Message: detail } });
+            return;
+          }
           try {
             const json = JSON.parse(data) as ParsianApiResponse;
             resolve({ statusCode: res.statusCode ?? 0, data: json });
           } catch {
-            resolve({ statusCode: res.statusCode ?? 0, data: { Status: -1, Message: data } });
+            resolve({ statusCode: res.statusCode ?? 0, data: { Status: -1, Message: data.substring(0, 200) } });
           }
         });
       }

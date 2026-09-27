@@ -66,6 +66,14 @@ function restCall(url: string, body: Record<string, unknown>, timeoutMs: number)
         res.on('data', (c) => (data += c));
         res.on('end', () => {
           console.log(`[PARSIAN_OPS] Response status: ${res.statusCode}, body: ${data.substring(0, 500)}`);
+          // Check if response is HTML (proxy converts 302 redirect to HTML body)
+          if (data.trim().startsWith('<') || data.includes('InvalidToken') || data.includes('Object moved')) {
+            let detail = 'پاسخ HTML نامعتبر از پارسیان';
+            const match = data.match(/href="([^"]*InvalidToken[^"]*)"/);
+            if (match) detail = `پارامتر نامعتبر — LoginAccount (PIN) یا فرمت درخواست اشتباه است.`;
+            resolve({ statusCode: 400, data: { Status: -1, Message: detail }, durationMs: Date.now() - started });
+            return;
+          }
           try {
             const json = JSON.parse(data) as ParsianApiResponse;
             resolve({ statusCode: res.statusCode ?? 0, data: json, durationMs: Date.now() - started });

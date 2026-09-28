@@ -24,7 +24,9 @@ export interface ParsianCredentials {
   [key: string]: unknown;
 }
 
-const NAMESPACE = 'http://tempuri.org/';
+const SALE_NAMESPACE = 'https://pec.Shaparak.ir/NewIPGServices/Sale/SaleService';
+const CONFIRM_NAMESPACE = 'https://pec.Shaparak.ir/NewIPGServices/Confirm/ConfirmService';
+const REVERSE_NAMESPACE = 'https://pec.Shaparak.ir/NewIPGServices/Reversal/ReversalService';
 
 const ENDPOINTS = {
   production: {
@@ -43,16 +45,20 @@ const IPG_BASE = 'https://pec.shaparak.ir/NewIPG/';
 
 // ---- SOAP Helpers ----
 
-function soapEnvelope(method: string, body: string): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:pec="${NAMESPACE}">
-  <soapenv:Header/>
-  <soapenv:Body>
-    <pec:${method}>
-      ${body}
-    </pec:${method}>
-  </soapenv:Body>
-</soapenv:Envelope>`;
+function soapEnvelope(namespace: string, method: string, body: string): string {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <${method} xmlns="${namespace}">
+      <requestData>
+        ${body}
+      </requestData>
+    </${method}>
+  </soap:Body>
+</soap:Envelope>`;
 }
 
 function extractTag(xml: string, tag: string): string | null {
@@ -69,10 +75,13 @@ function redactSecrets(xml: string): string {
   return xml.replace(/(<(?:[^:>]+:)?LoginAccount>)[\s\S]*?(<\/(?:[^:>]+:)?LoginAccount>)/gi, '$1[REDACTED]$2');
 }
 
-function soapCall(endpoint: string, method: string, body: string, timeoutMs: number): Promise<{ statusCode: number; xml: string; durationMs: number; communicationLog: ReturnType<typeof createProviderCommunicationLog> }> {
+function soapCall(namespace: string, endpoint: string, method: string, body: string, timeoutMs: number): Promise<{ statusCode: number; xml: string; durationMs: number; communicationLog: ReturnType<typeof createProviderCommunicationLog> }> {
   const started = Date.now();
   const url = new URL(endpoint);
-  const payload = soapEnvelope(method, body);
+  const payload = soapEnvelope(namespace, method, body);
+  const soapAction = `"${namespace}/${method}"`;
+  console.log(`[PARSIAN_OPS] POST ${endpoint}`);
+  console.log(`[PARSIAN_OPS] SOAPAction: ${soapAction}`);
   const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const req = lib.request(
@@ -83,7 +92,7 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
         path: url.pathname + url.search,
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
-          SOAPAction: `"${NAMESPACE}${method}"`,
+          SOAPAction: soapAction,
           'Content-Length': Buffer.byteLength(payload),
         },
         timeout: timeoutMs,
@@ -94,7 +103,7 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
           const durationMs = Date.now() - started;
           const communicationLog = createProviderCommunicationLog({
             provider: 'parsian', method, endpoint,
-            soapAction: `"${NAMESPACE}${method}"`,
+            soapAction,
             startedAt: started, durationMs,
             httpStatus: res.statusCode,
             request: { method, body: redactSecrets(body) },
@@ -109,7 +118,7 @@ function soapCall(endpoint: string, method: string, body: string, timeoutMs: num
           const durationMs = Date.now() - started;
           const communicationLog = createProviderCommunicationLog({
             provider: 'parsian', method, endpoint,
-            soapAction: `"${NAMESPACE}${method}"`,
+            soapAction,
             startedAt: started, durationMs,
             httpStatus: res.statusCode ?? 0,
             request: { method, body: redactSecrets(body) },
@@ -221,7 +230,7 @@ export class ParsianService implements ProviderOperationsService {
         <AdditionalData>connection test</AdditionalData>`;
       markDone(steps, 'connect');
       markRunning(steps, 'call');
-      const res = await soapCall(this.ep(ctx.environment).sale, 'SalePaymentRequest', soapBody, timeoutMs);
+      const res = await soapCall(SALE_NAMESPACE, this.ep(ctx.environment).sale, 'SalePaymentRequest', soapBody, timeoutMs);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';
@@ -263,7 +272,7 @@ export class ParsianService implements ProviderOperationsService {
         <OrderId>${esc(orderId)}</OrderId>
         <CallBackUrl>${esc(params.callbackUrl ?? 'https://example.com/callback')}</CallBackUrl>
         <AdditionalData>${esc(params.description ?? '')}</AdditionalData>`;
-      const res = await soapCall(this.ep(ctx.environment).sale, 'SalePaymentRequest', soapBody, params.timeoutMs ?? 30000);
+      const res = await soapCall(SALE_NAMESPACE, this.ep(ctx.environment).sale, 'SalePaymentRequest', soapBody, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';
@@ -304,7 +313,7 @@ export class ParsianService implements ProviderOperationsService {
       const soapBody = `
         <LoginAccount>${esc(creds.pin)}</LoginAccount>
         <Token>${esc(params.authority)}</Token>`;
-      const res = await soapCall(this.ep(ctx.environment).confirm, 'ConfirmPayment', soapBody, params.timeoutMs ?? 30000);
+      const res = await soapCall(CONFIRM_NAMESPACE, this.ep(ctx.environment).confirm, 'ConfirmPayment', soapBody, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';
@@ -345,7 +354,7 @@ export class ParsianService implements ProviderOperationsService {
       const soapBody = `
         <LoginAccount>${esc(creds.pin)}</LoginAccount>
         <Token>${esc(params.referenceNumber)}</Token>`;
-      const res = await soapCall(this.ep(ctx.environment).reverse, 'ReversalRequest', soapBody, params.timeoutMs ?? 30000);
+      const res = await soapCall(REVERSE_NAMESPACE, this.ep(ctx.environment).reverse, 'ReversalRequest', soapBody, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
       markRunning(steps, 'receive');
       const status = extractTag(res.xml, 'Status') ?? '';

@@ -1,12 +1,13 @@
 // ============================================================================
-// PARSIAN BANK OPERATIONS SERVICE
-// REST API provider using PEC (Parsian Electronic Commerce) NewIPG endpoints.
+// PARSIAN PEC (NewIPG) — SOAP-based Operations Service
+// For admin panel: connection test, purchase, verify, refund, inquiry, health.
 // ============================================================================
 
 import https from 'https';
 import http from 'http';
 import { URL } from 'url';
 import { decryptJSON } from '../../../platform/security/crypto';
+import { createProviderCommunicationLog } from './provider-communication-log';
 import { ExecutionStep, OperationExecutionResponse, OperationKind } from './operations.models';
 import {
   ProviderOperationsService,
@@ -23,75 +24,114 @@ export interface ParsianCredentials {
   [key: string]: unknown;
 }
 
-// Parsian NewIPG REST API endpoints
+const NAMESPACE = 'http://tempuri.org/';
+
 const ENDPOINTS = {
-  payment: 'https://pec.shaparak.ir/NewIPG/',
-  verify: 'https://pec.shaparak.ir/NewIPG/Verify',
-  refund: 'https://pec.shaparak.ir/NewIPG/Refund',
+  production: {
+    sale:    'https://pec.shaparak.ir/NewIPGServices/Sale/SaleService.asmx',
+    confirm: 'https://pec.shaparak.ir/NewIPGServices/Confirm/ConfirmService.asmx',
+    reverse: 'https://pec.shaparak.ir/NewIPGServices/Reversal/ReversalService.asmx',
+  },
+  sandbox: {
+    sale:    'https://pec.shaparak.ir/NewIPGServices/Sale/SaleService.asmx',
+    confirm: 'https://pec.shaparak.ir/NewIPGServices/Confirm/ConfirmService.asmx',
+    reverse: 'https://pec.shaparak.ir/NewIPGServices/Reversal/ReversalService.asmx',
+  },
 };
 
-interface ParsianApiResponse {
-  Status: number;
-  Token?: string;
-  Message?: string;
-  RRN?: string;
-  [key: string]: unknown;
+const IPG_BASE = 'https://pec.shaparak.ir/NewIPG/';
+
+// ---- SOAP Helpers ----
+
+function soapEnvelope(method: string, body: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:pec="${NAMESPACE}">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <pec:${method}>
+      ${body}
+    </pec:${method}>
+  </soapenv:Body>
+</soapenv:Envelope>`;
 }
 
-function restCall(url: string, body: Record<string, unknown>, timeoutMs: number): Promise<{ statusCode: number; data: ParsianApiResponse; durationMs: number }> {
+function extractTag(xml: string, tag: string): string | null {
+  const re = new RegExp(`<[^>]*\\b${tag}\\b[^>]*>([\\s\\S]*?)</[^>]*\\b${tag}\\b[^>]*>`, 'i');
+  const m = xml.match(re);
+  return m ? m[1].trim() : null;
+}
+
+function esc(v: unknown): string {
+  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function redactSecrets(xml: string): string {
+  return xml.replace(/(<(?:[^:>]+:)?LoginAccount>)[\s\S]*?(<\/(?:[^:>]+:)?LoginAccount>)/gi, '$1[REDACTED]$2');
+}
+
+function soapCall(endpoint: string, method: string, body: string, timeoutMs: number): Promise<{ statusCode: number; xml: string; durationMs: number; communicationLog: ReturnType<typeof createProviderCommunicationLog> }> {
   const started = Date.now();
+  const url = new URL(endpoint);
+  const payload = soapEnvelope(method, body);
+  const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
-    const reqUrl = new URL(url);
-    const lib = reqUrl.protocol === 'https:' ? https : http;
-    const payload = JSON.stringify(body);
-
-    console.log(`[PARSIAN_OPS] POST ${url}`);
-    console.log(`[PARSIAN_OPS] Request: ${payload}`);
-
     const req = lib.request(
       {
         method: 'POST',
-        hostname: reqUrl.hostname,
-        port: reqUrl.port || (reqUrl.protocol === 'https:' ? 443 : 80),
-        path: reqUrl.pathname + reqUrl.search,
+        hostname: url.hostname,
+        port: url.port || (url.protocol === 'https:' ? 443 : 80),
+        path: url.pathname + url.search,
         headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
+          'Content-Type': 'text/xml; charset=utf-8',
+          SOAPAction: `"${NAMESPACE}${method}"`,
           'Content-Length': Buffer.byteLength(payload),
         },
         timeout: timeoutMs,
       },
       (res) => {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400) {
+          res.resume();
+          const durationMs = Date.now() - started;
+          const communicationLog = createProviderCommunicationLog({
+            provider: 'parsian', method, endpoint,
+            soapAction: `"${NAMESPACE}${method}"`,
+            startedAt: started, durationMs,
+            httpStatus: res.statusCode,
+            request: { method, body: redactSecrets(body) },
+            rawResponse: `<redirect location="${res.headers.location ?? ''}" />`,
+          });
+          resolve({ statusCode: res.statusCode, xml: `<redirect location="${res.headers.location ?? ''}" />`, durationMs, communicationLog });
+          return;
+        }
         let data = '';
         res.on('data', (c) => (data += c));
         res.on('end', () => {
-          console.log(`[PARSIAN_OPS] Response status: ${res.statusCode}, body: ${data.substring(0, 500)}`);
-          // Check if response is HTML (proxy converts 302 redirect to HTML body)
-          if (data.trim().startsWith('<') || data.includes('InvalidToken') || data.includes('Object moved')) {
-            let detail = 'پاسخ HTML نامعتبر از پارسیان';
-            const match = data.match(/href="([^"]*InvalidToken[^"]*)"/);
-            if (match) detail = `پارامتر نامعتبر — LoginAccount (PIN) یا فرمت درخواست اشتباه است.`;
-            resolve({ statusCode: 400, data: { Status: -1, Message: detail }, durationMs: Date.now() - started });
-            return;
-          }
-          try {
-            const json = JSON.parse(data) as ParsianApiResponse;
-            resolve({ statusCode: res.statusCode ?? 0, data: json, durationMs: Date.now() - started });
-          } catch {
-            resolve({ statusCode: res.statusCode ?? 0, data: { Status: -1, Message: data }, durationMs: Date.now() - started });
-          }
+          const durationMs = Date.now() - started;
+          const communicationLog = createProviderCommunicationLog({
+            provider: 'parsian', method, endpoint,
+            soapAction: `"${NAMESPACE}${method}"`,
+            startedAt: started, durationMs,
+            httpStatus: res.statusCode ?? 0,
+            request: { method, body: redactSecrets(body) },
+            rawResponse: data,
+          });
+          resolve({ statusCode: res.statusCode ?? 0, xml: data, durationMs, communicationLog });
         });
       }
     );
     req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
-    req.on('error', (err) => {
-      console.log(`[PARSIAN_OPS] Error: ${err.message}`);
-      reject(err);
-    });
+    req.on('error', reject);
     req.write(payload);
     req.end();
   });
 }
+
+function resolveNumericOrderId(orderId?: string): string {
+  if (orderId && /^\d+$/.test(orderId)) return orderId;
+  return String(Date.now());
+}
+
+// ---- Steps ----
 
 function buildSteps(): ExecutionStep[] {
   return [
@@ -119,25 +159,34 @@ function markError(steps: ExecutionStep[], key: string, detail: string): void {
   if (s) { s.status = 'error'; s.detail = detail; s.finishedAt = new Date().toISOString(); }
 }
 
+// ---- Error Codes ----
+
 const RESULT_MESSAGES: Record<string, string> = {
   '0': 'عملیات موفق بود.',
-  '-1': 'خطای داخلی سیستم.',
-  '-2': 'خطا در پارامترهای ارسالی.',
-  '-3': 'تراکنش یافت نشد.',
-  '-4': 'تراکنش قبلاً تایید شده.',
-  '-5': 'تراکنش قبلاً برگشت خورده.',
-  '-6': 'مبلغ نامعتبر.',
-  '-7': 'شناسه پذیرنده نامعتبر.',
-  '-8': 'کلید رمزنگاری نامعتبر.',
-  '-9': 'IP پذیرنده نامعتبر.',
-  '-10': 'آدرس بازگشت نامعتبر.',
-  '-11': 'تراکنش منقضی شده.',
-  '-12': 'خطا در ارتباط با بانک.',
+  '1': 'پارامترهای ارسالی نامعتبر است.',
+  '2': 'پارامترهای ارسالی ناقص است.',
+  '3': 'LoginAccount نامعتبر است.',
+  '4': 'Amount نامعتبر است.',
+  '5': 'OrderId نامعتبر است.',
+  '6': 'CallBackUrl نامعتبر است.',
+  '7': 'تراکنش یافت نشد.',
+  '8': 'تراکنش قبلاً تأیید شده است.',
+  '9': 'تراکنش قبلاً برگشت خورده است.',
+  '10': 'مبلغ تراکنش نامعتبر است.',
+  '11': 'خطای داخلی سیستم.',
+  '12': 'خطا در ارتباط با سیستم بانکی.',
+  '13': 'تراکنش منقضی شده است.',
+  '14': 'آدرس IP نامعتبر است.',
+  '15': 'ترمینال غیرفعال است.',
+  '16': 'دسترسی غیرمجاز.',
+  '17': 'خطای سیستمی.',
 };
 
 function decodeResult(code: string | number): string {
-  return RESULT_MESSAGES[String(code)] ?? `کد پاسخ نامشخص: ${code}`;
+  return RESULT_MESSAGES[String(code).trim()] ?? `کد خطای نامشخص: ${code}`;
 }
+
+// ---- Service ----
 
 export class ParsianService implements ProviderOperationsService {
   readonly providerCode = 'parsian';
@@ -153,6 +202,10 @@ export class ParsianService implements ProviderOperationsService {
     };
   }
 
+  private ep(env: string) {
+    return env === 'sandbox' ? ENDPOINTS.sandbox : ENDPOINTS.production;
+  }
+
   async connectionTest(ctx: ProviderTerminalContext, timeoutMs = 30000): Promise<OperationExecutionResponse> {
     const steps = buildSteps();
     markRunning(steps, 'prepare'); markDone(steps, 'prepare');
@@ -160,35 +213,37 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'connect');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = {
-        LoginAccount: creds.pin,
-        Amount: 1000,
-        OrderId: `test-${Date.now()}`,
-        CallBackUrl: 'https://example.com/callback',
-        AdditionalData: 'connection test',
-      };
+      const soapBody = `
+        <LoginAccount>${esc(creds.pin)}</LoginAccount>
+        <Amount>1000</Amount>
+        <OrderId>${resolveNumericOrderId()}</OrderId>
+        <CallBackUrl>https://example.com/callback</CallBackUrl>
+        <AdditionalData>connection test</AdditionalData>`;
       markDone(steps, 'connect');
       markRunning(steps, 'call');
-      const res = await restCall(ENDPOINTS.payment, body, timeoutMs);
+      const res = await soapCall(this.ep(ctx.environment).sale, 'SalePaymentRequest', soapBody, timeoutMs);
       markDone(steps, 'call'); markDone(steps, 'wait');
-      markRunning(steps, 'receive'); markDone(steps, 'receive');
+      markRunning(steps, 'receive');
+      const status = extractTag(res.xml, 'Status') ?? '';
+      markDone(steps, 'receive');
       markRunning(steps, 'parse'); markDone(steps, 'parse'); markDone(steps, 'finish');
-      const reachable = res.statusCode === 200;
+      const reachable = res.statusCode === 200 && res.xml.includes('soapenv:Body');
       return {
         result: {
           status: reachable ? 'success' : 'failed',
           httpStatus: res.statusCode,
-          providerStatusCode: String(res.data.Status),
-          providerMessage: reachable ? 'کانال ارتباطی در دسترس است.' : decodeResult(res.data.Status),
+          providerStatusCode: status,
+          providerMessage: reachable ? 'کانال ارتباطی در دسترس است.' : decodeResult(status),
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
-          rawResponse: JSON.stringify(res.data),
+          rawResponse: redactSecrets(res.xml),
+          formattedResponse: { status, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog },
         },
         steps,
       };
     } catch (err) {
-      markError(steps, 'call', (err as Error).message);
-      markDone(steps, 'finish');
+      markError(steps, 'call', (err as Error).message); markDone(steps, 'finish');
       return { result: { status: 'failed', providerMessage: 'خطا در برقراری ارتباط با Parsian.', rawResponse: (err as Error).message }, steps };
     }
   }
@@ -201,35 +256,39 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = {
-        LoginAccount: creds.pin,
-        Amount: Math.round(params.amount),
-        OrderId: params.orderId,
-        CallBackUrl: params.callbackUrl ?? 'https://example.com/callback',
-        AdditionalData: params.description ?? '',
-      };
-      const res = await restCall(ENDPOINTS.payment, body, params.timeoutMs ?? 30000);
+      const orderId = resolveNumericOrderId(params.orderId);
+      const soapBody = `
+        <LoginAccount>${esc(creds.pin)}</LoginAccount>
+        <Amount>${esc(Math.round(params.amount))}</Amount>
+        <OrderId>${esc(orderId)}</OrderId>
+        <CallBackUrl>${esc(params.callbackUrl ?? 'https://example.com/callback')}</CallBackUrl>
+        <AdditionalData>${esc(params.description ?? '')}</AdditionalData>`;
+      const res = await soapCall(this.ep(ctx.environment).sale, 'SalePaymentRequest', soapBody, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
-      markRunning(steps, 'receive'); markDone(steps, 'receive');
+      markRunning(steps, 'receive');
+      const status = extractTag(res.xml, 'Status') ?? '';
+      const token = extractTag(res.xml, 'Token') ?? '';
+      markDone(steps, 'receive');
       markRunning(steps, 'parse'); markDone(steps, 'parse'); markDone(steps, 'finish');
-      const success = res.data.Status === 0 && !!res.data.Token;
+      const success = status === '0' && !!token;
       return {
         result: {
           status: success ? 'success' : 'failed',
           httpStatus: res.statusCode,
-          providerStatusCode: String(res.data.Status),
-          providerMessage: success ? 'درخواست پرداخت با موفقیت ایجاد شد.' : decodeResult(res.data.Status),
-          token: res.data.Token ? String(res.data.Token) : undefined,
-          transactionKey: params.orderId,
+          providerStatusCode: status,
+          providerMessage: success ? 'درخواست پرداخت با موفقیت ایجاد شد.' : decodeResult(status),
+          token: success ? token : undefined,
+          transactionKey: orderId,
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
-          rawResponse: JSON.stringify(res.data),
+          rawResponse: redactSecrets(res.xml),
+          formattedResponse: { status, token, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog },
         },
         steps,
       };
     } catch (err) {
-      markError(steps, 'call', (err as Error).message);
-      markDone(steps, 'finish');
+      markError(steps, 'call', (err as Error).message); markDone(steps, 'finish');
       return { result: { status: 'failed', providerMessage: 'خطا در ایجاد درخواست پرداخت.', rawResponse: (err as Error).message }, steps };
     }
   }
@@ -242,33 +301,36 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = {
-        LoginAccount: creds.pin,
-        Token: params.authority,
-      };
-      const res = await restCall(ENDPOINTS.verify, body, params.timeoutMs ?? 30000);
+      const soapBody = `
+        <LoginAccount>${esc(creds.pin)}</LoginAccount>
+        <Token>${esc(params.authority)}</Token>`;
+      const res = await soapCall(this.ep(ctx.environment).confirm, 'ConfirmPayment', soapBody, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
-      markRunning(steps, 'receive'); markDone(steps, 'receive');
+      markRunning(steps, 'receive');
+      const status = extractTag(res.xml, 'Status') ?? '';
+      const rrn = extractTag(res.xml, 'RRN') ?? '';
+      markDone(steps, 'receive');
       markRunning(steps, 'parse'); markDone(steps, 'parse'); markDone(steps, 'finish');
-      const success = res.data.Status === 0;
+      const success = status === '0';
       return {
         result: {
           status: success ? 'success' : 'failed',
           httpStatus: res.statusCode,
-          providerStatusCode: String(res.data.Status),
-          providerMessage: success ? 'تراکنش با موفقیت تایید شد.' : decodeResult(res.data.Status),
-          rrn: res.data.RRN ? String(res.data.RRN) : undefined,
+          providerStatusCode: status,
+          providerMessage: success ? 'تراکنش با موفقیت تأیید شد.' : decodeResult(status),
+          rrn: success ? rrn : undefined,
           referenceNumber: params.authority,
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
-          rawResponse: JSON.stringify(res.data),
+          rawResponse: redactSecrets(res.xml),
+          formattedResponse: { status, rrn, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog },
         },
         steps,
       };
     } catch (err) {
-      markError(steps, 'call', (err as Error).message);
-      markDone(steps, 'finish');
-      return { result: { status: 'failed', providerMessage: 'خطا در تایید تراکنش.', rawResponse: (err as Error).message }, steps };
+      markError(steps, 'call', (err as Error).message); markDone(steps, 'finish');
+      return { result: { status: 'failed', providerMessage: 'خطا در تأیید تراکنش.', rawResponse: (err as Error).message }, steps };
     }
   }
 
@@ -280,31 +342,33 @@ export class ParsianService implements ProviderOperationsService {
     markRunning(steps, 'call');
     try {
       const creds = ctx.credentials as ParsianCredentials;
-      const body = {
-        LoginAccount: creds.pin,
-        Token: params.referenceNumber,
-      };
-      const res = await restCall(ENDPOINTS.refund, body, params.timeoutMs ?? 30000);
+      const soapBody = `
+        <LoginAccount>${esc(creds.pin)}</LoginAccount>
+        <Token>${esc(params.referenceNumber)}</Token>`;
+      const res = await soapCall(this.ep(ctx.environment).reverse, 'ReversalRequest', soapBody, params.timeoutMs ?? 30000);
       markDone(steps, 'call'); markDone(steps, 'wait');
-      markRunning(steps, 'receive'); markDone(steps, 'receive');
+      markRunning(steps, 'receive');
+      const status = extractTag(res.xml, 'Status') ?? '';
+      markDone(steps, 'receive');
       markRunning(steps, 'parse'); markDone(steps, 'parse'); markDone(steps, 'finish');
-      const success = res.data.Status === 0;
+      const success = status === '0';
       return {
         result: {
           status: success ? 'success' : 'failed',
           httpStatus: res.statusCode,
-          providerStatusCode: String(res.data.Status),
-          providerMessage: success ? 'تراکنش با موفقیت برگشت داده شد.' : decodeResult(res.data.Status),
+          providerStatusCode: status,
+          providerMessage: success ? 'تراکنش با موفقیت برگشت داده شد.' : decodeResult(status),
           referenceNumber: params.referenceNumber,
           responseTimeMs: res.durationMs,
           durationMs: res.durationMs,
-          rawResponse: JSON.stringify(res.data),
+          rawResponse: redactSecrets(res.xml),
+          formattedResponse: { status, communicationLog: res.communicationLog },
+          metadata: { communicationLog: res.communicationLog },
         },
         steps,
       };
     } catch (err) {
-      markError(steps, 'call', (err as Error).message);
-      markDone(steps, 'finish');
+      markError(steps, 'call', (err as Error).message); markDone(steps, 'finish');
       return { result: { status: 'failed', providerMessage: 'خطا در برگشت تراکنش.', rawResponse: (err as Error).message }, steps };
     }
   }

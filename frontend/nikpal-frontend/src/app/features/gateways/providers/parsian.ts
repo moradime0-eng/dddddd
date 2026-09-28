@@ -1,7 +1,10 @@
 import { ProviderDefinition } from './provider-config.models';
 
-// PARSIAN BANK — PEC NewIPG REST API
-// Auth: PIN (LoginAccount) only
+// PARSIAN BANK — PEC NewIPG SOAP API
+// Auth: PIN (LoginAccount) via SOAP web service
+// Sale: NewIPGServices/Sale/SaleService.asmx
+// Confirm: NewIPGServices/Confirm/ConfirmService.asmx
+// Reverse: NewIPGServices/Reversal/ReversalService.asmx
 export const PARSIAN_PROVIDER: ProviderDefinition = {
   code: 'parsian',
   nameKey: 'gateway.providers.parsian',

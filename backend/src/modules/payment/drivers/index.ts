@@ -2,6 +2,7 @@ import { GatewayDriver } from '../gateway-driver.interface';
 import { DummyDriver } from './dummy.driver';
 import { MellatDriver, MellatDriverConfig } from './mellat.driver';
 import { ParsianDriver, ParsianDriverConfig } from './parsian.driver';
+import { SepDriver, SepDriverConfig } from './sep.driver';
 
 export interface DriverContext {
   providerCode: string;
@@ -14,10 +15,13 @@ export interface DriverContext {
  * Factory: creates the correct GatewayDriver for the given provider.
  */
 export function createDriver(ctx: DriverContext): GatewayDriver {
+  console.log(`[DRIVER_FACTORY] createDriver called: providerCode='${ctx.providerCode}', environment='${ctx.environment}'`);
   switch (ctx.providerCode) {
     case 'dummy':
+      console.log(`[DRIVER_FACTORY] → DummyDriver`);
       return new DummyDriver(ctx.baseUrl);
     case 'mellat': {
+      console.log(`[DRIVER_FACTORY] → MellatDriver`);
       const creds = ctx.credentials ?? {};
       return new MellatDriver({
         terminalId: creds.terminalId ?? '',
@@ -27,13 +31,24 @@ export function createDriver(ctx: DriverContext): GatewayDriver {
       });
     }
     case 'parsian': {
+      console.log(`[DRIVER_FACTORY] → ParsianDriver`);
       const creds = ctx.credentials ?? {};
       return new ParsianDriver({
         pin: creds.pin ?? creds.merchantId ?? '',
         environment: ctx.environment,
       });
     }
+    case 'sep': {
+      console.log(`[DRIVER_FACTORY] → SepDriver`);
+      const creds = ctx.credentials ?? {};
+      return new SepDriver({
+        terminalId: creds.terminalId ?? '',
+        merchantId: creds.merchantId ?? '',
+        environment: ctx.environment,
+      });
+    }
     default:
+      console.log(`[DRIVER_FACTORY] → DummyDriver (default, unknown providerCode='${ctx.providerCode}')`);
       return new DummyDriver(ctx.baseUrl);
   }
 }
@@ -42,3 +57,4 @@ export { GatewayDriver } from '../gateway-driver.interface';
 export { DummyDriver } from './dummy.driver';
 export { MellatDriver } from './mellat.driver';
 export { ParsianDriver } from './parsian.driver';
+export { SepDriver } from './sep.driver';

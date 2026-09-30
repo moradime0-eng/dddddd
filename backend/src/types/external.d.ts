@@ -4,12 +4,6 @@ declare module 'cookie-parser' {
   export default cookieParser;
 }
 
-declare module 'xss-clean' {
-  import { RequestHandler } from 'express';
-  function xss(): RequestHandler;
-  export default xss;
-}
-
 declare module 'jsonwebtoken' {
   export interface SignOptions {
     expiresIn?: string | number;

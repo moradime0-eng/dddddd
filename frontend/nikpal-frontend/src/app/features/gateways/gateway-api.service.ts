@@ -45,7 +45,16 @@ export class GatewayApiService {
    */
   serverError(error: unknown): string {
     const res = error as HttpErrorResponse | null;
-    const body = res?.error as { message?: string } | null;
+    if (!res) return this.translate.instant('common.serverError');
+
+    // If the server returned HTML instead of JSON (e.g. backend down, proxy issue),
+    // Angular's HttpClient throws a SyntaxError during JSON parsing.
+    // Detect this and show a meaningful message instead of the raw parse error.
+    if (res.error instanceof SyntaxError) {
+      return this.translate.instant('common.serverError');
+    }
+
+    const body = res.error as { message?: string } | null;
     if (body?.message) return body.message;
     return this.translate.instant('common.serverError');
   }

@@ -7,7 +7,6 @@ import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
-import xss from 'xss-clean';
 import { connectDatabase } from './config/database';
 // Legacy env stays for backward compatibility in a few places; new code should use getConfig()
 import { getConfig } from './platform/config/config';
@@ -67,7 +66,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(mongoSanitize());
-app.use(xss());
 
 app.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'nikpal-backend' });
@@ -114,6 +112,11 @@ app.use('/api/v1/merchant/webhooks', webhookRouter);
 app.use('/api/v1/merchant/notifications', notificationRouter);
 app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
+
+// Catch-all: ensure every /api request that didn't match a route returns JSON, not HTML.
+app.use('/api', (_req: Request, res: Response) => {
+  sendError(res, 404, 'مسیر API یافت نشد.');
+});
 
 // Admin dashboard summary endpoint
 app.get('/api/v1/admin/dashboard', authGuard, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

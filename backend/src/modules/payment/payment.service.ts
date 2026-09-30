@@ -501,6 +501,8 @@ export class PaymentService {
   private async requestPaymentInternal(input: PaymentRequestInput): Promise<PaymentRequestResult> {
     const cfg = getConfig();
 
+    console.log(`[PAYMENT_FLOW] requestPaymentInternal: merchantId=${input.merchantId}, amount=${input.amount}, terminalId=${input.terminalId ?? 'auto'}, sandbox=${input.sandbox ?? false}`);
+
     // 1. Validate merchant — try by _id (ObjectId) first, then by merchantId (custom code)
     let merchant = await MerchantModel.findOne({
       _id: input.merchantId,
@@ -673,6 +675,8 @@ export class PaymentService {
       }
     }
 
+    console.log(`[PAYMENT_FLOW] Gateway selected: _id=${gateway._id}, providerCode=${gateway.providerCode}, name=${gateway.displayName}, env=${gateway.environment}, status=${gateway.status}, terminalId=${terminalId ?? 'none'}`);
+
     // 3. Determine sandbox mode (explicit flag, or gateway environment)
     const driverContext = resolvePaymentDriverContext({
       gateway: {
@@ -682,6 +686,8 @@ export class PaymentService {
       inputSandbox: input.sandbox,
     });
     const isSandbox = driverContext.shouldUseSandboxFallback;
+
+    console.log(`[PAYMENT_FLOW] Gateway resolved: providerCode=${gateway.providerCode}, gatewayEnv=${gateway.environment}, driverProviderCode=${driverContext.providerCode}, isSandbox=${isSandbox}, terminalId=${terminalId ?? 'none'}`);
 
     // 3.5. Enforce gateway limits
     if (!isSandbox) {
@@ -761,6 +767,8 @@ export class PaymentService {
       baseUrl: `http://localhost:${cfg.server?.port ?? 3000}`,
     });
 
+    console.log(`[PAYMENT_FLOW] Driver created: ${driver.constructor.name}, calling createPayment...`);
+
     const result = await driver.createPayment({
       amount: input.amount,
       authority,
@@ -768,6 +776,8 @@ export class PaymentService {
       description: input.description,
       orderId,
     });
+
+    console.log(`[PAYMENT_FLOW] createPayment result: success=${result.success}, hasPaymentUrl=${!!result.paymentUrl}, token=${result.token ? 'yes' : 'no'}, message=${result.message?.substring(0, 80)}`);
 
     await this.recordPaymentEvent({
       transactionId: String(transaction._id),

@@ -7,6 +7,8 @@ import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
+import path from 'path';
+import fs from 'fs';
 import { connectDatabase } from './config/database';
 // Legacy env stays for backward compatibility in a few places; new code should use getConfig()
 import { getConfig } from './platform/config/config';
@@ -115,15 +117,15 @@ app.use('/sandbox', sandboxRouter);
 
 // WooCommerce plugin download
 app.get('/api/v1/plugins/nikpal-woocommerce/download', (_req: Request, res: Response) => {
-  const path = require('path');
-  const fs = require('fs');
-  const archiver = require('archiver');
   const pluginDir = path.resolve(__dirname, '../../plugins/nikpal-woocommerce-gateway');
 
   if (!fs.existsSync(pluginDir)) {
     res.status(404).json({ success: false, message: 'Plugin not found.' });
     return;
   }
+
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const archiver = require('archiver') as (format: string, options?: any) => NodeJS.ReadWriteStream & { directory: (src: string, dest: string) => void; finalize: () => void; on: (event: string, cb: (err: Error) => void) => void };
 
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', 'attachment; filename="nikpal-woocommerce-gateway.zip"');

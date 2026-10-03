@@ -733,6 +733,19 @@ export class PaymentService {
     const authority = generateAuthority();
     const orderId = await generateNumericOrderId();
 
+    // 4.5. Calculate fee based on gateway fee configuration
+    let fee = 0;
+    if (gateway.feePercentage > 0) {
+      fee += Math.round((input.amount * gateway.feePercentage) / 100);
+    }
+    if (gateway.feeFixed > 0) {
+      fee += gateway.feeFixed;
+    }
+    // Fee must never exceed the transaction amount
+    if (fee > input.amount) {
+      fee = input.amount;
+    }
+
     // 5. Create transaction
     const transaction = await TransactionModel.create({
       merchantId: input.merchantId,
@@ -743,6 +756,7 @@ export class PaymentService {
       orderId,
       idempotencyKey: input.idempotencyKey?.trim() || undefined,
       amount: input.amount,
+      fee,
       status: 'CREATED',
       callbackUrl: input.callbackUrl,
       resultRedirectUrl: input.resultRedirectUrl,

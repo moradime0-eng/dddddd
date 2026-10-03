@@ -87,6 +87,8 @@ export interface GatewayAttrs {
   maxTransaction: number;
   minTransaction: number;
   feeModel: FeeModel;
+  feePercentage: number;
+  feeFixed: number;
   settlementDelay: number;
   notes: GatewayNote[];
   metadata?: Record<string, any>;
@@ -161,6 +163,8 @@ const gatewaySchema = new Schema<GatewayAttrs>({
   maxTransaction: { type: Number, default: 0 },
   minTransaction: { type: Number, default: 0 },
   feeModel: { type: String, enum: ['flat', 'percent', 'percent_plus_flat', 'tiered'], default: 'percent' },
+  feePercentage: { type: Number, default: 0, min: 0, max: 100 },
+  feeFixed: { type: Number, default: 0, min: 0 },
   settlementDelay: { type: Number, default: 24 },
   notes: { type: [noteSchema], default: [] },
   metadata: { type: Schema.Types.Mixed },

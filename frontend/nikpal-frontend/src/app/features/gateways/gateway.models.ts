@@ -92,6 +92,8 @@ export interface GatewayDto {
   maxTransaction: number;
   minTransaction: number;
   feeModel: FeeModel;
+  feePercentage: number;
+  feeFixed: number;
   settlementDelay: number;
   createdAt: string;
   updatedAt: string;
@@ -142,6 +144,8 @@ export interface GatewayFormValue {
   maxTransaction: number;
   minTransaction: number;
   feeModel: FeeModel;
+  feePercentage: number;
+  feeFixed: number;
   settlementDelay: number;
   notes?: string;
 }

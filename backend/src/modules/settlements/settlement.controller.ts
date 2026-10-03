@@ -11,6 +11,7 @@ import {
   resolveReconciliation,
 } from './settlement.service';
 import { SettlementBatchModel } from './settlement-batch.model';
+import { TransactionModel } from '../payment/transaction.model';
 import { AuthenticatedRequest } from '../auth/auth.types';
 
 export class SettlementController {
@@ -38,6 +39,43 @@ export class SettlementController {
       const batch = await SettlementBatchModel.findById(req.params.id).lean();
       if (!batch) return sendError(res, 404, 'دسته تسویه یافت نشد.');
       return sendSuccess(res, 200, 'دسته تسویه دریافت شد.', batch);
+    } catch (err) {
+      return sendError(res, 500, 'خطای داخلی سرور.');
+    }
+  }
+
+  async getTransactions(req: Request, res: Response): Promise<Response> {
+    try {
+      const batch = await SettlementBatchModel.findById(req.params.id).lean();
+      if (!batch) return sendError(res, 404, 'دسته تسویه یافت نشد.');
+
+      // First try exact match via settlementBatchId (set during preparation)
+      let txs = await TransactionModel.find({
+        settlementBatchId: String(batch._id),
+      }).select('authority amount fee status settlementStatus createdAt paidAt referenceNumber').sort({ createdAt: -1 }).lean();
+
+      // Fallback for older batches that may not have settlementBatchId linked
+      if (txs.length === 0) {
+        txs = await TransactionModel.find({
+          merchantId: batch.merchantId,
+          status: { $in: ['SUCCESS', 'VERIFIED'] },
+          createdAt: {
+            $gte: new Date(batch.businessDate + 'T00:00:00'),
+            $lt: new Date(batch.businessDate + 'T23:59:59'),
+          },
+        }).select('authority amount fee status settlementStatus createdAt paidAt referenceNumber').sort({ createdAt: -1 }).lean();
+      }
+
+      const totalAmount = txs.reduce((sum, tx) => sum + (tx.amount || 0), 0);
+      const totalFee = txs.reduce((sum, tx) => sum + Math.min(tx.fee || 0, tx.amount || 0), 0);
+
+      return sendSuccess(res, 200, 'تراکنش‌های تسویه دریافت شدند.', {
+        transactions: txs,
+        totalAmount,
+        totalFee,
+        totalNet: totalAmount - totalFee,
+        count: txs.length,
+      });
     } catch (err) {
       return sendError(res, 500, 'خطای داخلی سرور.');
     }

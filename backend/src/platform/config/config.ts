@@ -99,7 +99,8 @@ const settlementSchema = z.object({
   timezone: z.string().default('Asia/Tehran'),
   enabled: z.coerce.boolean().default(true),
   feePercent: z.coerce.number().min(0).max(100).default(1.5),
-}).default({ hour: '02:00', timezone: 'Asia/Tehran', enabled: true, feePercent: 1.5 });
+  feeFixed: z.coerce.number().min(0).default(0),
+}).default({ hour: '02:00', timezone: 'Asia/Tehran', enabled: true, feePercent: 1.5, feeFixed: 0 });
 
 const webhookSchema = z.object({
   timeoutMs: z.coerce.number().int().positive().default(5_000),

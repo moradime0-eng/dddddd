@@ -113,11 +113,6 @@ app.use('/api/v1/merchant/notifications', notificationRouter);
 app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
 
-// Catch-all: ensure every /api request that didn't match a route returns JSON, not HTML.
-app.use('/api', (_req: Request, res: Response) => {
-  sendError(res, 404, 'مسیر API یافت نشد.');
-});
-
 // Admin dashboard summary endpoint
 app.get('/api/v1/admin/dashboard', authGuard, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const now = new Date();
@@ -235,6 +230,11 @@ app.get('/api/v1/admin/reports', authGuard, asyncHandler(async (req: Authenticat
     topMerchants: topMerchantsAgg.map((m: any) => ({ merchantId: m._id, businessName: merchantMap.get(m._id) || m._id, count: m.count, amount: m.amount })),
   });
 }));
+
+// Catch-all: ensure every /api request that didn't match a route returns JSON, not HTML.
+app.use('/api', (_req: Request, res: Response) => {
+  sendError(res, 404, 'مسیر API یافت نشد.');
+});
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   appLog.error(err.message, { stack: err.stack });

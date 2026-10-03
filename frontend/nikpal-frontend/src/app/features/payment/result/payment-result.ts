@@ -231,6 +231,7 @@ export class PaymentResult implements OnInit {
           gatewayId: 'dummy',
           authority,
           amount: 0,
+          fee: 0,
           status: this.queryStatus() === 'success' ? 'VERIFIED' : this.queryStatus() === 'canceled' ? 'CANCELED' : 'FAILED',
           settlementStatus: 'UNSETTLED',
           callbackUrl: '',

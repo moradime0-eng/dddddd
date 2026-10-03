@@ -98,17 +98,21 @@ export async function runSettlementPreparation(
   }
 
   // Group by merchantId
+  // amount = sum of transaction amounts (what customers paid = gross)
+  // totalFee = sum of gateway fees deducted by the bank
   const merchantMap = new Map<
     string,
-    { amount: number; count: number; txIds: string[] }
+    { amount: number; totalFee: number; count: number; txIds: string[] }
   >();
   for (const tx of eligibleTransactions) {
     const existing = merchantMap.get(tx.merchantId) ?? {
       amount: 0,
+      totalFee: 0,
       count: 0,
       txIds: [],
     };
     existing.amount += tx.amount;
+    existing.totalFee += tx.fee || 0;
     existing.count += 1;
     existing.txIds.push(String(tx._id));
     merchantMap.set(tx.merchantId, existing);
@@ -151,6 +155,7 @@ export async function runSettlementPreparation(
       merchantId,
       businessDate,
       amount: data.amount,
+      totalTransactionFee: data.totalFee,
       expectedAmount: data.amount,
       transactionCount: data.count,
       status: 'PREPARED',

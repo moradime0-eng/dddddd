@@ -1458,6 +1458,8 @@
       "PREPARED": "Prepared",
       "PROCESSING": "Processing",
       "SETTLED": "Settled",
+      "UNSETTLED": "Unsettled",
+      "SETTLING": "Settling",
       "FAILED": "Failed",
       "CANCELLED": "Cancelled"
     },

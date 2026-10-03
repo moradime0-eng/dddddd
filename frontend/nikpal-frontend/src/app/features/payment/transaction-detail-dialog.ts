@@ -143,6 +143,9 @@ interface ProviderDiagnostic {
       <div class="hero">
         <div>
           <div class="hero-amount"><small>{{ 'common.rial' | translate }}</small>{{ tx.amount | number }}</div>
+          @if (tx.fee) {
+            <div style="font-size:0.85rem;color:#b45309;margin-top:4px;">کارمزد: {{ tx.fee | number }} {{ 'common.rial' | translate }} · خالص: {{ (tx.amount - tx.fee) | number }} {{ 'common.rial' | translate }}</div>
+          }
         </div>
         <span class="hero-status" [ngClass]="'st-' + tx.status">{{ 'payment.status.' + tx.status | translate }}</span>
       </div>

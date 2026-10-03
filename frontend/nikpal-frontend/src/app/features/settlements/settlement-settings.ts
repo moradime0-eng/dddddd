@@ -33,20 +33,21 @@ interface Settings {
   styles: [`
     :host { display: block; direction: rtl; }
     .section {
-      padding: 20px; border-radius: 18px; border: 1px solid #e8ecf1;
-      background: #fafafa; margin-top: 24px;
+      padding: 24px; border-radius: 18px; border: 1px solid #e8ecf1;
+      background: #fff; margin-top: 20px;
     }
+    .section + .section { margin-top: 20px; }
     .header {
       display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
     }
     .header h3 {
-      font-size: 1rem; font-weight: 700; color: #334155; margin: 0;
+      font-size: 1.05rem; font-weight: 700; color: #0f172a; margin: 0;
     }
-    .header mat-icon { color: #00a86b; }
+    .header mat-icon { color: #00a86b; font-size: 24px; width: 24px; height: 24px; }
     .info-banner {
-      padding: 12px 16px; background: #f0f9ff; border: 1px solid #bae6fd;
-      border-radius: 12px; margin-bottom: 16px; font-size: 0.85rem;
-      color: #0369a1; display: flex; align-items: center; gap: 8px;
+      padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 12px; margin-bottom: 20px; font-size: 0.85rem;
+      color: #166534; display: flex; align-items: center; gap: 8px;
     }
     .info-banner mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .form-grid {
@@ -56,9 +57,12 @@ interface Settings {
     .toggle-row {
       display: flex; align-items: center; gap: 12px; padding: 8px 0;
     }
-    .toggle-label { font-size: 0.9rem; color: #334155; font-weight: 500; }
+    .toggle-label { font-size: 0.9rem; color: #334155; font-weight: 600; }
     .toggle-hint { font-size: 0.75rem; color: #94a3b8; }
-    .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+    .divider {
+      height: 1px; background: #e2e8f0; margin: 24px 0;
+    }
+    .actions { display: flex; justify-content: flex-end; margin-top: 20px; }
     .actions button { display: flex; align-items: center; gap: 8px; }
     mat-spinner { display: inline-block; }
   `],
@@ -102,6 +106,32 @@ interface Settings {
         </mat-form-field>
       </div>
 
+      <div class="divider"></div>
+
+      <div class="header">
+        <mat-icon>payments</mat-icon>
+        <h3>کارمزد تسویه</h3>
+      </div>
+
+      <div class="info-banner">
+        <mat-icon>info</mat-icon>
+        فرمول: درصد از خالص تراکنش‌ها + مبلغ ثابت. اگر هر دو صفر باشد کارمزدی کسر نمی‌شود.
+      </div>
+
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>درصد کارمزد (%)</mat-label>
+          <input matInput type="number" [(ngModel)]="feePercent" min="0" max="100" step="0.1" />
+          <mat-hint>مثال: 1.5 → یک و نیم درصد از خالص تراکنش‌ها</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>مبلغ ثابت کارمزد (ریال)</mat-label>
+          <input matInput type="number" [(ngModel)]="feeFixed" min="0" step="1000" />
+          <mat-hint>مبلغ ثابت اضافه‌شده به کارمزد (بعد از درصد)</mat-hint>
+        </mat-form-field>
+      </div>
+
       <div class="actions">
         <button mat-flat-button color="primary" (click)="save()" [disabled]="saving() || loading()">
           @if (saving()) { <mat-spinner diameter="20"></mat-spinner> }
@@ -119,6 +149,8 @@ export class SettlementSettings implements OnInit {
   settlementHour = '02:00';
   timeZone = 'Asia/Tehran';
   settlementEnabled = true;
+  feePercent = 1.5;
+  feeFixed = 0;
   saving = signal(false);
   loading = signal(true);
 
@@ -134,6 +166,8 @@ export class SettlementSettings implements OnInit {
         this.settlementHour = s.settlementHour || '02:00';
         this.timeZone = s.timeZone || 'Asia/Tehran';
         this.settlementEnabled = s.settlementEnabled !== false;
+        this.feePercent = s['feePercent'] ?? 1.5;
+        this.feeFixed = s['feeFixed'] ?? 0;
         this.loading.set(false);
       },
       error: () => {
@@ -149,6 +183,8 @@ export class SettlementSettings implements OnInit {
       settlementHour: this.settlementHour,
       timeZone: this.timeZone,
       settlementEnabled: this.settlementEnabled,
+      feePercent: this.feePercent,
+      feeFixed: this.feeFixed,
     }).subscribe({
       next: () => {
         this.saving.set(false);

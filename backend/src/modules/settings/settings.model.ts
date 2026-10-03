@@ -13,6 +13,9 @@ export interface SettingsAttrs {
   defaultFeeMethod: string;
   defaultGatewayTimeoutMs: number;
   notificationPreferences: Record<string, any>;
+  // Settlement fee
+  feePercent: number;
+  feeFixed: number;
   // Developer settings
   developerMode: boolean;
   paymentDebug: boolean;
@@ -38,6 +41,9 @@ const settingsSchema = new Schema<SettingsAttrs>(
     defaultFeeMethod: { type: String, default: 'standard' },
     defaultGatewayTimeoutMs: { type: Number, default: 30000 },
     notificationPreferences: { type: Schema.Types.Mixed, default: {} },
+    // Settlement fee
+    feePercent: { type: Number, default: 1.5, min: 0, max: 100 },
+    feeFixed: { type: Number, default: 0, min: 0 },
     // Developer settings
     developerMode: { type: Boolean, default: false },
     paymentDebug: { type: Boolean, default: false },

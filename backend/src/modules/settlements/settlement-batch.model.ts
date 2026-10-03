@@ -16,6 +16,7 @@ export interface SettlementBatchAttrs {
   merchantId: string;
   businessDate: string; // 'YYYY-MM-DD' in business timezone
   amount: number;
+  totalTransactionFee: number;
   transactionCount: number;
   status: BatchStatus;
   referenceNumber?: string;
@@ -43,6 +44,7 @@ const settlementBatchSchema = new Schema<SettlementBatchAttrs>(
     merchantId: { type: String, required: true, index: true },
     businessDate: { type: String, required: true }, // 'YYYY-MM-DD'
     amount: { type: Number, required: true, min: 0 },
+    totalTransactionFee: { type: Number, default: 0, min: 0 },
     transactionCount: { type: Number, required: true, min: 0 },
     status: {
       type: String,

@@ -124,18 +124,39 @@ interface SectionView {
   `]
 })
 export class TerminalConfigForm {
-  @Input() providerCode = '';
+  @Input() set providerCode(value: string) {
+    if (this._providerCode() === value) return;
+    this._providerCode.set(value);
+    // def() is a computed derived from this signal — rebuild so a late-arriving
+    // providerCode doesn't leave the form stuck on an empty group.
+    this.buildForm();
+  }
+  get providerCode(): string {
+    return this._providerCode();
+  }
+  private readonly _providerCode = signal('');
+
   /** Existing terminal values (credentials/config) for edit mode. */
   @Input() set model(value: Record<string, unknown> | null) {
+    // The parent binds this via a template method call (e.g. `asRecord(edit)`),
+    // which returns a NEW object on every change detection cycle. Rebuilding the
+    // form on every new reference would wipe user edits on each keystroke, so only
+    // rebuild when the actual serialized content changes.
+    const json = JSON.stringify(value ?? null);
+    if (json === this.lastModelJson) return;
+    this.lastModelJson = json;
     this.initialModel = value ?? null;
     this.buildForm();
   }
   @Output() submitted = new EventEmitter<Record<string, unknown>>();
 
   private initialModel: Record<string, unknown> | null = null;
+  private lastModelJson = '';
   private readonly revealed = signal<Record<string, boolean>>({});
 
-  readonly def = computed<ProviderDefinition | undefined>(() => getProviderDefinition(this.providerCode));
+  readonly def = computed<ProviderDefinition | undefined>(() =>
+    getProviderDefinition(this._providerCode())
+  );
 
   readonly sections = computed<SectionView[]>(() => {
     const d = this.def();
@@ -188,11 +209,12 @@ export class TerminalConfigForm {
 
   private buildForm(): void {
     const d = this.def();
-    const group = new FormGroup({});
     if (!d) {
-      this.form.set(group);
+      // Provider definition not resolved yet (inputs may arrive out of order).
+      // Keep the current group; the providerCode setter will rebuild once ready.
       return;
     }
+    const group = new FormGroup({});
     const base = { ...defaultValuesFor(d), ...(this.initialModel ?? {}) };
     for (const f of d.fields) {
       const v = base[f.key];

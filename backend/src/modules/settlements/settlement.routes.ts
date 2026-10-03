@@ -8,6 +8,7 @@ import { sendSuccess } from '../../shared/api-response';
 import { authGuard, permissionGuard } from '../auth/auth.middleware';
 import { AuthenticatedRequest } from '../auth/auth.types';
 import { getConfig } from '../../platform/config/config';
+import { SettingsModel } from '../settings/settings.model';
 
 export const settlementRouter = Router();
 
@@ -32,13 +33,14 @@ settlementRouter.get(
   asyncHandler((req: Request, res: Response) => settlementController.summary(req, res)),
 );
 
-// GET /api/v1/settlements/fee-settings — get fee percentage from gateway/merchant settings
+// GET /api/v1/settlements/fee-settings — get fee percentage from settings
 settlementRouter.get(
   '/fee-settings',
   asyncHandler(async (_req: Request, res: Response) => {
-    const cfg = getConfig();
-    const feePercent = cfg.settlement?.feePercent ?? 1.5;
-    return sendSuccess(res, 200, 'تنظیمات کارمزد دریافت شد.', { feePercent });
+    const settings = await SettingsModel.findOne().lean();
+    const feePercent = settings?.feePercent ?? getConfig().settlement?.feePercent ?? 1.5;
+    const feeFixed = settings?.feeFixed ?? getConfig().settlement?.feeFixed ?? 0;
+    return sendSuccess(res, 200, 'تنظیمات کارمزد دریافت شد.', { feePercent, feeFixed });
   }),
 );
 
@@ -91,6 +93,12 @@ settlementRouter.post(
 settlementRouter.get(
   '/:id',
   asyncHandler((req: Request, res: Response) => settlementController.getById(req, res)),
+);
+
+// GET /api/v1/settlements/:id/transactions — get transactions for a batch
+settlementRouter.get(
+  '/:id/transactions',
+  asyncHandler((req: Request, res: Response) => settlementController.getTransactions(req, res)),
 );
 
 // POST /api/v1/settlements/run — manually trigger settlement

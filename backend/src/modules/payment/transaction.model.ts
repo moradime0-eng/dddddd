@@ -30,6 +30,7 @@ export interface TransactionAttrs {
   orderId?: string;
   idempotencyKey?: string;
   amount: number;
+  fee: number;
   status: TransactionStatus;
   settlementStatus: SettlementStatus;
   settlementBatchId?: string;
@@ -56,6 +57,7 @@ const transactionSchema = new Schema<TransactionAttrs>(
     orderId: { type: String, index: true },
     idempotencyKey: { type: String, index: true },
     amount: { type: Number, required: true, min: 0 },
+    fee: { type: Number, default: 0, min: 0 },
     status: {
       type: String,
       enum: [

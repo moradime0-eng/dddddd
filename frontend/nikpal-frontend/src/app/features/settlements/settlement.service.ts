@@ -7,6 +7,7 @@ export interface SettlementBatch {
   merchantId: string;
   businessDate: string;
   amount: number;
+  totalTransactionFee: number;
   transactionCount: number;
   status: 'PREPARED' | 'PROCESSING' | 'SETTLED' | 'FAILED' | 'CANCELLED';
   referenceNumber?: string;
@@ -38,8 +39,9 @@ export interface SettlementTransaction {
   _id: string;
   authority: string;
   amount: number;
+  fee: number;
   status: string;
-  settlementStatus: string;
+  settlementStatus?: string;
   createdAt: string;
   paidAt?: string;
   referenceNumber?: string;
@@ -105,6 +107,10 @@ export class SettlementService {
     return this.http.get<{ data: SettlementBatch }>(`${this.baseUrl}/${id}`);
   }
 
+  getTransactions(id: string): Observable<{ data: { transactions: SettlementTransaction[]; totalAmount: number; totalFee: number; totalNet: number; count: number } }> {
+    return this.http.get<{ data: { transactions: SettlementTransaction[]; totalAmount: number; totalFee: number; totalNet: number; count: number } }>(`${this.baseUrl}/${id}/transactions`);
+  }
+
   summary(): Observable<{ data: SettlementSummary }> {
     return this.http.get<{ data: SettlementSummary }>(`${this.baseUrl}/summary`);
   }
@@ -149,7 +155,7 @@ export class SettlementService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/reconciliation/${id}/resolve`, input);
   }
 
-  getFeeSettings(): Observable<{ data: { feePercent: number } }> {
-    return this.http.get<{ data: { feePercent: number } }>(`${this.baseUrl}/fee-settings`);
+  getFeeSettings(): Observable<{ data: { feePercent: number; feeFixed: number } }> {
+    return this.http.get<{ data: { feePercent: number; feeFixed: number } }>(`${this.baseUrl}/fee-settings`);
   }
 }

@@ -24,6 +24,7 @@ export interface Transaction {
   gatewayId: string;
   authority: string;
   amount: number;
+  fee: number;
   status: string;
   settlementStatus: 'UNSETTLED' | 'SETTLING' | 'SETTLED';
   paymentUrl?: string;

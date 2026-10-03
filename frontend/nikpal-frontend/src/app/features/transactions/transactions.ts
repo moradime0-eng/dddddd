@@ -60,10 +60,16 @@ import { todayJalali, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
     th { background: #f8fafc; font-weight: 600; color: #475569; padding: 12px 16px; text-align: right; font-family: 'Vazirmatn', sans-serif; }
     td { padding: 12px 16px; color: #1e293b; font-family: 'Vazirmatn', sans-serif; }
     .status-chip { font-size: 0.75rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; white-space: nowrap; }
+    .settlement-chip { font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+    .st-UNSETTLED { background: #fef3c7; color: #92400e; }
+    .st-SETTLING { background: #e0f2fe; color: #0369a1; }
+    .st-SETTLED { background: #dcfce7; color: #166534; }
     .status-SUCCESS, .status-VERIFIED { background: #dcfce7; color: #166534; }
     .status-FAILED, .status-REQUEST_FAILED, .status-VERIFY_FAILED, .status-CALLBACK_FAILED, .status-CANCELLED, .status-CANCELED, .status-EXPIRED, .status-UNKNOWN { background: #fee2e2; color: #991b1b; }
     .status-CREATED, .status-PENDING, .status-PAYMENT_REQUESTED, .status-REDIRECTED_TO_BANK, .status-CALLBACK_RECEIVED, .status-VERIFYING { background: #fef3c7; color: #92400e; }
-    .amount-cell { font-weight: 600; font-family: monospace; }
+    .amount-cell { font-weight: 700; font-family: 'Vazirmatn', sans-serif; font-size: 0.95rem; color: #0f172a; letter-spacing: -0.02em; }
+    .fee-cell { font-weight: 600; font-family: 'Vazirmatn', sans-serif; font-size: 0.85rem; color: #b45309; }
+    .net-cell { font-weight: 700; font-family: 'Vazirmatn', sans-serif; font-size: 0.9rem; color: #166534; }
     .authority-cell { font-family: monospace; font-size: 0.85rem; }
     .actions-cell { white-space: nowrap; }
     .actions-cell button { min-width: 0; padding: 0 8px; }
@@ -213,6 +219,18 @@ import { todayJalali, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
           <small>{{ 'payment.list.pendingCount' | translate }}</small>
           <span class="pending">{{ pendingCount() | number }}</span>
         </div>
+        <div class="summary-item">
+          <small>جمع مبلغ تراکنش‌ها</small>
+          <span>{{ totalAmount() | number }} {{ 'common.rial' | translate }}</span>
+        </div>
+        <div class="summary-item">
+          <small>جمع کارمزد</small>
+          <span style="color: #b45309;">{{ totalFee() | number }} {{ 'common.rial' | translate }}</span>
+        </div>
+        <div class="summary-item">
+          <small>جمع خالص</small>
+          <span class="success">{{ totalNet() | number }} {{ 'common.rial' | translate }}</span>
+        </div>
       </div>
     }
 
@@ -238,7 +256,7 @@ import { todayJalali, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
 
           <ng-container matColumnDef="merchantId">
             <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colMerchant' | translate }}</th>
-            <td mat-cell *matCellDef="let tx">{{ tx.merchantId }}</td>
+            <td mat-cell *matCellDef="let tx">{{ getMerchantName(tx.merchantId) }}</td>
           </ng-container>
 
           <ng-container matColumnDef="gatewayId">
@@ -249,6 +267,23 @@ import { todayJalali, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
           <ng-container matColumnDef="amount">
             <th mat-header-cell *matHeaderCellDef>{{ 'payment.list.colAmount' | translate }}</th>
             <td mat-cell *matCellDef="let tx" class="amount-cell">{{ tx.amount | number }} {{ 'common.rial' | translate }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="fee">
+            <th mat-header-cell *matHeaderCellDef>کارمزد</th>
+            <td mat-cell *matCellDef="let tx" class="fee-cell">{{ (tx.fee || 0) | number }} {{ 'common.rial' | translate }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="net">
+            <th mat-header-cell *matHeaderCellDef>خالص</th>
+            <td mat-cell *matCellDef="let tx" class="net-cell">{{ (tx.amount - (tx.fee || 0) > 0 ? tx.amount - (tx.fee || 0) : 0) | number }} {{ 'common.rial' | translate }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="settlementStatus">
+            <th mat-header-cell *matHeaderCellDef>وضعیت تسویه</th>
+            <td mat-cell *matCellDef="let tx">
+              <span class="settlement-chip st-{{ tx.settlementStatus }}">{{ 'settlement.status.' + tx.settlementStatus | translate }}</span>
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="status">
@@ -305,12 +340,15 @@ export class Transactions implements OnInit {
   private readonly snack = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
 
-  displayedColumns = ['authority', 'merchantId', 'gatewayId', 'amount', 'status', 'createdAt', 'actions'];
+  displayedColumns = ['authority', 'merchantId', 'gatewayId', 'amount', 'fee', 'net', 'status', 'settlementStatus', 'createdAt', 'actions'];
   transactions = signal<Transaction[]>([]);
   total = signal(0);
   successCount = signal(0);
   failedCount = signal(0);
   pendingCount = signal(0);
+  totalAmount = signal(0);
+  totalFee = signal(0);
+  totalNet = signal(0);
   page = signal(1);
   pageSize = signal(20);
   loading = signal(true);
@@ -416,6 +454,11 @@ export class Transactions implements OnInit {
     return g?.displayName ?? gatewayId;
   }
 
+  getMerchantName(merchantId: string): string {
+    const m = this.allMerchants().find(x => x.merchantId === merchantId);
+    return m?.businessName ?? merchantId;
+  }
+
   compareById(a: string, b: string): boolean { return a === b; }
 
   // ── Merchant filter helpers ──
@@ -470,15 +513,20 @@ export class Transactions implements OnInit {
   }
 
   computeSummary(items: Transaction[]): void {
-    let success = 0, failed = 0, pending = 0;
+    let success = 0, failed = 0, pending = 0, sumAmount = 0, sumFee = 0;
     for (const tx of items) {
       if (tx.status === 'SUCCESS' || tx.status === 'VERIFIED') success++;
       else if (tx.status === 'FAILED' || tx.status === 'CANCELED') failed++;
       else if (tx.status === 'PENDING' || tx.status === 'CREATED') pending++;
+      sumAmount += tx.amount || 0;
+      sumFee += tx.fee || 0;
     }
     this.successCount.set(success);
     this.failedCount.set(failed);
     this.pendingCount.set(pending);
+    this.totalAmount.set(sumAmount);
+    this.totalFee.set(sumFee);
+    this.totalNet.set(Math.max(0, sumAmount - sumFee));
   }
 
   applyFilters(): void {

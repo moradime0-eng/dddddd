@@ -13,6 +13,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { SmartCurrencyPipe, SmartDatePipe, jalaliToIso } from '../../shared/pipes/smart-date.pipe';
@@ -173,8 +174,9 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
             </div>
             <div class="settlement-card__meta">
               <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colAmount' | translate }}</span><span class="meta-item__value amount">{{ b.amount | smartCurrency }}</span></div>
-              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.fee' | translate }}</span><span class="meta-item__value fee">{{ calcFee(b.amount) | smartCurrency }}</span></div>
-              <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.netAmount' | translate }}</span><span class="meta-item__value net">{{ (b.amount - calcFee(b.amount)) | smartCurrency }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">کارمزد تراکنش‌ها</span><span class="meta-item__value fee">{{ (b.totalTransactionFee || 0) | smartCurrency }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">کارمزد تسویه</span><span class="meta-item__value fee">{{ calcFee(b.amount - (b.totalTransactionFee || 0)) | smartCurrency }}</span></div>
+              <div class="meta-item"><span class="meta-item__label">خالص قابل تسویه</span><span class="meta-item__value net">{{ calcNet(b) | smartCurrency }}</span></div>
               <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colTxCount' | translate }}</span><span class="meta-item__value">{{ b.transactionCount }}</span></div>
               <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colCreatedAt' | translate }}</span><span class="meta-item__value">{{ b.createdAt | smartDate:'medium' }}</span></div>
               @if (b.settledAt) { <div class="meta-item"><span class="meta-item__label">{{ 'settlement.page.colSettledAt' | translate }}</span><span class="meta-item__value">{{ b.settledAt | smartDate:'medium' }}</span></div> }
@@ -185,7 +187,7 @@ import { AppPaginatorIntl } from '../../core/i18n/paginator-intl';
                 <button mat-flat-button color="primary" (click)="confirmSettlement(b)"><mat-icon>check_circle</mat-icon> {{ 'settlement.page.confirmBtn' | translate }}</button>
                 <button mat-stroked-button color="warn" (click)="markFailed(b)"><mat-icon>cancel</mat-icon> {{ 'settlement.page.markFailed' | translate }}</button>
               }
-              <button mat-icon-button (click)="viewDetails(b)" [matTooltip]="'settlement.page.viewDetails' | translate"><mat-icon>visibility</mat-icon></button>
+              <button mat-stroked-button (click)="viewDetails(b)"><mat-icon>receipt_long</mat-icon> مشاهده تراکنش‌ها</button>
             </div>
           </mat-card>
         }
@@ -200,6 +202,7 @@ export class Settlements implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   displayedColumns = ['merchantId', 'businessDate', 'amount', 'transactionCount', 'status', 'createdAt', 'settledAt', 'referenceNumber', 'actions'];
   batches = signal<SettlementBatch[]>([]);
@@ -216,23 +219,66 @@ export class Settlements implements OnInit {
   filterDateFrom = '';
   filterDateTo = '';
   feePercent = 1.5;
+  feeFixed = 0;
 
   ngOnInit(): void {
+    this.restoreState();
     this.loadMerchants();
     this.loadSummary();
     this.loadBatches();
     this.loadFeeSettings();
   }
 
+  private saveState(): void {
+    const state = {
+      page: this.page(),
+      pageSize: this.pageSize(),
+      filterMerchant: this.filterMerchant,
+      filterStatus: this.filterStatus,
+      filterDateFrom: this.filterDateFrom,
+      filterDateTo: this.filterDateTo,
+    };
+    sessionStorage.setItem('settlement-list-state', JSON.stringify(state));
+  }
+
+  private restoreState(): void {
+    try {
+      const raw = sessionStorage.getItem('settlement-list-state');
+      if (!raw) return;
+      const state = JSON.parse(raw) as {
+        page?: number;
+        pageSize?: number;
+        filterMerchant?: string[];
+        filterStatus?: string;
+        filterDateFrom?: string;
+        filterDateTo?: string;
+      };
+      if (state.page) this.page.set(state.page);
+      if (state.pageSize) this.pageSize.set(state.pageSize);
+      this.filterMerchant = state.filterMerchant ?? [];
+      this.filterStatus = state.filterStatus ?? '';
+      this.filterDateFrom = state.filterDateFrom ?? '';
+      this.filterDateTo = state.filterDateTo ?? '';
+    } catch {
+      sessionStorage.removeItem('settlement-list-state');
+    }
+  }
+
   loadFeeSettings(): void {
     this.settlementService.getFeeSettings().subscribe({
-      next: (res) => { if (res.data?.feePercent !== undefined) this.feePercent = res.data.feePercent; },
+      next: (res) => { if (res.data?.feePercent !== undefined) this.feePercent = res.data.feePercent; if (res.data?.feeFixed !== undefined) this.feeFixed = res.data.feeFixed; },
       error: () => {},
     });
   }
 
   calcFee(amount: number): number {
-    return Math.round(amount * this.feePercent / 100);
+    return Math.round(amount * this.feePercent / 100) + this.feeFixed;
+  }
+
+  calcNet(b: SettlementBatch): number {
+    const afterTxFee = Math.max(0, b.amount - (b.totalTransactionFee || 0));
+    const settlementFee = this.calcFee(afterTxFee);
+    return Math.max(0, afterTxFee - settlementFee);
   }
 
   loadMerchants(): void {
@@ -272,7 +318,12 @@ export class Settlements implements OnInit {
     return this.merchants().find(m => m.merchantId === id)?.businessName ?? id;
   }
 
-  applyFilters(): void { this.page.set(1); this.loadBatches(); this.loadSummary(); }
+  applyFilters(): void {
+    this.page.set(1);
+    this.saveState();
+    this.loadBatches();
+    this.loadSummary();
+  }
 
   resetFilters(): void {
     this.filterMerchant = [];
@@ -280,12 +331,14 @@ export class Settlements implements OnInit {
     this.filterDateFrom = '';
     this.filterDateTo = '';
     this.page.set(1);
+    this.saveState();
     this.loadBatches();
   }
 
   onPageChange(event: PageEvent): void {
     this.page.set(event.pageIndex + 1);
     this.pageSize.set(event.pageSize);
+    this.saveState();
     this.loadBatches();
   }
 
@@ -311,8 +364,9 @@ export class Settlements implements OnInit {
   }
 
   confirmSettlement(batch: SettlementBatch): void {
-    const fee = this.calcFee(batch.amount);
-    const net = batch.amount - fee;
+    const afterTxFee = Math.max(0, batch.amount - (batch.totalTransactionFee || 0));
+    const fee = this.calcFee(afterTxFee);
+    const net = Math.max(0, afterTxFee - fee);
     const dialogRef = this.dialog.open(ConfirmDialog, {
       data: { batch, merchantName: this.getMerchantName(batch.merchantId), fee, net, feePercent: this.feePercent },
       width: '520px', direction: 'rtl',
@@ -349,9 +403,7 @@ export class Settlements implements OnInit {
   }
 
   viewDetails(batch: SettlementBatch): void {
-    this.dialog.open(DetailDrawer, {
-      data: { batch, merchantName: this.getMerchantName(batch.merchantId) },
-      width: '600px', direction: 'rtl',
-    });
+    this.saveState();
+    void this.router.navigate(['/admin/settlements', batch._id]);
   }
 }

@@ -217,6 +217,16 @@ import { PROVIDERS, ALL_PAYMENT_METHODS, SUPPORTED_CURRENCIES, getProvider } fro
               </mat-select>
               <mat-error>مدل کارمزد الزامی است</mat-error>
             </mat-form-field>
+            <div class="row-2">
+              <mat-form-field appearance="outline">
+                <mat-label>درصد کارمزد (%)</mat-label>
+                <input matInput type="number" formControlName="feePercentage" min="0" max="100" step="0.1" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>کارمزد ثابت (ریال)</mat-label>
+                <input matInput type="number" formControlName="feeFixed" min="0" />
+              </mat-form-field>
+            </div>
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>{{ 'common.back' | translate }}</button>
               <button mat-flat-button color="primary" matStepperNext>{{ 'gateway.create.next' | translate }}</button>
@@ -272,7 +282,8 @@ export class GatewayForm {
       this.configForm.patchValue({
         apiEndpoint: g.apiEndpoint, verifyEndpoint: g.verifyEndpoint, refundEndpoint: g.refundEndpoint,
         timeout: g.timeout, settlementDelay: g.settlementDelay, dailyLimit: g.dailyLimit,
-        monthlyLimit: g.monthlyLimit, maxTransaction: g.maxTransaction, minTransaction: g.minTransaction, feeModel: g.feeModel
+        monthlyLimit: g.monthlyLimit, maxTransaction: g.maxTransaction, minTransaction: g.minTransaction, feeModel: g.feeModel,
+        feePercentage: (g as any).feePercentage ?? 0, feeFixed: (g as any).feeFixed ?? 0
       });
       this.accountsForm.patchValue({ settlementAccount: g.settlementAccount, merchantAccount: g.merchantAccount });
     }
@@ -316,7 +327,9 @@ export class GatewayForm {
     monthlyLimit: [0, Validators.required],
     maxTransaction: [0, Validators.required],
     minTransaction: [0, Validators.required],
-    feeModel: ['percent' as FeeModel, Validators.required]
+    feeModel: ['percent' as FeeModel, Validators.required],
+    feePercentage: [0],
+    feeFixed: [0]
   });
 
   readonly accountsForm = this.fb.group({

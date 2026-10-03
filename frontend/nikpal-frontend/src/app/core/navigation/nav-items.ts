@@ -14,6 +14,7 @@ export const MERCHANT_NAV_ITEMS: NavItem[] = [
   { labelKey: 'merchant.profile.title', route: '/merchant/profile', icon: 'person' },
   { labelKey: 'merchant.webhooks.title', route: '/merchant/webhooks', icon: 'webhook' },
   { labelKey: 'merchant.docs.title', route: '/merchant/docs', icon: 'menu_book' },
+  { labelKey: 'merchant.plugins.title', route: '/merchant/plugins', icon: 'extension' },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
@@ -27,4 +28,5 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'navigation.reports', route: '/reports', icon: 'monitoring' },
   { labelKey: 'navigation.settings', route: '/settings', icon: 'settings' },
   { labelKey: 'navigation.docs', route: '/docs', icon: 'menu_book' },
+  { labelKey: 'navigation.plugins', route: '/admin/plugins', icon: 'extension' },
 ];

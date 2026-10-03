@@ -51,7 +51,8 @@
     "generalSettings": "تنظیمات کلی",
     "security": "امنیت",
     "systemLogs": "لاگ سیستم",
-    "docs": "مستندات API"
+    "docs": "مستندات API",
+    "plugins": "افزونه‌ها"
   },
   "payment": {
     "status": {
@@ -573,6 +574,9 @@
     },
     "docs": {
       "title": "مستندات API"
+    },
+    "plugins": {
+      "title": "افزونه‌ها"
     },
     "payment": {
       "eyebrow": "پرداخت",

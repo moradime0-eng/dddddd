@@ -113,6 +113,28 @@ app.use('/api/v1/merchant/notifications', notificationRouter);
 app.use('/api/v1/settlements', settlementRouter);
 app.use('/sandbox', sandboxRouter);
 
+// WooCommerce plugin download
+app.get('/api/v1/plugins/nikpal-woocommerce/download', (_req: Request, res: Response) => {
+  const path = require('path');
+  const fs = require('fs');
+  const archiver = require('archiver');
+  const pluginDir = path.resolve(__dirname, '../../plugins/nikpal-woocommerce-gateway');
+
+  if (!fs.existsSync(pluginDir)) {
+    res.status(404).json({ success: false, message: 'Plugin not found.' });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', 'attachment; filename="nikpal-woocommerce-gateway.zip"');
+
+  const archive = archiver('zip', { zlib: { level: 9 } });
+  archive.on('error', (err: Error) => { throw err; });
+  archive.pipe(res);
+  archive.directory(pluginDir, 'nikpal-woocommerce-gateway');
+  archive.finalize();
+});
+
 // Admin dashboard summary endpoint
 app.get('/api/v1/admin/dashboard', authGuard, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const now = new Date();

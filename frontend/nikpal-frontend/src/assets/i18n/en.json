@@ -50,7 +50,8 @@
     "webhooks": "Webhooks",
     "generalSettings": "General settings",
     "security": "Security",
-    "systemLogs": "System logs"
+    "systemLogs": "System logs",
+    "plugins": "Plugins"
   },
   "payment": {
     "status": {
@@ -572,6 +573,9 @@
     },
     "docs": {
       "title": "API Documentation"
+    },
+    "plugins": {
+      "title": "Plugins"
     },
     "payment": {
       "eyebrow": "Payment",

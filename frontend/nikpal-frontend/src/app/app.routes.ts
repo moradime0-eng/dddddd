@@ -34,6 +34,7 @@ export const routes: Routes = [
           { path: 'profile', loadComponent: () => import('./features/merchant/merchant-profile').then((m) => m.MerchantProfile) },
           { path: 'webhooks', loadComponent: () => import('./features/merchant/merchant-webhooks').then((m) => m.MerchantWebhooks) },
           { path: 'docs', loadComponent: () => import('./features/docs/docs').then((m) => m.Docs) },
+          { path: 'plugins', loadComponent: () => import('./features/plugins/woocommerce-plugin').then((m) => m.WoocommercePlugin) },
           { path: 'change-password', loadComponent: () => import('./features/merchant/merchant-change-password').then((m) => m.MerchantChangePassword) },
         ]
       }
@@ -77,6 +78,7 @@ export const routes: Routes = [
       { path: 'settlements', loadComponent: () => import('./features/settlements/settlements').then((m) => m.Settlements) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports').then((m) => m.Reports) },
       { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
+      { path: 'plugins', loadComponent: () => import('./features/plugins/woocommerce-plugin').then((m) => m.WoocommercePlugin) },
     ]
   },
   // Backward compatibility: redirect old /dashboard to /admin/dashboard

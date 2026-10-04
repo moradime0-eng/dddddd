@@ -177,6 +177,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       passwordResetMinutes: env.PASSWORD_RESET_MINUTES,
       rateLimitWindowMs: env.RATE_LIMIT_WINDOW_MS,
       rateLimitMax: env.RATE_LIMIT_MAX,
+      credentialSecret: env.CREDENTIAL_SECRET,
     },
     redis: {
       enabled: bool(env.REDIS_ENABLED),

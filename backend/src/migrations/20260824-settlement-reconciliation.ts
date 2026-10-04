@@ -1,3 +1,6 @@
+// Must be the first import: the migration runs via plain `node dist/...`,
+// which does not load .env on its own.
+import '../platform/config/load-env';
 import mongoose from 'mongoose';
 import { connectDatabase, disconnectDatabase } from '../config/database';
 import { SettlementBatchModel } from '../modules/settlements/settlement-batch.model';

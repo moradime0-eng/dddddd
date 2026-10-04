@@ -1,4 +1,6 @@
-import 'dotenv/config';
+// Must be the first import: loads .env and resolves docker secrets before any
+// module performs a top-level process.env read.
+import './platform/config/load-env';
 import express, { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';

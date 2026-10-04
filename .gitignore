@@ -4,6 +4,7 @@ build/
 coverage/
 .env
 .env.*
+!.env.example
 *.log
 backend/logs/
 .DS_Store

@@ -41,7 +41,7 @@ RUN apk add --no-cache tini
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    LOGGING_DIRECTORY=logs \
+    LOG_DIR=logs \
     STORAGE_LOCAL_ROOT_DIR=uploads
 
 WORKDIR /app

@@ -77,7 +77,7 @@ stages:
 # resolves its linux-x64 musl prebuild at install time, so no native toolchain
 # is needed in the image.
 # -----------------------------------------------------------------------------
-.node_image: &node_image "node:20-alpine"
+.node_image: &node_image "node:26-alpine"
 
 .npm_cache: &npm_cache
   tags:

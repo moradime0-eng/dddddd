@@ -82,3 +82,7 @@ Thumbs.db
 **/.cache
 **/.angular
 **/tmp
+
+# CI-only npm cache (see .gitlab-ci.yml). A runner may leave this in the project
+# root; it is not an input to the build and would bloat the context.
+.npm

@@ -10,13 +10,16 @@
 #       file: swarm-publish-deploy.yml
 #       ref: main
 #
-# Required CI/CD variables (project settings, NOT in this file):
+# Required CI/CD variables (set in project/group settings, NOT in this file):
 #   HARBOR_USERNAME                  — Harbor registry username
 #   HARBOR_PASSWORD                  — Harbor registry password / robot token
 #   SWARM_OPS_PIPELINE_TRIGGER_TOKEN — trigger token for the swarm-ops project
 #
-# Required runner tags are declared by the template (mihanteb-new-runner).
-# The lint/test jobs below reuse that same tag.
+# Runners — two different executors are involved:
+#   mihanteb-new-runner  shell executor, set by the template for publish/deploy
+#                        (those jobs drive docker, which a shell runner has)
+#   docker-new           docker executor, used by the lint/test jobs below
+#                        because they need npm, which the shell runner lacks
 # =============================================================================
 
 include:
@@ -60,16 +63,26 @@ stages:
 # -----------------------------------------------------------------------------
 # Shared settings for the local lint/test jobs
 #
-# The runner tag is NOT repeated here: the template already sets
-# `default: tags: [mihanteb-new-runner]`, and a map key like `default` deep-merges
-# across includes. Overriding it would only risk clobbering the template's jobs.
+# Runner: these jobs run on the `docker-new` runner (docker executor), NOT on
+# `mihanteb-new-runner` used by the template's publish/deploy jobs. That runner
+# is a shell executor with no npm installed, so `npm ci` fails there with
+# "npm: command not found".
 #
-# npm caches content-addressed tarballs under ~/.npm keyed by the lockfile hash,
-# so both dependency trees can share one cache path. Anchored rather than placed
-# in a top-level `default:` so the template's publish/deploy jobs are left
-# untouched by it.
+# `tags` is an array, so setting it here REPLACES the `mihanteb-new-runner` tag
+# inherited from the template's `default:` rather than adding to it. Because the
+# jobs are anchored (not redeclared under `default:`), the template's own
+# publish/deploy jobs keep their original runner.
+#
+# Node 20 alpine satisfies every tool used below: tsc, jest, vitest. argon2
+# resolves its linux-x64 musl prebuild at install time, so no native toolchain
+# is needed in the image.
 # -----------------------------------------------------------------------------
+.node_image: &node_image "node:20-alpine"
+
 .npm_cache: &npm_cache
+  tags:
+    - docker-new
+  image: *node_image
   cache:
     key:
       files:

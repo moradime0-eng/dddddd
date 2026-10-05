@@ -7,6 +7,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
 import path from 'path';
@@ -41,13 +42,73 @@ import { MerchantModel } from './modules/merchants/merchant.model';
 import { TransactionModel } from './modules/payment/transaction.model';
 import { GatewayModel } from './modules/gateways/gateway.model';
 import { sendSuccess } from './shared/api-response';
+import { isStaticAssetRequest, serveWebClient } from './platform/web/spa';
 
 const app = express();
 const cfg = getConfig();
 const port = cfg.server.port;
 
 app.disable('x-powered-by');
-app.use(helmet());
+
+// Helmet headers apply to the API and to the SPA alike in production, because
+// Express now serves the Angular bundle itself. The CSP default is therefore
+// overridden for what the built bundle actually needs:
+//   * style-src 'unsafe-inline' — the emitted index.html inlines critical CSS
+//     and Angular Material injects component styles at runtime
+//   * fonts.googleapis.com / fonts.gstatic.com — index.html loads the
+//     Vazirmatn + Material Symbols webfonts from the CDN
+//   * img-src blob: — the gateway-ops views download JSON reports through
+//     URL.createObjectURL, which resolves under blob:
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        // 'unsafe-inline' here is REQUIRED, not lazy. The production
+        // index.html ships Angular's non-blocking CSS pattern:
+        //
+        //   <link rel="stylesheet" href="styles-<hash>.css" media="print"
+        //         onload="this.media='all'">
+        //
+        // The stylesheet is deliberately marked media="print" so it downloads
+        // without blocking render; the inline onload flips it to media="all".
+        // Under `script-src-attr 'none'` that handler is blocked, the media
+        // attribute never changes, and the entire stylesheet stays print-only
+        // — so NOTHING in the screen render is styled, including
+        // `.mat-icon { font-family: 'Material Symbols Rounded' }`, which makes
+        // every icon render as raw ligature text ("account_balance").
+        //
+        // Enabling 'unsafe-inline' for script-src-attr only permits inline
+        // event HANDLERS. `<script>` blocks without a nonce/hash remain blocked
+        // by script-src, so this does not open the page to injected scripts.
+        'script-src-attr': ["'unsafe-inline'"],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'style-src-elem': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        'img-src': ["'self'", 'data:', 'blob:'],
+        // MUST be disabled. Helmet enables this by default, and it makes the
+        // browser rewrite every relative subresource (`main-<hash>.js`,
+        // `styles-<hash>.css`) from http:// to https:// before requesting it.
+        // Terminating TLS is Traefik's job in front of this container, so on
+        // a plain-HTTP origin (local testing, or an internal port-forward)
+        // every asset fails with ERR_CONNECTION_REFUSED and the SPA renders
+        // as unstyled HTML. HSTS (see below) is what actually enforces HTTPS.
+        'upgrade-insecure-requests': null,
+      },
+    },
+    // The SPA is same-origin, so cross-origin subresources are not needed.
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    // Helmet's default is `no-referrer`; the nginx tier this replaces sent
+    // `strict-origin-when-cross-origin`, which is friendlier to outbound
+    // analytics and to gateway providers while still withholding the path.
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    // HSTS is deliberately kept OFF by default. It is only honoured over TLS,
+    // but advertising max-age on an HTTP-only origin makes the browser pin a
+    // user (and their other subdomains) to HTTPS with no way to back out.
+    // Traefik terminates TLS in production, so it should emit HSTS there.
+    hsts: cfg.nodeEnv === 'production' && cfg.server.forceHttps ? { maxAge: 15552000 } : false,
+  })
+);
 app.use(cors({ origin: cfg.server.corsOrigin, credentials: true }));
 
 // Rate limiter - exclude payment callbacks (called by banks)
@@ -58,14 +119,32 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Scoped to the API surface. This used to guard every path, which was safe when
+// nginx terminated all static traffic — but now that Express serves the SPA, an
+// unthrottled request could otherwise count the ~30 bundle requests behind a
+// single page load against the client's quota and lock them out of the API.
 app.use((req, res, next) => {
   // Skip rate limiting for payment callbacks (banks may retry)
   if (req.path.startsWith('/api/v1/payment/callback') || req.path.startsWith('/api/v1/payments')) {
     return next();
   }
+  if (!req.path.startsWith('/api') && !req.path.startsWith('/sandbox')) {
+    return next();
+  }
   limiter(req, res, next);
 });
-app.use(morgan('combined'));
+// Keep hashed bundle requests out of the access log. One page load pulls ~30
+// assets, and logging each one buries the API traffic that actually matters.
+// The API, the SPA shell and error responses are still logged.
+app.use(
+  morgan('combined', {
+    skip: (req) => isStaticAssetRequest(req),
+  })
+);
+// Gzip/deflate/br for API payloads and static bundles. Must run before any
+// response-producing middleware to be effective, and is a no-op when the client
+// sends no Accept-Encoding.
+app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -261,6 +340,11 @@ app.get('/api/v1/admin/reports', authGuard, asyncHandler(async (req: Authenticat
 app.use('/api', (_req: Request, res: Response) => {
   sendError(res, 404, 'مسیر API یافت نشد.');
 });
+
+// Serve the compiled Angular bundle. Registered last so it only ever handles
+// requests that no API route claimed. No-op unless NODE_ENV=production, so
+// local development still uses `ng serve` + proxy.conf.json.
+serveWebClient(app, cfg);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   appLog.error(err.message, { stack: err.stack });

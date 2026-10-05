@@ -5,6 +5,13 @@ export const nodeEnvSchema = z.enum(['development', 'test', 'staging', 'producti
 const serverSchema = z.object({
   port: z.coerce.number().int().positive().default(3000),
   corsOrigin: z.string().default('http://localhost:4200'),
+  /**
+   * Emit `Strict-Transport-Security`. Only turn this on once the public
+   * origin is served over TLS (Traefik terminates HTTPS in production).
+   * HSTS is sticky for `max-age` seconds and covers subdomains, so enabling
+   * it against a plain-HTTP origin locks users out with no easy undo.
+   */
+  forceHttps: z.coerce.boolean().default(false),
 });
 
 const databaseSchema = z.object({
@@ -158,6 +165,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     server: {
       port: env.PORT,
       corsOrigin: env.CORS_ORIGIN,
+      forceHttps: bool(env.FORCE_HTTPS),
     },
     database: {
       mongoUri: env.MONGO_URI,

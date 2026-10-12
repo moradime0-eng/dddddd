@@ -3,6 +3,7 @@ import { DummyDriver } from './dummy.driver';
 import { MellatDriver, MellatDriverConfig } from './mellat.driver';
 import { ParsianDriver, ParsianDriverConfig } from './parsian.driver';
 import { SepDriver, SepDriverConfig } from './sep.driver';
+import { ZarinPalDriver, ZarinPalDriverConfig } from './zarinpal.driver';
 
 export interface DriverContext {
   providerCode: string;
@@ -47,6 +48,14 @@ export function createDriver(ctx: DriverContext): GatewayDriver {
         environment: ctx.environment,
       });
     }
+    case 'zarinpal': {
+      console.log(`[DRIVER_FACTORY] → ZarinPalDriver`);
+      const creds = ctx.credentials ?? {};
+      return new ZarinPalDriver({
+        merchantId: creds.merchantId ?? '',
+        environment: ctx.environment,
+      });
+    }
     default:
       console.log(`[DRIVER_FACTORY] → DummyDriver (default, unknown providerCode='${ctx.providerCode}')`);
       return new DummyDriver(ctx.baseUrl);
@@ -58,3 +67,4 @@ export { DummyDriver } from './dummy.driver';
 export { MellatDriver } from './mellat.driver';
 export { ParsianDriver } from './parsian.driver';
 export { SepDriver } from './sep.driver';
+export { ZarinPalDriver } from './zarinpal.driver';

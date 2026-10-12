@@ -394,6 +394,12 @@ export class GatewayService {
         const decrypted = decryptJSON<Record<string, any>>(terminal.credentials);
         if (decrypted) credentials = decrypted;
       }
+      if (terminal?.merchantId && !credentials.merchantId) {
+        credentials.merchantId = terminal.merchantId;
+      }
+      if (terminal?.terminalId && !credentials.terminalId) {
+        credentials.terminalId = terminal.terminalId;
+      }
     }
 
     const cfg = getConfig();

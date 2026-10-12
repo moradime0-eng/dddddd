@@ -564,6 +564,11 @@ export class PaymentService {
       if (terminal.terminalId && !credentials.terminalId) {
         credentials.terminalId = terminal.terminalId;
       }
+      // Merge terminal's merchantId into credentials for providers like ZarinPal
+      // where merchantId is an "information" field, not part of the encrypted blob.
+      if (terminal.merchantId && !credentials.merchantId) {
+        credentials.merchantId = terminal.merchantId;
+      }
     } else {
       // No specific terminal → find gateway by default config
       const gatewayCode = cfg.payment?.defaultGateway;
@@ -670,6 +675,10 @@ export class PaymentService {
           // Merge terminal's own terminalId (the bank terminal number) into credentials
           if (selected.terminalId && !credentials.terminalId) {
             credentials.terminalId = selected.terminalId;
+          }
+          // Merge terminal's merchantId into credentials for providers like ZarinPal
+          if (selected.merchantId && !credentials.merchantId) {
+            credentials.merchantId = selected.merchantId;
           }
         }
       }
@@ -895,7 +904,8 @@ export class PaymentService {
       return { success: false, message: 'status callback الزامی است.' };
     }
 
-    const transaction = await TransactionModel.findOne({ authority: params.authority });
+    const transaction = await TransactionModel.findOne({ authority: params.authority })
+      ?? await TransactionModel.findOne({ referenceNumber: params.authority });
     if (!transaction) {
       return { success: false, message: 'تراکنش یافت نشد.', code: 'PAYMENT_NOT_FOUND' };
     }
@@ -940,7 +950,7 @@ export class PaymentService {
         metadata: { status: params.status, referenceNumber: params.referenceNumber, authority: params.authority },
       });
 
-      const verification = await this.verifyPayment(params.authority);
+      const verification = await this.verifyPayment(transaction.authority);
       return {
         success: verification.success,
         transaction: verification.transaction,
@@ -1080,6 +1090,9 @@ export class PaymentService {
         if (terminal?.terminalId && !credentials.terminalId) {
           credentials.terminalId = terminal.terminalId;
         }
+        if (terminal?.merchantId && !credentials.merchantId) {
+          credentials.merchantId = terminal.merchantId;
+        }
         paymentsLog.info('PAYMENT VERIFY CREDENTIAL SOURCE', {
           authority,
           transactionTerminalId: transaction.terminalId ?? null,
@@ -1088,6 +1101,7 @@ export class PaymentService {
           hasUsername: Boolean(credentials.username),
           hasPassword: Boolean(credentials.password),
           hasTerminalId: Boolean(credentials.terminalId),
+          hasMerchantId: Boolean(credentials.merchantId),
         });
       }
     }

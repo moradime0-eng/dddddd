@@ -21,6 +21,14 @@ describe('NikPal backend API', () => {
     expect(response.body).toHaveProperty('status', 'ok');
   });
 
+  it('allows the E-namad seal image through the content security policy', async () => {
+    const response = await request(app).get('/health');
+
+    expect(response.headers['content-security-policy']).toContain(
+      'img-src \'self\' data: blob: https://trustseal.enamad.ir'
+    );
+  });
+
   it('rejects invalid login input consistently', async () => {
     const response = await request(app).post('/api/auth/login').send({ identifier: '', password: '' });
 

@@ -58,7 +58,7 @@ app.disable('x-powered-by');
 //   * fonts.googleapis.com / fonts.gstatic.com — index.html loads the
 //     Vazirmatn + Material Symbols webfonts from the CDN
 //   * img-src blob: — the gateway-ops views download JSON reports through
-//     URL.createObjectURL, which resolves under blob:
+//     URL.createObjectURL, and trustseal.enamad.ir serves the footer seal
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -85,7 +85,7 @@ app.use(
         'style-src': ["'self'", "'unsafe-inline'"],
         'style-src-elem': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
-        'img-src': ["'self'", 'data:', 'blob:'],
+        'img-src': ["'self'", 'data:', 'blob:', 'https://trustseal.enamad.ir'],
         // MUST be disabled. Helmet enables this by default, and it makes the
         // browser rewrite every relative subresource (`main-<hash>.js`,
         // `styles-<hash>.css`) from http:// to https:// before requesting it.

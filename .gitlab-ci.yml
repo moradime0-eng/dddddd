@@ -18,7 +18,7 @@
 # Runners — two different executors are involved:
 #   mihanteb-new-runner  shell executor, set by the template for publish/deploy
 #                        (those jobs drive docker, which a shell runner has)
-#   docker-new           docker executor, used by the lint/test jobs below
+#   shared-docker-runner docker executor, used by the lint/test jobs below
 #                        because they need npm, which the shell runner lacks
 # =============================================================================
 
@@ -63,7 +63,7 @@ stages:
 # -----------------------------------------------------------------------------
 # Shared settings for the local lint/test jobs
 #
-# Runner: these jobs run on the `docker-new` runner (docker executor), NOT on
+# Runner: these jobs run on the `shared-docker-runner` (docker executor), NOT on
 # `mihanteb-new-runner` used by the template's publish/deploy jobs. That runner
 # is a shell executor with no npm installed, so `npm ci` fails there with
 # "npm: command not found".
@@ -81,7 +81,7 @@ stages:
 
 .npm_cache: &npm_cache
   tags:
-    - docker-new
+    - shared-docker-runner
   image: *node_image
   cache:
     key:

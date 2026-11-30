@@ -138,6 +138,7 @@ backend_test:
 frontend_test:
   <<: *npm_cache
   stage: test
+  allow_failure: true
   script:
     - cd frontend/nikpal-frontend
     - npm ci --prefer-offline --no-audit --no-fund

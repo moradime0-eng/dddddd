@@ -205,6 +205,21 @@ import { MatIconModule } from '@angular/material/icon';
         </div>
         <div class="footer-bottom">
           <span>© ۱۴۰۵ نیک‌پال. تمامی حقوق محفوظ است.</span>
+          <a
+            class="enamad-seal"
+            referrerpolicy="origin"
+            target="_blank"
+            rel="noopener"
+            href="https://trustseal.enamad.ir/?id=8885337&Code=1eYSHxfDRXWI2cGTRN1Ms3TxCWKIU6qM"
+            aria-label="نماد اعتماد الکترونیکی"
+          >
+            <img
+              referrerpolicy="origin"
+              src="https://trustseal.enamad.ir/logo.aspx?id=8885337&Code=1eYSHxfDRXWI2cGTRN1Ms3TxCWKIU6qM"
+              alt="نماد اعتماد الکترونیکی"
+              [attr.code]="'1eYSHxfDRXWI2cGTRN1Ms3TxCWKIU6qM'"
+            >
+          </a>
         </div>
       </div>
     </footer>
@@ -301,7 +316,9 @@ import { MatIconModule } from '@angular/material/icon';
     .footer-links h4 { color: #fff; font-size: 0.85rem; font-weight: 700; margin: 0 0 12px; }
     .footer-links a { display: block; color: #64748b; text-decoration: none; font-size: 0.85rem; padding: 4px 0; transition: color 0.2s; }
     .footer-links a:hover { color: #00a86b; }
-    .footer-bottom { border-top: 1px solid #1e293b; padding-top: 24px; font-size: 0.78rem; }
+    .footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid #1e293b; padding-top: 24px; font-size: 0.78rem; }
+    .enamad-seal { display: inline-flex; flex: 0 0 auto; background: #fff; border-radius: 8px; overflow: hidden; }
+    .enamad-seal img { width: 125px; height: 125px; object-fit: contain; cursor: pointer; }
 
     @media (max-width: 768px) {
       .nav-links a:not(.nav-login):not(.nav-cta) { display: none; }

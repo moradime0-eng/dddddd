@@ -21,7 +21,7 @@
       <div class="desktop-nav-links desktop-only">
         <a routerLink="/learning-paths" routerLinkActive="active">مسیرهای یادگیری</a>
 
-        @if (authService.isInstructor()) {
+        @if (isActualInstructor()) {
           <a routerLink="/instructor/dashboard" routerLinkActive="active" class="role-badge-link">
             <span class="dot"></span>
             پنل مدرس
@@ -183,7 +183,7 @@
                 <div class="panel-stats">
                   <a
                     [routerLink]="
-                      authService.isInstructor() ? '/instructor/dashboard' : '/dashboard/my-courses'
+                                    isActualInstructor() ? '/instructor/dashboard' : '/dashboard/my-courses'
                     "
                     class="stat-item"
                     (click)="closeProfileMenu()"
@@ -197,7 +197,7 @@
                     </div>
                   </a>
 
-                  @if (!authService.isInstructor()) {
+                  @if (!isActualInstructor()) {
                     <a
                       routerLink="/dashboard/wishlist"
                       class="stat-item"
@@ -270,6 +270,16 @@
                     </div>
                     <mat-icon class="menu-arrow">chevron_left</mat-icon>
                   </a>
+                  <a routerLink="/admin/instructor-applications" class="menu-item" (click)="closeProfileMenu()">
+                    <div class="menu-icon-wrap icon-blue">
+                      <mat-icon>assignment</mat-icon>
+                    </div>
+                    <div class="menu-text">
+                      <span class="menu-label">درخواست‌های مدرس</span>
+                      <span class="menu-desc">بررسی و تایید درخواست‌های تدریس</span>
+                    </div>
+                    <mat-icon class="menu-arrow">chevron_left</mat-icon>
+                  </a>
                   <a routerLink="/messages" class="menu-item" (click)="closeProfileMenu()">
                     <div class="menu-icon-wrap icon-blue">
                       <mat-icon>chat_bubble_outline</mat-icon>
@@ -301,7 +311,7 @@
 
                   <a
                     [routerLink]="
-                      authService.isInstructor() ? '/instructor/dashboard' : '/dashboard/my-courses'
+                                        isActualInstructor() ? '/instructor/dashboard' : '/dashboard/my-courses'
                     "
                     class="menu-item"
                     (click)="closeProfileMenu()"
@@ -311,17 +321,30 @@
                     </div>
                     <div class="menu-text">
                       <span class="menu-label">دوره‌های من</span>
-                      <span class="menu-desc" *ngIf="!authService.isInstructor()"
+                                        <span class="menu-desc" *ngIf="!isActualInstructor()"
                         >مشاهده و ادامه یادگیری</span
                       >
-                      <span class="menu-desc" *ngIf="authService.isInstructor()"
+                                        <span class="menu-desc" *ngIf="isActualInstructor()"
                         >مدیریت دوره‌های آموزشی</span
                       >
                     </div>
                     <mat-icon class="menu-arrow">chevron_left</mat-icon>
                   </a>
 
-                  @if (!authService.isInstructor()) {
+                  @if (authService.isInstructor() && !authService.isAdmin()) {
+                    <a routerLink="/instructor-application/status" class="menu-item" (click)="closeProfileMenu()">
+                      <div class="menu-icon-wrap icon-blue">
+                        <mat-icon>assignment</mat-icon>
+                      </div>
+                      <div class="menu-text">
+                        <span class="menu-label">وضعیت درخواست تدریس</span>
+                        <span class="menu-desc">بررسی وضعیت و نتیجه درخواست مدرس</span>
+                      </div>
+                      <mat-icon class="menu-arrow">chevron_left</mat-icon>
+                    </a>
+                  }
+
+                  @if (!isActualInstructor()) {
                     <a
                       routerLink="/dashboard/wishlist"
                       class="menu-item"
@@ -635,7 +658,7 @@
         @if (!authService.isAdmin()) {
           <a
             [routerLink]="
-              authService.isInstructor() ? '/instructor/dashboard' : '/dashboard/my-courses'
+                      isActualInstructor() ? '/instructor/dashboard' : '/dashboard/my-courses'
             "
             (click)="toggleMobileMenu()"
           >
@@ -646,7 +669,7 @@
             <mat-icon class="drawer-arrow">chevron_left</mat-icon>
           </a>
 
-          @if (!authService.isInstructor()) {
+          @if (!isActualInstructor()) {
             <a routerLink="/dashboard/wishlist" (click)="toggleMobileMenu()">
               <div class="drawer-nav-icon icon-rose">
                 <mat-icon>favorite_border</mat-icon>
@@ -700,11 +723,11 @@
           <mat-icon class="drawer-arrow">chevron_left</mat-icon>
         </a>
 
-        @if (authService.isInstructor() || authService.isAdmin()) {
+        @if (isActualInstructor() || authService.isAdmin()) {
           <div class="drawer-divider"></div>
           <span class="drawer-section-title">مدیریت</span>
 
-          @if (authService.isInstructor()) {
+                  @if (isActualInstructor()) {
             <a
               routerLink="/instructor/dashboard"
               class="instructor-link"
@@ -718,12 +741,29 @@
             </a>
           }
 
+          @if (authService.isInstructor() && !authService.isAdmin()) {
+            <a routerLink="/instructor-application/status" class="drawer-link" (click)="toggleMobileMenu()">
+              <div class="drawer-nav-icon icon-blue">
+                <mat-icon>assignment</mat-icon>
+              </div>
+              <span>وضعیت درخواست تدریس</span>
+              <mat-icon class="drawer-arrow">chevron_left</mat-icon>
+            </a>
+          }
+
           @if (authService.isAdmin()) {
             <a routerLink="/admin/dashboard" class="admin-link" (click)="toggleMobileMenu()">
               <div class="drawer-nav-icon icon-red">
                 <mat-icon>admin_panel_settings</mat-icon>
               </div>
               <span>پنل مدیریت</span>
+              <mat-icon class="drawer-arrow">chevron_left</mat-icon>
+            </a>
+            <a routerLink="/admin/instructor-applications" class="admin-link" (click)="toggleMobileMenu()">
+              <div class="drawer-nav-icon icon-blue">
+                <mat-icon>assignment</mat-icon>
+              </div>
+              <span>درخواست‌های مدرس</span>
               <mat-icon class="drawer-arrow">chevron_left</mat-icon>
             </a>
           }

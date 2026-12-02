@@ -8,33 +8,55 @@ import { v2 as cloudinary } from 'cloudinary';
 // ========== Cloudinary Upload Helpers ==========
 
 /**
+ * Transient Cloudinary error codes worth retrying.
+ */
+const TRANSIENT_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ESOCKETTIMEDOUT',
+  'ECONNREFUSED',
+]);
+
+/**
  * Upload a file buffer directly to Cloudinary (for small files: images, documents)
+ * with automatic retry on transient network errors and a per-attempt timeout.
  */
 export const uploadBufferToCloudinary = (
   buffer: Buffer,
   folder: string,
   resourceType: 'image' | 'video' | 'raw' = 'image',
   filename?: string,
+  maxRetries = 3,
 ): Promise<{ url: string; publicId: string }> => {
-  return new Promise((resolve, reject) => {
-    const publicId = filename || uuidv4();
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        public_id: publicId,
-        resource_type: resourceType,
-      },
-      (error, result) => {
-        if (error) return reject(error);
-        if (!result) return reject(new Error('Cloudinary upload returned no result'));
-        resolve({
-          url: result.secure_url,
-          publicId: result.public_id,
-        });
-      },
-    );
-    stream.end(buffer);
-  });
+  const attempt = (retryCount: number): Promise<{ url: string; publicId: string }> => {
+    return new Promise((resolve, reject) => {
+      const publicId = filename || uuidv4();
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          public_id: publicId,
+          resource_type: resourceType,
+          timeout: 120000, // 2 minutes per attempt
+        },
+        (error, result) => {
+          if (error) {
+            const isTransient = TRANSIENT_ERROR_CODES.has(error.code);
+            if (isTransient && retryCount < maxRetries) {
+              return resolve(attempt(retryCount + 1));
+            }
+            return reject(error);
+          }
+          if (!result) return reject(new Error('Cloudinary upload returned no result'));
+          resolve({
+            url: result.secure_url,
+            publicId: result.public_id,
+          });
+        },
+      );
+      stream.end(buffer);
+    });
+  };
+  return attempt(0);
 };
 
 /**
@@ -81,7 +103,7 @@ export const deleteFromCloudinaryByUrl = async (
 // =====================================================================
 
 void path; // keep the import for image/document filters
-void fs;  // keep the import for legacy compatibility
+void fs; // keep the import for legacy compatibility
 
 // Memory storage for small files (images, documents) — streamed directly to Cloudinary
 const memoryStorage = multer.memoryStorage();
@@ -154,15 +176,16 @@ const lectureResourceFilter = (
   if (extname) {
     cb(null, true);
   } else {
-    cb(new ApiError(400, 'فقط فایل\u200cهای PDF, ZIP, DOC, DOCX, XLSX, PPT, PPTX, RAR, TXT و فایل‌های صوتی (MP3, WAV, OGG, M4A, AAC, FLAC) مجاز هستند'));
+    cb(
+      new ApiError(
+        400,
+        'فقط فایل\u200cهای PDF, ZIP, DOC, DOCX, XLSX, PPT, PPTX, RAR, TXT و فایل‌های صوتی (MP3, WAV, OGG, M4A, AAC, FLAC) مجاز هستند',
+      ),
+    );
   }
 };
 
-const audioFilter = (
-  _req: any,
-  file: Express.Multer.File,
-  cb: multer.FileFilterCallback,
-) => {
+const audioFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedTypes = /mp3|wav|ogg|m4a|aac|flac/;
   const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
   const mimetype = file.mimetype.startsWith('audio/');

@@ -13,6 +13,7 @@ export interface User {
   avatar?: string;
   bio?: string;
   role: UserRole;
+  requestedRole?: UserRole; // Role requested during registration (e.g., instructor pending approval)
   isEmailVerified: boolean;
   isPhoneVerified: boolean;
   isActive: boolean;

@@ -119,7 +119,13 @@ export class CompleteRegistrationComponent implements OnInit {
         if (response.success) {
           this.status.set('success');
           setTimeout(() => {
-            this.router.navigateByUrl('/', { replaceUrl: true });
+              // Use redirectTo from backend response if available
+              const redirectTo = response.data?.redirectTo;
+              if (redirectTo) {
+                this.router.navigate([redirectTo]);
+              } else {
+                this.router.navigateByUrl('/', { replaceUrl: true });
+              }
           }, 1500);
         }
       },

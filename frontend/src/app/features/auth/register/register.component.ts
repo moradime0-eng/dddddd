@@ -67,7 +67,14 @@ export class RegisterComponent implements OnInit {
 
     this.passwordForm = this.fb.group(
       {
-        password: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/)]],
+        password: [
+          '',
+          [
+            Validators.required,
+            Validators.minLength(8),
+            Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/),
+          ],
+        ],
         confirmPassword: ['', [Validators.required]],
       },
       { validators: this.passwordMatchValidator },
@@ -145,31 +152,63 @@ export class RegisterComponent implements OnInit {
     this.isSubmitting.set(true);
 
     const { role, fullName } = this.roleForm.value;
-    const email = this.emailForm.get('email')?.value;
+    const trimmedFullName = (fullName || '').trim();
+    const trimmedEmail = (this.emailForm.get('email')?.value || '').trim();
     const { password, confirmPassword } = this.passwordForm.value;
 
-    this.authService.register({ fullName, email, password, confirmPassword, role }).subscribe({
-      next: (res) => {
-        if (res.success) {
-          this.successMessage.set('🎉 ثبت‌نام با موفقیت انجام شد!');
-          setTimeout(() => {
-            this.router.navigate([role === 'instructor' ? '/instructor/dashboard' : '/']);
-          }, 1500);
-        }
-        this.isSubmitting.set(false);
-      },
-      error: (err) => {
-        this.errorMessage.set(err?.error?.message || 'خطایی پیش آمده است.');
-        this.isSubmitting.set(false);
-      },
-    });
+    this.authService
+      .register({
+        fullName: trimmedFullName,
+        email: trimmedEmail,
+        password,
+        confirmPassword,
+        role,
+      })
+      .subscribe({
+        next: (res) => {
+          if (res.success) {
+            this.successMessage.set('🎉 ثبت‌نام با موفقیت انجام شد!');
+
+            // ذخیره‌سازی فوری نام و ایمیل در sessionStorage
+            if (trimmedFullName) {
+              sessionStorage.setItem('prefilledFullName', trimmedFullName);
+            }
+            if (trimmedEmail) {
+              sessionStorage.setItem('prefilledEmail', trimmedEmail);
+            }
+
+            setTimeout(() => {
+              const redirectTo = res.data?.redirectTo;
+              const navigationExtras = {
+                state: {
+                  prefilledFullName: trimmedFullName,
+                  prefilledEmail: trimmedEmail,
+                },
+              };
+
+              if (redirectTo) {
+                this.router.navigate([redirectTo], navigationExtras);
+              } else if (role === 'instructor') {
+                this.router.navigate(['/instructor-application'], navigationExtras);
+              } else {
+                this.router.navigate(['/']);
+              }
+            }, 1500);
+          }
+          this.isSubmitting.set(false);
+        },
+        error: (err) => {
+          this.errorMessage.set(err?.error?.message || 'خطایی پیش آمده است.');
+          this.isSubmitting.set(false);
+        },
+      });
   }
 
   // ==================== Navigation ====================
   goBack(): void {
     const step = this.currentStep();
     if (step > 1) {
-      this.currentStep.set((step - 1) as any);
+      this.currentStep.set((step - 1) as 1 | 2 | 3);
       this.errorMessage.set('');
     }
   }
@@ -233,21 +272,32 @@ export class RegisterComponent implements OnInit {
 
   get strengthLabel(): string {
     switch (this.passwordStrength) {
-      case 0: case 1: return 'ضعیف';
-      case 2: return 'متوسط';
-      case 3: return 'خوب';
-      case 4: return 'عالی';
-      default: return '';
+      case 0:
+      case 1:
+        return 'ضعیف';
+      case 2:
+        return 'متوسط';
+      case 3:
+        return 'خوب';
+      case 4:
+        return 'عالی';
+      default:
+        return '';
     }
   }
 
   get strengthColor(): string {
     switch (this.passwordStrength) {
-      case 1: return '#ef4444';
-      case 2: return '#f59e0b';
-      case 3: return '#3b82f6';
-      case 4: return '#10b981';
-      default: return '#e2e8f0';
+      case 1:
+        return '#ef4444';
+      case 2:
+        return '#f59e0b';
+      case 3:
+        return '#3b82f6';
+      case 4:
+        return '#10b981';
+      default:
+        return '#e2e8f0';
     }
   }
 }

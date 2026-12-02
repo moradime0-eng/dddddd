@@ -1,6 +1,11 @@
 // ==================== DESIGN TOKENS ====================
 :host {
   display: block;
+  width: 100vw;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
 
   // Light Theme
   --auth-bg-gradient: linear-gradient(135deg, #eef2ff 0%, #fce7f3 50%, #ede9fe 100%);
@@ -11,6 +16,7 @@
   --auth-text-main: #0f172a;
   --auth-text-sub: #64748b;
   --auth-text-muted: #94a3b8;
+  --auth-text-inverse: #ffffff;
 
   --auth-input-bg: #f8fafc;
   --auth-input-bg-focus: #ffffff;
@@ -37,7 +43,6 @@
   --auth-shadow-btn-hover: 0 8px 25px rgba(99, 102, 241, 0.5);
 
   --brand-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 50%, #7c3aed 100%);
-  --success-gradient: linear-gradient(135deg, #10b981 0%, #059669 100%);
   --accent-gradient: linear-gradient(135deg, #fbbf24, #f472b6);
 }
 
@@ -76,17 +81,21 @@
 // ==================== PAGE ====================
 .auth-page {
   min-height: 100vh;
+  width: 100%;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem 1rem;
+  padding: 1.5rem;
   background: var(--auth-bg-gradient);
-  overflow: hidden;
+  box-sizing: border-box;
   font-family: 'Vazirmatn', 'IRANSans', sans-serif;
   transition: background 0.4s ease;
-}
 
+  @media (max-width: 640px) {
+    padding: 1rem 0.75rem;
+  }
+}
 // ==================== ANIMATED BACKGROUND ====================
 .bg-decoration {
   position: absolute;

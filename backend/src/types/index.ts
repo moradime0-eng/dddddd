@@ -46,6 +46,10 @@ export enum NotificationType {
   ENROLLMENT = 'enrollment',
   QA_QUESTION = 'qa_question',
   QA_REPLY = 'qa_reply',
+  INSTRUCTOR_APPLICATION_SUBMITTED = 'instructor_application_submitted',
+  INSTRUCTOR_APPLICATION_APPROVED = 'instructor_application_approved',
+  INSTRUCTOR_APPLICATION_REJECTED = 'instructor_application_rejected',
+  INSTRUCTOR_APPLICATION_CORRECTION_REQUIRED = 'instructor_application_correction_required',
 }
 
 export enum TicketStatus {

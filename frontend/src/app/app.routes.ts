@@ -194,6 +194,26 @@ export const routes: Routes = [
   },
 
   // ==========================================
+    // Instructor Application
+    // ==========================================
+    {
+      path: 'instructor-application',
+      canActivate: [authGuard],
+      loadComponent: () =>
+        import('./features/instructor-application/instructor-application.component').then(
+          (m) => m.InstructorApplicationComponent,
+        ),
+    },
+    {
+      path: 'instructor-application/status',
+      canActivate: [authGuard],
+      loadComponent: () =>
+        import('./features/instructor-application/application-status/application-status.component').then(
+          (m) => m.ApplicationStatusComponent,
+        ),
+    },
+
+    // ==========================================
   // Instructor Panel
   // ==========================================
   {
@@ -362,6 +382,21 @@ export const routes: Routes = [
             (m) => m.CourseAccessSettingsComponent,
           ),
       },
+        // Instructor Applications
+        {
+          path: 'instructor-applications',
+          loadComponent: () =>
+            import('./features/admin/instructor-applications/admin-instructor-applications.component').then(
+              (m) => m.AdminInstructorApplicationsComponent,
+            ),
+        },
+        {
+          path: 'instructor-applications/:id',
+          loadComponent: () =>
+            import('./features/admin/instructor-applications/application-detail/application-detail.component').then(
+              (m) => m.ApplicationDetailComponent,
+            ),
+        },
     ],
   },
 

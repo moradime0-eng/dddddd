@@ -1,6 +1,16 @@
+/* ==========================================================================
+   1. MATERIAL PREBUILT THEME & IMPORTS
+   ========================================================================== */
 @use '@angular/material' as mat;
-@use 'styles/cards';
+@use './styles/cards';
+@import '@angular/material/prebuilt-themes/indigo-pink.css';
 
+@import 'leaflet/dist/leaflet.css';
+@import 'quill/dist/quill.snow.css';
+
+/* ==========================================================================
+   FONTS
+   ========================================================================== */
 @font-face {
   font-family: 'Vazirmatn';
   src: url('./assets/fonts/Vazirmatn.woff2') format('woff2');
@@ -8,10 +18,8 @@
   font-style: normal;
   font-display: swap;
 }
-@import 'leaflet/dist/leaflet.css';
-@import 'quill/dist/quill.snow.css';
 
-/* Material Icons fallback - use local font if Google Fonts is blocked */
+/* Material Icons fallback */
 @font-face {
   font-family: 'Material Icons';
   font-style: normal;
@@ -20,7 +28,6 @@
   font-display: swap;
 }
 
-/* Fallback for when Google Fonts is blocked - use a data URI or alternative CDN */
 .material-icons-fallback {
   font-family: 'Material Icons';
   font-weight: normal;
@@ -48,9 +55,30 @@ button:focus-visible {
 }
 
 /* ==========================================================================
-   DARK NEON GLASS — Design Tokens (Default: Dark Mode)
+   DESIGN TOKENS & THEMES (Dark Neon Glass / Light)
    ========================================================================== */
 :root {
+  --primary-color: #8b5cf6;
+  --primary-dark: #7c3aed;
+  --primary-light: #c77dff;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f7f8;
+  --bg-card: #ffffff;
+  --bg-tertiary: #f8fafc;
+  --bg-dark: #1c1d1f;
+  --bg-hover: #f0f0f0;
+  --text-primary: #1c1d1f;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --text-light: #e2e8f0;
+  --border-color: #e2e8f0;
+  --border-hover: #cbd5e1;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #3b82f6;
+
+  /* Glass Tokens */
   --bg: #070412;
   --bg-2: #0b0720;
   --bg-3: #100a2a;
@@ -71,6 +99,16 @@ button:focus-visible {
 
 /* Light mode overrides */
 [data-theme='light'] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f5ff;
+  --bg-card: #ffffff;
+  --bg-tertiary: #efe9ff;
+  --text-primary: #171233;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --border-color: #e2e8f0;
+  --border-hover: #cbd5e1;
+
   --bg: #f7f5ff;
   --bg-2: #efe9ff;
   --bg-3: #e8e0ff;
@@ -89,11 +127,306 @@ button:focus-visible {
   --shadow-sm: 0 10px 30px -16px rgba(76, 40, 160, 0.14);
 }
 
-/* ==========================================================================
-   QUILL EDITOR - FINAL FIX (Responsive Aware)
-   ========================================================================== */
+.dark,
+.dark-theme,
+[data-theme='dark'] {
+  --bg-primary: #0f172a;
+  --bg-secondary: #1e293b;
+  --bg-card: #1e293b;
+  --bg-tertiary: #0f172a;
+  --bg-dark: #020617;
+  --bg-hover: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --border-color: #334155;
+  --border-hover: #475569;
+}
 
-/* --- 1. Tailwind SVG Preflight Fix --- */
+/* ==========================================================================
+   BASE & RESET
+   ========================================================================== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-y: scroll !important;
+  scrollbar-gutter: stable !important;
+}
+
+body {
+  font-family: 'Vazirmatn', 'Tahoma', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  direction: rtl;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--text-muted);
+  border-radius: 4px;
+  &:hover {
+    background: var(--text-secondary);
+  }
+}
+
+/* ==========================================================================
+   ⭐ حل قطعی تقویم، منوها و دراپ‌داون‌های ماتریال (OVERLAYS FIX)
+   ========================================================================== */
+.cdk-overlay-container {
+  position: fixed !important;
+  z-index: 99999 !important;
+  direction: rtl !important;
+  font-family: 'Vazirmatn', inherit !important;
+}
+
+.cdk-overlay-pane {
+  direction: rtl !important;
+}
+
+/* 1. اصلاح پاپ‌آپ تقویم (Datepicker Popup) */
+.mat-datepicker-content,
+.mat-mdc-datepicker-content {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 1.25rem !important;
+  overflow: hidden !important;
+  font-family: 'Vazirmatn', inherit !important;
+  display: block !important;
+
+  .mat-calendar {
+    background-color: transparent !important;
+    font-family: inherit !important;
+    width: 310px !important;
+    max-width: 100% !important;
+  }
+
+  .mat-calendar-header {
+    padding: 8px 8px 0 !important;
+  }
+
+  .mat-calendar-controls {
+    margin: 4px 12px 12px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+
+  .mat-calendar-period-button {
+    font-weight: 700 !important;
+    font-size: 0.95rem !important;
+    color: #0f172a !important;
+  }
+
+  .mat-calendar-arrow {
+    margin-right: 6px !important;
+  }
+
+  .mat-calendar-table-header th {
+    color: #64748b !important;
+    font-weight: 600 !important;
+    font-size: 0.8rem !important;
+  }
+
+  .mat-calendar-body-cell-content {
+    border-radius: 0.75rem !important;
+    font-weight: 500 !important;
+    color: #334155 !important;
+    transition: all 0.2s ease !important;
+
+    &:hover {
+      background-color: #f1f5f9 !important;
+    }
+  }
+
+  .mat-calendar-body-selected {
+    background-color: #7c3aed !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35) !important;
+  }
+
+  .mat-calendar-body-today:not(.mat-calendar-body-selected) {
+    border-color: #7c3aed !important;
+    color: #7c3aed !important;
+    font-weight: 700 !important;
+  }
+}
+
+/* تم دارک تقویم متریال */
+.dark .mat-datepicker-content,
+[data-theme='dark'] .mat-datepicker-content,
+.dark .mat-mdc-datepicker-content,
+[data-theme='dark'] .mat-mdc-datepicker-content {
+  background-color: #110b28 !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+
+  .mat-calendar-period-button {
+    color: #f8fafc !important;
+  }
+  .mat-calendar-table-header th {
+    color: #94a3b8 !important;
+  }
+  .mat-calendar-body-cell-content {
+    color: #e2e8f0 !important;
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.08) !important;
+    }
+  }
+  .mat-calendar-body-selected {
+    background-color: #8b5cf6 !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.5) !important;
+  }
+  .mat-calendar-body-today:not(.mat-calendar-body-selected) {
+    border-color: #8b5cf6 !important;
+    color: #c77dff !important;
+  }
+}
+
+/* 2. اصلاح کلیه سلکت‌ها (mat-select) و Autocomplete در حالت پیش‌فرض و دارک */
+.mat-mdc-select-panel,
+.mat-select-panel,
+.mat-mdc-autocomplete-panel {
+  background-color: #ffffff !important;
+  box-shadow: 0 18px 36px -8px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06) !important;
+  border-radius: 1rem !important;
+  border: 1px solid #e2e8f0 !important;
+  padding: 0.5rem 0 !important;
+  direction: rtl !important;
+}
+
+.mat-mdc-option {
+  color: #334155 !important;
+  font-family: 'Vazirmatn', inherit !important;
+  border-radius: 0.5rem !important;
+  margin: 0.15rem 0.5rem !important;
+  min-height: 42px !important;
+
+  .mdc-list-item__primary-text {
+    font-family: 'Vazirmatn', inherit !important;
+    color: inherit !important;
+  }
+
+  &.mdc-list-item--selected:not(.mdc-list-item--disabled) {
+    background-color: #eff6ff !important;
+    color: #7c3aed !important;
+    font-weight: 600 !important;
+  }
+
+  &:hover:not(.mdc-list-item--disabled) {
+    background-color: #f8fafc !important;
+  }
+}
+
+.dark .mat-mdc-select-panel,
+[data-theme='dark'] .mat-mdc-select-panel,
+.dark .mat-mdc-autocomplete-panel,
+[data-theme='dark'] .mat-mdc-autocomplete-panel {
+  background-color: #110b28 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7) !important;
+
+  .mat-mdc-option {
+    color: #e2e8f0 !important;
+
+    &.mdc-list-item--selected:not(.mdc-list-item--disabled) {
+      background-color: rgba(139, 92, 246, 0.2) !important;
+      color: #c77dff !important;
+    }
+
+    &:hover:not(.mdc-list-item--disabled) {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+    }
+  }
+}
+
+/* 3. منوهای متریال (mat-menu) */
+.cdk-overlay-pane .mat-mdc-menu-panel {
+  background-color: #ffffff !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15) !important;
+  min-width: 240px !important;
+  overflow: hidden !important;
+}
+
+.cdk-overlay-pane .mat-mdc-menu-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  font-family: 'Vazirmatn', inherit !important;
+  font-size: 0.9rem !important;
+  color: var(--text-primary, #1c1d1f) !important;
+  height: 44px !important;
+
+  .mat-icon {
+    margin-right: 0 !important;
+    margin-left: 12px !important;
+    color: var(--text-secondary, #64748b) !important;
+  }
+
+  &:hover {
+    background-color: var(--bg-hover, #f0f0f0) !important;
+    color: var(--primary-color, #8b5cf6) !important;
+
+    .mat-icon {
+      color: var(--primary-color, #8b5cf6) !important;
+    }
+  }
+}
+
+.dark .cdk-overlay-pane .mat-mdc-menu-panel,
+[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-panel {
+  background-color: #0f172a !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6) !important;
+}
+
+.dark .cdk-overlay-pane .mat-mdc-menu-item,
+[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-item {
+  color: #f1f5f9 !important;
+
+  .mat-icon {
+    color: #94a3b8 !important;
+  }
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: var(--primary-light, #c77dff) !important;
+
+    .mat-icon {
+      color: var(--primary-light, #c77dff) !important;
+    }
+  }
+}
+
+/* ==========================================================================
+   QUILL EDITOR
+   ========================================================================== */
 .ql-toolbar svg,
 .ql-toolbar .ql-picker-label svg {
   display: inline-block !important;
@@ -108,7 +441,6 @@ button:focus-visible {
   box-sizing: content-box !important;
 }
 
-/* Responsive SVG sizes */
 @media (max-width: 768px) {
   .ql-toolbar svg,
   .ql-toolbar .ql-picker-label svg {
@@ -116,8 +448,6 @@ button:focus-visible {
     height: 14px !important;
     min-width: 14px !important;
     min-height: 14px !important;
-    max-width: 14px !important;
-    max-height: 14px !important;
   }
 }
 
@@ -128,12 +458,9 @@ button:focus-visible {
     height: 12px !important;
     min-width: 12px !important;
     min-height: 12px !important;
-    max-width: 12px !important;
-    max-height: 12px !important;
   }
 }
 
-/* --- 2. Toolbar & Overflow Fix --- */
 .ql-container.ql-snow,
 .custom-quill-editor {
   overflow: visible !important;
@@ -147,7 +474,7 @@ button:focus-visible {
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
-  justify-content: center !important; /* ⭐ وسط‌چین */
+  justify-content: center !important;
   gap: 4px !important;
   direction: ltr !important;
   padding: 10px 16px !important;
@@ -159,11 +486,10 @@ button:focus-visible {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  margin: 0 6px !important; /* فاصله یکنواخت دو طرف */
-  float: none !important; /* جلوگیری از float پیش‌فرض Quill */
+  margin: 0 6px !important;
+  float: none !important;
 }
 
-/* دکمه‌ها و pickerها در یک ردیف منظم */
 .ql-toolbar.ql-snow button,
 .ql-toolbar.ql-snow .ql-picker {
   float: none !important;
@@ -180,25 +506,6 @@ button:focus-visible {
   .ql-toolbar.ql-snow {
     padding: 4px !important;
     gap: 1px;
-  }
-}
-
-.ql-toolbar.ql-snow .ql-formats {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 2px;
-  margin: 0 8px 0 0 !important;
-}
-
-@media (max-width: 768px) {
-  .ql-toolbar.ql-snow .ql-formats {
-    margin: 0 4px 0 0 !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .ql-toolbar.ql-snow .ql-formats {
-    margin: 0 2px 0 0 !important;
   }
 }
 
@@ -253,7 +560,6 @@ button:focus-visible {
   }
 }
 
-/* --- 3. Dropdowns Fix --- */
 .ql-toolbar .ql-picker {
   position: relative !important;
   color: var(--text-secondary, #64748b);
@@ -326,7 +632,6 @@ button:focus-visible {
   }
 }
 
-/* Dropdown Options */
 .ql-toolbar .ql-picker-options {
   display: none !important;
   position: absolute !important;
@@ -375,7 +680,6 @@ button:focus-visible {
   border-radius: 4px !important;
 }
 
-/* --- 4. SVG Stroke & Fill --- */
 .ql-toolbar .ql-stroke {
   stroke: var(--text-secondary, #64748b) !important;
   fill: none !important;
@@ -403,7 +707,6 @@ button:focus-visible {
   max-width: calc(100vw - 32px);
 }
 
-/* --- 5. Editor Container Sizing --- */
 .ql-editor {
   min-height: 150px;
   padding: 14px 18px !important;
@@ -439,10 +742,6 @@ button:focus-visible {
     font-size: 0.85rem;
   }
 }
-
-/* ==========================================================================
-   6. RTL LISTS & PLACEHOLDER FIX 
-   ========================================================================== */
 
 .ql-editor li::after {
   content: none !important;
@@ -530,7 +829,6 @@ body .ql-editor[dir='ltr'] li > .ql-ui:before {
   text-align: right !important;
 }
 
-/* Placeholder Fix */
 .ql-editor.ql-blank::before {
   font-style: normal !important;
   color: var(--text-muted, #94a3b8) !important;
@@ -574,156 +872,7 @@ body .ql-editor[dir='ltr'] li > .ql-ui:before {
   }
 }
 
-/* ==========================================================================
-   CSS VARIABLES & BASE STYLES
-   ========================================================================== */
-:root {
-  --primary-color: #a435f0;
-  --primary-dark: #8710d8;
-  --primary-light: #c77dff;
-  --bg-primary: #ffffff;
-  --bg-secondary: #f7f7f8;
-  --bg-card: #ffffff;
-  --bg-tertiary: #f8fafc;
-  --bg-dark: #1c1d1f;
-  --bg-hover: #f0f0f0;
-  --text-primary: #1c1d1f;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
-  --text-light: #e2e8f0;
-  --border-color: #e2e8f0;
-  --border-hover: #cbd5e1;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --info: #3b82f6;
-}
-
-.dark,
-.dark-theme,
-[data-theme='dark'] {
-  --bg-primary: #0f172a;
-  --bg-secondary: #1e293b;
-  --bg-card: #1e293b;
-  --bg-tertiary: #0f172a;
-  --bg-dark: #020617;
-  --bg-hover: #334155;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --border-color: #334155;
-  --border-hover: #475569;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-html {
-  scroll-behavior: smooth;
-}
-body {
-  font-family: 'Vazirmatn', 'Tahoma', sans-serif;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  direction: rtl;
-  line-height: 1.7;
-  -webkit-font-smoothing: antialiased;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-img {
-  max-width: 100%;
-  height: auto;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
-  background: var(--bg-secondary);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--text-muted);
-  border-radius: 4px;
-  &:hover {
-    background: var(--text-secondary);
-  }
-}
-
-/* ==========================================================================
-   MATERIAL OVERLAYS & DARK MODE
-   ========================================================================== */
-.cdk-overlay-container {
-  z-index: 99999 !important;
-}
-.cdk-overlay-pane {
-  direction: rtl !important;
-}
-
-.cdk-overlay-pane .mat-mdc-menu-panel {
-  background-color: var(--bg-primary, #ffffff) !important;
-  border-radius: 12px !important;
-  border: 1px solid var(--border-color, #e2e8f0) !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15) !important;
-  min-width: 240px !important;
-  overflow: hidden !important;
-}
-
-.cdk-overlay-pane .mat-mdc-menu-item {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  font-family: 'Vazirmatn', inherit !important;
-  font-size: 0.9rem !important;
-  color: var(--text-primary, #1c1d1f) !important;
-  height: 44px !important;
-}
-
-.cdk-overlay-pane .mat-mdc-menu-item .mat-icon {
-  margin-right: 0 !important;
-  margin-left: 12px !important;
-  color: var(--text-secondary, #64748b) !important;
-}
-
-.cdk-overlay-pane .mat-mdc-menu-item:hover {
-  background-color: var(--bg-hover, #f0f0f0) !important;
-  color: var(--primary-color, #a435f0) !important;
-}
-.cdk-overlay-pane .mat-mdc-menu-item:hover .mat-icon {
-  color: var(--primary-color, #a435f0) !important;
-}
-
-.dark .cdk-overlay-pane .mat-mdc-menu-panel,
-[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-panel {
-  background-color: #0f172a !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6) !important;
-}
-
-.dark .cdk-overlay-pane .mat-mdc-menu-item,
-[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-item {
-  color: #f1f5f9 !important;
-}
-.dark .cdk-overlay-pane .mat-mdc-menu-item .mat-icon,
-[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-item .mat-icon {
-  color: #94a3b8 !important;
-}
-.dark .cdk-overlay-pane .mat-mdc-menu-item:hover,
-[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-item:hover {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: var(--primary-light, #c77dff) !important;
-}
-.dark .cdk-overlay-pane .mat-mdc-menu-item:hover .mat-icon,
-[data-theme='dark'] .cdk-overlay-pane .mat-mdc-menu-item:hover .mat-icon {
-  color: var(--primary-light, #c77dff) !important;
-}
-
-/* Quill Dark Mode */
+/* Dark Mode Quill */
 .dark .ql-toolbar.ql-snow,
 [data-theme='dark'] .ql-toolbar.ql-snow {
   background: #1e293b;
@@ -762,10 +911,10 @@ img {
 }
 
 /* ==========================================================================
-   Global Smooth Theme Transition
+   GLOBAL SMOOTH THEME TRANSITION
    ========================================================================== */
 body,
-body * {
+body *:not(.mat-calendar-body-cell-content):not(.mat-datepicker-content):not(.cdk-overlay-pane) {
   transition:
     background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
     border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
@@ -774,7 +923,6 @@ body * {
     stroke 0.25s ease !important;
 }
 
-/* جلوگیری از اختلال در ترانزیشن‌های Quill و Pickers */
 .mat-mdc-progress-spinner,
 .spinner,
 .animated-element,
@@ -788,23 +936,14 @@ body * {
 }
 
 /* ==========================================================================
-   View Transition Fix - جلوگیری از InvalidStateError
+   VIEW TRANSITION FIX
    ========================================================================== */
-
-/* ثابت نگه داشتن عرض viewport در حین ترنزیشن */
-html {
-  overflow-y: scroll !important;
-  scrollbar-gutter: stable !important;
-}
-
-/* جلوگیری از تغییر سایز viewport هنگام ترنزیشن */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none !important;
   mix-blend-mode: normal !important;
 }
 
-/* حذف انیمیشن پیش‌فرض ترنزیشن که باعث خطا می‌شود */
 ::view-transition-group(root) {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
@@ -815,7 +954,7 @@ html {
 }
 
 /* ==========================================================================
-   Classroom Active — Hide navbar & footer for immersive learning
+   CLASSROOM ACTIVE & DIALOGS
    ========================================================================== */
 body.classroom-active app-navbar,
 body.classroom-active app-footer,
@@ -826,6 +965,7 @@ body.classroom-active app-activity-snackbar {
 body.classroom-active .main-content {
   min-height: 0 !important;
 }
+
 .stage-editor-panel {
   .mat-mdc-dialog-container {
     padding: 0 !important;
@@ -838,9 +978,9 @@ body.classroom-active .main-content {
     box-shadow: none !important;
   }
 }
-/* frontend/src/styles.scss */
 
-.custom-stage-dialog-panel {
+.custom-stage-dialog-panel,
+.custom-dialog-panel {
   .mat-mdc-dialog-container {
     padding: 0 !important;
     background: transparent !important;
@@ -855,23 +995,7 @@ body.classroom-active .main-content {
     box-shadow: none !important;
   }
 }
-/* frontend/src/styles.scss */
 
-.custom-dialog-panel {
-  .mat-mdc-dialog-container {
-    padding: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  .mdc-dialog__surface {
-    padding: 0 !important;
-    background: transparent !important;
-    border-radius: 1.35rem !important; /* شعاع انحنای دیزاین جدید */
-    overflow: hidden !important;
-    box-shadow: none !important;
-  }
-}
 .preview-dialog-panel {
   .mat-mdc-dialog-container {
     padding: 0 !important;
@@ -885,9 +1009,6 @@ body.classroom-active .main-content {
   }
 }
 
-/* ═══════════════════════════════════════════
-   Full-Page Mode (Learning Paths Catalog)
-   ═══════════════════════════════════════════ */
 body.lp-fullpage .navbar-wrapper {
   border-bottom-color: transparent !important;
   background: rgba(244, 240, 230, 0.75) !important;
@@ -901,7 +1022,7 @@ body.dark.lp-fullpage .navbar-wrapper,
 html.dark body.lp-fullpage .navbar-wrapper {
   background: rgba(15, 23, 42, 0.85) !important;
 }
-// styles.scss (Global) — پنل دراپ‌داون تنظیمات دسترسی
+
 .cas-select-panel.mat-mdc-select-panel {
   background: #1b2233 !important;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -924,7 +1045,9 @@ html.dark body.lp-fullpage .navbar-wrapper {
     &.mdc-list-item--selected:not(.mdc-list-item--disabled) {
       background: rgba(124, 108, 240, 0.18);
 
-      .mdc-list-item__primary-text { color: #a99df7; }
+      .mdc-list-item__primary-text {
+        color: #a99df7;
+      }
     }
 
     .mat-pseudo-checkbox-minimal.mat-pseudo-checkbox-checked::after {

@@ -69,11 +69,17 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 
   const userCount = await User.countDocuments({ isActive: true });
   const isFirstUser = userCount === 0;
+  
+  // For instructor role requests, create user as STUDENT initially
+  // They must complete instructor application and get admin approval
   const finalRole = isFirstUser
     ? UserRole.ADMIN
     : targetRole === UserRole.ADMIN
       ? UserRole.STUDENT
-      : targetRole;
+      : UserRole.STUDENT; // Always start as student, instructor requires approval
+  
+  const requestedRole = targetRole; // Store what they requested
+  
   if (isFirstUser) {
     console.log('🎉 [First User] اولین کاربر سایت — نقش: ادمین');
   }
@@ -87,9 +93,10 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
     isEmailVerified: true,
     isActive: true,
     refreshTokens: [],
-    instructorProfile: finalRole === UserRole.INSTRUCTOR ? { isApproved: false } : undefined,
-    studentProfile:
-      finalRole === UserRole.STUDENT ? { completedCourses: 0, totalLearningTime: 0 } : undefined,
+    // Don't create instructorProfile yet - only after approval
+    studentProfile: { completedCourses: 0, totalLearningTime: 0 },
+    // Store requested role for post-registration flow
+    requestedRole: requestedRole === UserRole.INSTRUCTOR ? UserRole.INSTRUCTOR : undefined,
   });
 
   const tokenPayload: any = {
@@ -121,17 +128,24 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 
   if (process.env.NODE_ENV === 'development') {
     console.log(
-      `🎉 [Register] User created: ${user.email} — Role: ${user.role}${isFirstUser ? ' (اولین کاربر — ادمین خودکار)' : ''}`,
+      `🎉 [Register] User created: ${user.email} — Role: ${user.role}${isFirstUser ? ' (اولین کاربر — ادمین خودکار)' : ''}${requestedRole === UserRole.INSTRUCTOR ? ' — Requested: Instructor' : ''}`,
     );
   }
 
   const successMessage = isFirstUser
     ? 'ثبت‌نام با موفقیت انجام شد. شما به عنوان مدیر سیستم تعیین شدید.'
-    : 'ثبت‌نام با موفقیت انجام شد.';
+    : requestedRole === UserRole.INSTRUCTOR
+      ? 'ثبت‌نام با موفقیت انجام شد. برای تکمیل درخواست تدریس، لطفاً فرم درخواست مدرس را پر کنید.'
+      : 'ثبت‌نام با موفقیت انجام شد.';
 
   return ApiResponse.created(
     res,
-    { user: sanitizeUser(user), ...tokens }, // 🔑 ارسال توکن‌ها در فرمت JSON جهت خواندن در LocalStorage فرانت‌اند
+    { 
+      user: sanitizeUser(user), 
+      ...tokens,
+      requestedRole: requestedRole === UserRole.INSTRUCTOR ? UserRole.INSTRUCTOR : undefined,
+      redirectTo: requestedRole === UserRole.INSTRUCTOR ? '/instructor-application' : '/'
+    },
     successMessage,
   );
 });
@@ -510,13 +524,20 @@ export const completeRegistration = asyncHandler(async (req: Request, res: Respo
     throw ApiError.badRequest('ثبت‌نام شما قبلاً تکمیل شده است');
   }
 
-  user.role = role;
+    // For instructor role requests, create user as STUDENT initially
+    // They must complete instructor application and get admin approval
+    const finalRole = role === UserRole.INSTRUCTOR ? UserRole.STUDENT : role;
+    const requestedRole = role === UserRole.INSTRUCTOR ? UserRole.INSTRUCTOR : undefined;
+  
+    user.role = finalRole;
   user.isProfileComplete = true;
   user.password = password;
+    user.requestedRole = requestedRole;
 
   if (role === UserRole.INSTRUCTOR) {
-    user.instructorProfile = { isApproved: false } as any;
-    user.studentProfile = undefined;
+      // Don't create instructorProfile yet - only after approval
+      user.studentProfile = { completedCourses: 0, totalLearningTime: 0 } as any;
+      user.instructorProfile = undefined;
   } else {
     user.studentProfile = { completedCourses: 0, totalLearningTime: 0 } as any;
     user.instructorProfile = undefined;
@@ -526,13 +547,13 @@ export const completeRegistration = asyncHandler(async (req: Request, res: Respo
 
   await Membership.findOneAndUpdate(
     { user: user._id },
-    { role: role === UserRole.INSTRUCTOR ? 'instructor' : 'student' },
+      { role: finalRole === UserRole.INSTRUCTOR ? 'instructor' : 'student' },
   );
 
   const tokenPayload: any = {
     id: user._id.toString(),
     email: user.email,
-    role: user.role, // این مقدار اکنون دیگر تهی نیست و نقش اصلی کاربر (مدرس/دانشجو) است
+      role: user.role,
   };
 
   const tokens = generateTokenPair(tokenPayload);
@@ -546,13 +567,20 @@ export const completeRegistration = asyncHandler(async (req: Request, res: Respo
   res.cookie('refreshToken', tokens.refreshToken, getCookieOptions(7 * 24 * 60 * 60 * 1000));
 
   console.log(
-    `🔐 [Complete Registration] Role updated to "${role}" and issued new tokens for: ${user.email}`,
+      `🔐 [Complete Registration] Role updated to "${finalRole}"${requestedRole ? ` (Requested: ${requestedRole})` : ''} and issued new tokens for: ${user.email}`,
   );
 
   // بازگرداندن توکن‌ها به همراه کاربر جهت همگام‌سازی وب‌سوکت
   return ApiResponse.success(
     res,
-    { user: sanitizeUser(user), ...tokens }, // 🔑 ارسال توکن‌ها در JSON بدنه پاسخ
-    'ثبت‌نام با موفقیت تکمیل شد',
+      { 
+        user: sanitizeUser(user), 
+        ...tokens,
+        requestedRole,
+        redirectTo: requestedRole === UserRole.INSTRUCTOR ? '/instructor-application' : '/'
+      }, // 🔑 ارسال توکن‌ها در JSON بدنه پاسخ
+      requestedRole === UserRole.INSTRUCTOR
+        ? 'ثبت‌نام با موفقیت تکمیل شد. برای تکمیل درخواست تدریس، لطفاً فرم درخواست مدرس را پر کنید.'
+        : 'ثبت‌نام با موفقیت تکمیل شد',
   );
 });

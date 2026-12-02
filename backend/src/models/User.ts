@@ -20,6 +20,7 @@ export interface IUser extends Document {
   githubId?: string;
   isProfileComplete: boolean;
   activeTenant?: mongoose.Types.ObjectId; // Currently active tenant for multi-tenancy
+  requestedRole?: UserRole; // Role requested during registration (e.g., instructor pending approval)
 
   instructorProfile?: {
     headline?: string;
@@ -167,6 +168,7 @@ const userSchema = new Schema<IUser>(
     preferredLanguage: { type: String, default: 'fa' },
     timezone: { type: String, default: 'Asia/Tehran' },
     activeTenant: { type: Schema.Types.ObjectId, ref: 'Tenant', default: null },
+        requestedRole: { type: String, enum: Object.values(UserRole), default: undefined },
   },
   {
     timestamps: true,

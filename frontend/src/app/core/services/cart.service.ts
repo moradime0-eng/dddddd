@@ -11,7 +11,7 @@ export class CartService {
   private authService = inject(AuthService);
   private cartSignal = signal<Cart | null>(null);
 
-  cart = this.cartSignal.asReadonly();
+    cart = this.cartSignal.asReadonly();
   cartCount = computed(() => this.cartSignal()?.items.length || 0);
   totalPrice = computed(() => this.cartSignal()?.totalPrice || 0);
   finalPrice = computed(() => this.cartSignal()?.finalPrice || 0);

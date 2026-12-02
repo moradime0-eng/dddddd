@@ -32,8 +32,14 @@ export class AuthService {
 
   userRole = computed(() => this.currentUserSignal()?.role || null);
   isAdmin = computed(() => this.currentUserSignal()?.role === 'admin');
-  isInstructor = computed(() => this.currentUserSignal()?.role === 'instructor');
-  isStudent = computed(() => this.currentUserSignal()?.role === 'student');
+    isInstructor = computed(() => {
+      const user = this.currentUserSignal();
+      return user?.role === 'instructor' || user?.requestedRole === 'instructor';
+    });
+    isStudent = computed(() => {
+      const user = this.currentUserSignal();
+      return user?.role === 'student' && user?.requestedRole !== 'instructor';
+    });
   userName = computed(() => this.currentUserSignal()?.fullName || 'کاربر مهمان');
 
   userAvatar = computed(() => {
@@ -106,10 +112,10 @@ export class AuthService {
     password: string;
     confirmPassword: string;
     role: string;
-  }): Observable<ApiResponse<{ user: User } & AuthTokens>> {
+    }): Observable<ApiResponse<{ user: User } & AuthTokens & { redirectTo?: string; requestedRole?: string }>> {
     this.isLoadingSignal.set(true);
     return this.http
-      .post<ApiResponse<{ user: User } & AuthTokens>>(`${this.apiUrl}/register`, data)
+        .post<ApiResponse<{ user: User } & AuthTokens & { redirectTo?: string; requestedRole?: string }>>(`${this.apiUrl}/register`, data)
       .pipe(
         tap((response) => {
           if (response.success && response.data) {
@@ -191,9 +197,9 @@ export class AuthService {
     role: string,
     password: string,
     confirmPassword?: string,
-  ): Observable<ApiResponse<{ user: User } & AuthTokens>> {
+    ): Observable<ApiResponse<{ user: User } & AuthTokens & { redirectTo?: string; requestedRole?: string }>> {
     return this.http
-      .post<ApiResponse<{ user: User } & AuthTokens>>(`${this.apiUrl}/complete-registration`, {
+        .post<ApiResponse<{ user: User } & AuthTokens & { redirectTo?: string; requestedRole?: string }>>(`${this.apiUrl}/complete-registration`, {
         role,
         password,
         confirmPassword: confirmPassword || password,

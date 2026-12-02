@@ -36,7 +36,7 @@
       </div>
 
       <div class="toolbar-center">
-        <h3 class="image-title">{{ currentImage()?.title || 'تصویر آموزشی' }}</h3>
+        <h3 class="image-title">{{ currentImage().title || 'تصویر آموزشی' }}</h3>
       </div>
 
       <div class="toolbar-right">
@@ -145,7 +145,7 @@
 
       <!-- Image Description Overlay -->
       <div class="image-info-overlay" *ngIf="currentImage()?.description && !isLoading() && !loadError()">
-        <p>{{ currentImage()!.description }}</p>
+              <p>{{ currentImage().description }}</p>
       </div>
     </div>
 

@@ -171,6 +171,14 @@ export class NotificationsComponent implements OnInit, OnDestroy {
         return { icon: 'mail', cls: 't-blue' };
       case NotificationType.COURSE_UPDATE:
         return { icon: 'update', cls: 't-slate' };
+      case NotificationType.INSTRUCTOR_APPLICATION_SUBMITTED:
+        return { icon: 'assignment', cls: 't-blue' };
+      case NotificationType.INSTRUCTOR_APPLICATION_APPROVED:
+        return { icon: 'verified', cls: 't-green' };
+      case NotificationType.INSTRUCTOR_APPLICATION_REJECTED:
+        return { icon: 'cancel', cls: 't-red' };
+      case NotificationType.INSTRUCTOR_APPLICATION_CORRECTION_REQUIRED:
+        return { icon: 'build', cls: 't-amber' };
       default:
         return { icon: 'campaign', cls: 't-rose' };
     }

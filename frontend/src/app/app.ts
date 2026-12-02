@@ -30,16 +30,17 @@ import { GlobalTicketWidgetComponent } from './shared/components/global-ticket-w
     GlobalTicketWidgetComponent,
   ],
   template: `
-    <!-- ⚠️ FIX: بنر و نوار بالای سایت داخل یک wrapper چسبان (sticky) قرار می‌گیرند.
-         قبلاً هر دو جداگانه sticky بودند و چون هر دو top:0 داشتند، روی هم
-         می‌افتادند و navbar زیر بنر گم می‌شد. -->
-    <div class="sticky-header">
-      @if (shouldShowBanner()) {
-        <app-campaign-banner></app-campaign-banner>
-      }
-      <app-navbar></app-navbar>
-    </div>
-    <app-activity-snackbar></app-activity-snackbar>
+    <!-- نوار هدر و بنرها فقط در صفحات غیر تمام‌صفحه نمایش داده می‌شوند -->
+    @if (!hideHeader()) {
+      <div class="sticky-header">
+        @if (shouldShowBanner()) {
+          <app-campaign-banner></app-campaign-banner>
+        }
+        <app-navbar></app-navbar>
+      </div>
+      <app-activity-snackbar></app-activity-snackbar>
+    }
+
     <app-loading-spinner
       *ngIf="isLoading"
       class="global-loading-indicator"
@@ -47,18 +48,31 @@ import { GlobalTicketWidgetComponent } from './shared/components/global-ticket-w
       [diameter]="24"
       message="در حال ارتباط با سرور..."
     ></app-loading-spinner>
-    <main class="main-content" [class.full-page]="isFullPage()">
+
+    <main class="main-content" [class.full-page]="hideFooter()" [class.fullscreen]="hideHeader()">
       <router-outlet></router-outlet>
     </main>
-    @if (!isFullPage()) {
+
+    @if (!hideFooter()) {
       <app-footer></app-footer>
     }
+
     <app-toast></app-toast>
-    <!-- Global Floating Ticket Widget -->
-    <app-global-ticket-widget></app-global-ticket-widget>
+
+    <!-- ویجت شناور تیکت فقط در صفحات عادی -->
+    @if (!hideHeader()) {
+      <app-global-ticket-widget></app-global-ticket-widget>
+    }
   `,
   styles: [
     `
+      :host {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        width: 100%;
+      }
+
       .global-loading-indicator {
         position: fixed;
         bottom: 1rem;
@@ -75,33 +89,38 @@ import { GlobalTicketWidgetComponent } from './shared/components/global-ticket-w
       }
 
       .main-content {
+        flex: 1 1 auto;
         min-height: calc(100vh - 64px - 300px);
       }
+
       .main-content.full-page {
         min-height: auto;
+      }
+
+      .main-content.fullscreen {
+        min-height: 100vh;
+        height: 100vh;
+        padding: 0;
+        margin: 0;
+        overflow: hidden;
       }
     `,
   ],
 })
 export class AppComponent implements OnInit, OnDestroy {
-  /** ⚠️ FIX: باید signal باشد تا computed آن را track کند */
-  readonly isFullPage = signal(false);
+  /** مخفی کردن نوار هدر (نوبار + بنر + اعلان‌ها + ویجت تیکت) */
+  readonly hideHeader = signal(false);
+
+  /** مخفی کردن فوتر سایت */
+  readonly hideFooter = signal(false);
+
   private router = inject(Router);
   private campaignService = inject(CampaignService);
   private authService = inject(AuthService);
   private platformId = inject(PLATFORM_ID);
   private campaignPollInterval?: any;
 
-  /**
-   * Determine if campaign banner should be shown.
-   *
-   * ⚠️ تغییر: بنر کمپین اکنون روی **همهٔ صفحات** بالای نوار بالای سایت
-   * نمایش داده می‌شود (نه فقط صفحهٔ خانه).
-   * حذف دستی (دکمهٔ ×) در همهٔ صفحات کار می‌کند و تا پایان کمپین بسته می‌ماند.
-   */
   shouldShowBanner = computed(() => {
-    // فقط کمپینِ فعال و «حذف‌نشده» نمایش داده می‌شود.
-    // منطق «کاربر این کمپین را حذف کرده» داخل سرویس مدیریت می‌شود.
     return this.campaignService.hasActiveCampaign();
   });
 
@@ -109,15 +128,11 @@ export class AppComponent implements OnInit, OnDestroy {
     private tenantService: TenantService,
     private socketService: SocketService,
   ) {
+    // بررسی تغییرات مسیر برای تعیین وضعیت هدر/فوتر
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
-        // ✅ FIX #7: پوشش کاتالوگ و صفحه جزئیات با یک startsWith
-        const url = event.urlAfterRedirects.split('?')[0].split('#')[0];
-        this.isFullPage.set(url.startsWith('/learning-paths'));
-
-        // ⚠️ FIX: کمپین جدید ممکن است در حین کار با سایت ساخته شود
-        // → در هر تغییر مسیر، وضعیت کمپین دوباره بررسی شود
+        this.updateLayoutVisibility(event.urlAfterRedirects);
         this.refreshCampaign();
       });
 
@@ -132,18 +147,11 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // ⚠️ FIX: کمپین باید اینجا بارگذاری شود، نه فقط داخل کامپوننت بنر.
-    // قبلاً بنر خودش را render نمی‌کرد (چون activeCampaign خالی بود)
-    // → پس هرگز loadActiveCampaign() صدا زده نمی‌شد → بنر برای همیشه مخفی می‌ماند.
+    // بررسی وضعیت در لود اولیه صفحه
+    this.updateLayoutVisibility(this.router.url);
     this.refreshCampaign();
 
-    // ⚠️ SSR-SAFE: در Node نباید setInterval ساخته شود.
-    // هر macroTask باز (setInterval/setTimeout) باعث می‌شود Zone هرگز stable نشود
-    // و چون Angular SSR منتظر پایداری اپ می‌ماند، رندر سمت سرور برای همیشه
-    // hang می‌کند → خطای "[vite] Internal server error: Request for / was aborted".
     if (!isPlatformBrowser(this.platformId)) return;
-
-    // بررسی دوره‌ای تا کمپین تازه‌ساخته‌شده سریع‌تر نمایش داده شود
     this.campaignPollInterval = setInterval(() => this.refreshCampaign(), 60_000);
   }
 
@@ -151,9 +159,34 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.campaignPollInterval) clearInterval(this.campaignPollInterval);
   }
 
-  /** بارگذاری/به‌روزرسانی وضعیت کمپین فعال */
+  /**
+   * بررسی و اعمال مخفی‌سازی هدر و فوتر بر اساس مسیر جاری
+   */
+  private updateLayoutVisibility(rawUrl: string): void {
+    const url = rawUrl.split('?')[0].split('#')[0];
+
+    // ۱. صفحات کاملاً تمام‌صفحه (بدون نوبار، بدون فوتر، بدون ویجت‌های مزاحم):
+    const fullscreenPrefixes = [
+      '/auth',                  // تمام صفحات لاگین، رجیستر، فراموشی رمز و...
+      '/register',              // اگر روت بدون پیشوند auth باشد
+      '/login',                 // اگر روت بدون پیشوند auth باشد
+      '/instructor-application',// فرم ثبت‌نام مدرس
+          '/learn/',                // پلیر کلاس ودرس (با 슬래ش برای جلوگیری از اشتباه با /learning-paths)
+          '/learn/:',               // پلیر کلاس ودرس (شامل پارامتر با دو نقطه)
+    ];
+
+    const isImmersiveFullscreen = fullscreenPrefixes.some((prefix) => url.startsWith(prefix));
+
+    // ۲. صفحاتی که فقط فوترشان مخفی است (نوبار دارند):
+    const noFooterPrefixes = ['/learning-paths', '/dashboard'];
+    const isNoFooterOnly = noFooterPrefixes.some((prefix) => url.startsWith(prefix));
+
+    this.hideHeader.set(isImmersiveFullscreen);
+    this.hideFooter.set(isImmersiveFullscreen || isNoFooterOnly);
+  }
+
   private refreshCampaign(): void {
-    if (typeof window === 'undefined') return; // SSR
+    if (typeof window === 'undefined') return;
     this.campaignService.refresh().subscribe();
   }
 

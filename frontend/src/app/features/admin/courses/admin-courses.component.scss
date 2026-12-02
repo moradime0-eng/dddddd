@@ -1,6 +1,8 @@
 // ================================================================
 // COLOR TOKENS
 // ================================================================
+@use "sass:color";
+
 $blue: #3b82f6;
 $green: #22c55e;
 $amber: #f59e0b;
@@ -283,7 +285,7 @@ $border-hover: var(--border-hover, #cbd5e1);
     transition: all $transition-fast;
 
     &:hover {
-      background: darken($red, 10%);
+          background: color.adjust($red, $lightness: -10%);
     }
 
     .mini-spinner {

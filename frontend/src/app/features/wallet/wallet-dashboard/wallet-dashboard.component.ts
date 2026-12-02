@@ -53,9 +53,10 @@ export class WalletDashboardComponent implements OnInit {
   cardNumber = '';
   accountHolder = '';
 
-  /** فقط مدرس‌ها اجازه‌ی درخواست برداشت دارند (محدودیت پروژه) */
+  /** فقط مدرس‌های تأییدشده اجازه‌ی درخواست برداشت دارند (محدودیت پروژه) */
   get isInstructor(): boolean {
-    return this.authService.isInstructor();
+      const user = this.authService.currentUser();
+      return user?.role === 'instructor';
   }
 
   get totalPages(): number {

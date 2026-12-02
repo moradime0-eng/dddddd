@@ -195,9 +195,19 @@ export class NavbarComponent {
 
   getUserRoleLabel(): string {
     if (this.authService.isAdmin()) return 'مدیر سیستم';
-    if (this.authService.isInstructor()) return 'مدرس آکادمی';
+      const user = this.authService.currentUser();
+      if (user?.role === 'instructor') return 'مدرس آکادمی';
+      if (user?.requestedRole === 'instructor' && user?.role === 'student') {
+        return 'مدرس در انتظار تأیید';
+      }
     return 'دانشجو';
   }
+
+    /** Check if user is an actual instructor (approved) */
+    isActualInstructor(): boolean {
+      const user = this.authService.currentUser();
+      return user?.role === 'instructor';
+    }
 
   getUserInitials(): string {
     const name = this.authService.userName() || 'کاربر';

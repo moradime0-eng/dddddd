@@ -131,6 +131,13 @@ export class AdminDashboardComponent implements OnInit {
         badge: s.pendingCourses > 0 ? s.pendingCourses : undefined,
       },
       {
+        label: 'درخواست‌های مدرس',
+        description: 'مشاهده، بررسی و تأیید درخواست‌های کاربران برای تبدیل شدن به مدرس',
+        icon: 'school',
+        route: '/admin/instructor-applications',
+        color: 'blue',
+      },
+      {
         label: 'مسیرهای یادگیری',
         description: 'ساخت و مدیریت مسیرهای یادگیری',
         icon: 'route',

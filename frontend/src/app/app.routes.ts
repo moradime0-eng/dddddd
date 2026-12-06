@@ -114,6 +114,20 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'payment/pending',
+    loadComponent: () =>
+      import('./features/payment/payment-pending/payment-pending.component').then(
+        (m) => m.PaymentPendingComponent,
+      ),
+  },
+  {
+    path: 'payment/callback',
+    loadComponent: () =>
+      import('./features/payment/payment-return/payment-return.component').then(
+        (m) => m.PaymentReturnComponent,
+      ),
+  },
+  {
     path: 'transactions',
     canActivate: [authGuard],
     loadComponent: () =>

@@ -1,0 +1,15 @@
+<main class="pending-page" dir="rtl">
+  <section class="pending-card" aria-live="polite">
+    <div class="pending-icon" aria-hidden="true">⏳</div>
+    <h1>پرداخت در حال بررسی است</h1>
+    <p>{{ message }}</p>
+    <p class="hint">نتیجه فقط پس از تأیید سرور نمایش داده می‌شود؛ وضعیت آدرس مرورگر به‌تنهایی معتبر نیست.</p>
+    @if (refreshing) {
+      <span class="refreshing">در حال تازه‌سازی امن وضعیت…</span>
+    }
+    <div class="actions">
+      <button type="button" (click)="retryNow()">تازه‌سازی وضعیت</button>
+      <a routerLink="/dashboard/my-courses">بازگشت به دوره‌های من</a>
+    </div>
+  </section>
+</main>

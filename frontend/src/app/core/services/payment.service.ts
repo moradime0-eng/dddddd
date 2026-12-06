@@ -18,6 +18,7 @@ export interface CreatePaymentResponse {
     orderNumber: string;
     finalAmount: number;
     gatewayUrl: string;
+    paymentUrl?: string;
   };
 }
 
@@ -28,7 +29,19 @@ export interface VerifyPaymentResponse {
     paymentId: string;
     orderNumber: string;
     status: string;
-    amount: number;
+    amount?: number;
+    referenceId?: string;
+  };
+}
+
+export interface PaymentStatusResponse {
+  success: boolean;
+  message?: string;
+  data: {
+    paymentId: string;
+    localStatus: string;
+    gatewayStatus?: string | null;
+    amount?: number;
     referenceId?: string;
   };
 }
@@ -81,6 +94,7 @@ export interface WalletTopupResponse {
   orderNumber: string;
   finalAmount: number;
   gatewayUrl: string;
+  paymentUrl?: string;
 }
 
 export interface WithdrawalBankInfo {
@@ -110,7 +124,14 @@ export class PaymentService {
   }
 
   getPaymentDetails(id: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/payments/${id}`);
+    return this.http.get(`${this.apiUrl}/payments/${encodeURIComponent(id)}`);
+  }
+
+  /** Read-only backend status refresh; this endpoint never fulfills a payment. */
+  getPaymentStatus(id: string): Observable<PaymentStatusResponse> {
+    return this.http.get<PaymentStatusResponse>(
+      `${this.apiUrl}/payments/${encodeURIComponent(id)}/status`,
+    );
   }
 
   validateCoupon(code: string): Observable<any> {

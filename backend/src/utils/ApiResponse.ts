@@ -15,9 +15,15 @@ export class ApiResponse {
   }
 
   static error(res: Response, message = 'Error', statusCode = 500, errors?: unknown) {
+    const errorCode =
+      errors && typeof errors === 'object' && 'errorCode' in errors
+        ? (errors as { errorCode?: unknown }).errorCode
+        : undefined;
     return res.status(statusCode).json({
       success: false,
+      statusCode,
       message,
+      ...(errorCode ? { errorCode } : {}),
       ...(errors !== undefined && { errors }),
     });
   }

@@ -22,6 +22,12 @@ import { walletService, InsufficientBalanceError } from '../services/wallet.serv
 import { nikpalService, NikpalError } from '../services/nikpal.service';
 import { nikpalConfig } from '../config/nikpal';
 import { generateOrderNumber, paymentLog } from './paymentController';
+import {
+  buildPaymentIdempotencyKey,
+  buildPaymentRequestFingerprint,
+  isDuplicateKeyError,
+} from '../utils/paymentIdempotency';
+import { tomanToRial } from '../utils/currency';
 
 // ==================== Constants ====================
 /** حداقل مبلغ شارژ: ۱۰,۰۰۰ تومان */
@@ -91,52 +97,87 @@ export const topupWallet = asyncHandler(async (req: Request, res: Response) => {
     throw ApiError.badRequest('حداقل مبلغ شارژ ۱۰,۰۰۰ تومان است');
   }
 
-  // شارژِ در انتظارِ اخیر → همان را برگردان (جلوگیری از چند پرداخت همزمان)
-  const windowStart = new Date(Date.now() - TOPUP_WINDOW_MINUTES * 60 * 1000);
-  const existingPending = await Payment.findOne({
-    user: userId,
-    status: PaymentStatus.PENDING,
-    paymentMethod: 'wallet-topup',
-    createdAt: { $gte: windowStart },
+  const topupBusinessPayload = {
+    kind: 'wallet-topup',
+    amountToman: amount,
+  };
+  const requestFingerprint = buildPaymentRequestFingerprint(
+    userId.toString(),
+    topupBusinessPayload,
+  );
+  const idempotencyKey = buildPaymentIdempotencyKey(req, userId.toString(), {
+    ...topupBusinessPayload,
+    // A deterministic fallback coalesces browser retries for 15 minutes but
+    // still lets the user make another same-amount top-up later. An explicit
+    // Idempotency-Key does not include this window and remains stable.
+    requestWindow: Math.floor(Date.now() / (TOPUP_WINDOW_MINUTES * 60 * 1000)),
   });
 
-  if (existingPending?.gatewayAuthority) {
-    paymentLog('TOPUP_CONCURRENT_RETURNED', {
-      userId,
-      paymentId: existingPending._id,
-      amount: existingPending.finalAmount,
-    });
+  const existingPending = await Payment.findOne({ user: userId, idempotencyKey });
+  if (
+    existingPending?.metadata?.requestFingerprint &&
+    existingPending.metadata.requestFingerprint !== requestFingerprint
+  ) {
+    throw ApiError.conflict('این Idempotency-Key قبلاً برای مبلغ دیگری استفاده شده است');
+  }
+  if (existingPending?.gatewayPaymentUrl) {
     return ApiResponse.success(
       res,
       {
         paymentId: existingPending._id,
         orderNumber: existingPending.orderNumber,
         finalAmount: existingPending.finalAmount,
-        gatewayUrl: nikpalService.getPaymentUrl(existingPending.gatewayAuthority),
+        gatewayUrl: existingPending.gatewayPaymentUrl,
+        paymentUrl: existingPending.gatewayPaymentUrl,
       },
       'شما قبلاً درخواست شارژ داشته‌اید',
     );
   }
   if (existingPending) {
-    existingPending.status = PaymentStatus.EXPIRED;
-    existingPending.failureReason = 'درخواست شارژ جدید ایجاد شد';
-    await existingPending.save();
+    throw ApiError.conflict('درخواست شارژ همزمان دیگری در حال ایجاد است');
   }
 
-  const payment = await Payment.create({
-    user: userId,
-    orderNumber: generateOrderNumber(),
-    // آیتم‌ها خالی — شارژ دوره نیست؛ سهم مدرس/کوپن/سبد در کار نیست
-    items: [],
-    totalAmount: amount,
-    discountAmount: 0,
-    finalAmount: amount,
-    paymentMethod: 'wallet-topup',
-    status: PaymentStatus.PENDING,
-    metadata: { email: req.user.email },
-    ipAddress: req.ip,
-    userAgent: req.headers['user-agent'],
-  });
+  let payment: any;
+  try {
+    payment = await Payment.create({
+      user: userId,
+      orderNumber: generateOrderNumber(),
+      // آیتم‌ها خالی — شارژ دوره نیست؛ سهم مدرس/کوپن/سبد در کار نیست
+      items: [],
+      totalAmount: amount,
+      discountAmount: 0,
+      finalAmount: amount,
+      paymentMethod: 'wallet-topup',
+      status: PaymentStatus.PENDING,
+      gatewayStatus: 'PENDING',
+      gatewayAmount: tomanToRial(amount),
+      idempotencyKey,
+      metadata: { email: req.user.email, orderId: undefined, requestFingerprint },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      const existing = await Payment.findOne({ idempotencyKey });
+      if (
+        existing?.metadata?.requestFingerprint &&
+        existing.metadata.requestFingerprint !== requestFingerprint
+      ) {
+        throw ApiError.conflict('این Idempotency-Key قبلاً برای مبلغ دیگری استفاده شده است');
+      }
+      if (existing?.gatewayPaymentUrl) {
+        return ApiResponse.success(res, {
+          paymentId: existing._id,
+          orderNumber: existing.orderNumber,
+          finalAmount: existing.finalAmount,
+          gatewayUrl: existing.gatewayPaymentUrl,
+          paymentUrl: existing.gatewayPaymentUrl,
+        }, 'شما قبلاً درخواست شارژ داشته‌اید');
+      }
+      throw ApiError.conflict('درخواست شارژ همزمان دیگری در حال ایجاد است');
+    }
+    throw error;
+  }
 
   try {
     // 💱 قرارداد واحد پول: مبلغ شارژ به تومان به adapter؛ تبدیل ریال فقط داخل adapter
@@ -147,6 +188,16 @@ export const topupWallet = asyncHandler(async (req: Request, res: Response) => {
     });
 
     payment.gatewayAuthority = nikpalResult.paymentId;
+    payment.gatewayPaymentId = nikpalResult.paymentId;
+    payment.gatewayOrderId =
+      typeof nikpalResult.orderId === 'string' ? nikpalResult.orderId : payment.orderNumber;
+    payment.gatewayAmount =
+      typeof nikpalResult.submittedAmount === 'number'
+        ? nikpalResult.submittedAmount
+        : tomanToRial(payment.finalAmount);
+    payment.gatewayPaymentUrl = nikpalResult.paymentUrl;
+    payment.gatewayStatus = 'PENDING';
+    payment.gatewayCreatedAt = new Date();
     await payment.save();
 
     paymentLog('TOPUP_REQUEST_SUCCESS', {
@@ -163,12 +214,21 @@ export const topupWallet = asyncHandler(async (req: Request, res: Response) => {
         orderNumber: payment.orderNumber,
         finalAmount: payment.finalAmount,
         gatewayUrl: nikpalResult.paymentUrl,
+        paymentUrl: nikpalResult.paymentUrl,
       },
       'درخواست شارژ ایجاد شد',
       201,
     );
   } catch (error) {
-    payment.status = PaymentStatus.FAILED;
+    const temporary =
+      !(error instanceof NikpalError) ||
+      error.retryable ||
+      error.statusCode === 401 ||
+      error.statusCode === 403 ||
+      error.errorCode === 'TIMEOUT' ||
+      error.errorCode === 'NETWORK_ERROR';
+    payment.status = temporary ? PaymentStatus.PENDING : PaymentStatus.FAILED;
+    payment.gatewayStatus = temporary ? 'PENDING' : 'FAILED';
     payment.failureReason =
       error instanceof NikpalError
         ? `${error.message}${error.errorCode ? ` (کد: ${error.errorCode})` : ''}`
@@ -180,15 +240,16 @@ export const topupWallet = asyncHandler(async (req: Request, res: Response) => {
       amount,
       paymentId: payment._id,
       error: error instanceof Error ? error.message : String(error),
+      temporary,
     });
 
     if (error instanceof NikpalError) {
       // 401/403 درگاه نباید به فرانت ۴۰۱ برگردد (interceptor آن را لاگاوت تفسیر می‌کند)
       const clientStatus =
         error.statusCode === 401 || error.statusCode === 403 ? 502 : error.statusCode;
-      return ApiResponse.error(res, error.message, clientStatus);
+      return ApiResponse.error(res, error.message, clientStatus, { errorCode: error.errorCode });
     }
-    return ApiResponse.error(res, 'خطا در اتصال به درگاه پرداخت', 500);
+    return ApiResponse.error(res, 'خطا در اتصال به درگاه پرداخت', 502);
   }
 });
 

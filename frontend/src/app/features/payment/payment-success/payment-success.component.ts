@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { PaymentService } from '../../../core/services/payment.service';
 
@@ -23,6 +23,7 @@ type ViewState = 'loading' | 'success' | 'error' | 'no-data';
 })
 export class PaymentSuccessComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private paymentService = inject(PaymentService);
   private destroy$ = new Subject<void>();
 
@@ -43,13 +44,28 @@ export class PaymentSuccessComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res: any) => {
-          this.paymentDetails = res.data ?? res;
+          const details = res.data ?? res;
+          if (details?.status !== 'success') {
+            this.routeToActualResult(paymentId, details?.status);
+            return;
+          }
+          this.paymentDetails = details;
           this.viewState = 'success';
         },
         error: () => {
           this.viewState = 'error';
         },
       });
+  }
+
+  private routeToActualResult(paymentId: string, status?: string): void {
+    if (status === 'pending') {
+      this.router.navigate(['/payment/pending'], { queryParams: { paymentId } });
+      return;
+    }
+    this.router.navigate(['/payment/failure'], {
+      queryParams: { paymentId, error: status === 'canceled' ? 'CANCELED' : 'NOT_SUCCESS' },
+    });
   }
 
   ngOnDestroy(): void {
@@ -76,7 +92,12 @@ export class PaymentSuccessComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res: any) => {
-          this.paymentDetails = res.data ?? res;
+          const details = res.data ?? res;
+          if (details?.status !== 'success') {
+            this.routeToActualResult(paymentId, details?.status);
+            return;
+          }
+          this.paymentDetails = details;
           this.viewState = 'success';
         },
         error: () => {

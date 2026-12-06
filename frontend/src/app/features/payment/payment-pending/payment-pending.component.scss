@@ -1,0 +1,35 @@
+.pending-page {
+  min-height: 60vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+}
+
+.pending-card {
+  width: min(100%, 34rem);
+  padding: 2.5rem 2rem;
+  text-align: center;
+  border: 1px solid rgba(120, 90, 50, 0.16);
+  border-radius: 1.5rem;
+  background: var(--surface, #fff);
+  box-shadow: 0 1rem 3rem rgba(40, 30, 20, 0.08);
+}
+
+.pending-icon {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: #fff3d6;
+  font-size: 2.25rem;
+}
+
+h1 { margin: 0 0 .75rem; }
+p { color: #5d554d; line-height: 1.9; }
+.hint { font-size: .9rem; }
+.refreshing { display: block; margin: 1rem 0; color: #8d6b27; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.5rem; }
+.actions button, .actions a { border: 0; border-radius: .7rem; padding: .75rem 1rem; text-decoration: none; cursor: pointer; background: #6d4aff; color: #fff; }
+.actions a { background: transparent; color: #6d4aff; border: 1px solid currentColor; }

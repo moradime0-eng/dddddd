@@ -24,7 +24,6 @@ const VALID_DESCRIPTION =
 // ⚠️ شناسه‌ها باید ثابت باشند: کنترلرها مالکیت (`req.user._id` در برابر `course.instructor`)
 // را بررسی می‌کنند و ساخت ObjectId جدید برای هر درخواست → همیشه 403 می‌داد.
 jest.mock('../middlewares/auth', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const mongoose = require('mongoose');
   const mockInstructorId = new mongoose.Types.ObjectId();
   const mockTenantId = new mongoose.Types.ObjectId();

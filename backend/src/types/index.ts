@@ -30,6 +30,7 @@ export enum PaymentStatus {
   PENDING = 'pending',
   SUCCESS = 'success',
   FAILED = 'failed',
+  CANCELED = 'canceled',
   REFUNDED = 'refunded',
   REVERSED = 'reversed',
   EXPIRED = 'expired',

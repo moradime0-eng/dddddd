@@ -2,6 +2,7 @@ export enum PaymentStatus {
   PENDING = 'pending',
   SUCCESS = 'success',
   FAILED = 'failed',
+  CANCELED = 'canceled',
   REFUNDED = 'refunded',
   REVERSED = 'reversed',
   EXPIRED = 'expired',
@@ -15,7 +16,7 @@ export interface Payment {
   totalAmount: number;
   discountAmount: number;
   finalAmount: number;
-  paymentMethod: 'nikpal' | 'zarinpal' | 'wallet' | 'free';
+  paymentMethod: 'nikpal' | 'zarinpal' | 'wallet' | 'free' | 'wallet-topup';
   status: PaymentStatus;
   paidAt?: string;
   createdAt: string;

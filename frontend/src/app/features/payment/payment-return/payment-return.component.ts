@@ -1,16 +1,9 @@
-import {
-  Component,
-  OnInit,
-  OnDestroy,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
-import { Subject, takeUntil, switchMap, of, catchError, timer } from 'rxjs';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { Subject, takeUntil, timer } from 'rxjs';
 import { PaymentService } from '../../../core/services/payment.service';
 
-// ── Types ─────────────────────────────────────
 export type ReturnPhase = 'working' | 'success' | 'error' | 'nothing';
 
 export interface VerificationStep {
@@ -18,14 +11,6 @@ export interface VerificationStep {
   state: 'pending' | 'active' | 'done';
 }
 
-interface PaymentRecord {
-  _id: string;
-  status: string;
-  gatewayAuthority?: string;
-  createdAt?: string;
-}
-
-// ── Component ─────────────────────────────────
 @Component({
   selector: 'app-payment-return',
   standalone: true,
@@ -36,8 +21,10 @@ interface PaymentRecord {
 })
 export class PaymentReturnComponent implements OnInit, OnDestroy {
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private paymentService = inject(PaymentService);
   private destroy$ = new Subject<void>();
+  private paymentId = '';
 
   phase: ReturnPhase = 'working';
   message = '';
@@ -45,12 +32,12 @@ export class PaymentReturnComponent implements OnInit, OnDestroy {
 
   steps: VerificationStep[] = [
     { label: 'اتصال به درگاه پرداخت', state: 'active' },
-    { label: 'تأیید اطلاعات تراکنش', state: 'pending' },
+    { label: 'تأیید اطلاعات تراکنش در سرور', state: 'pending' },
     { label: 'انتقال به صفحه نتیجه', state: 'pending' },
   ];
 
-  // ── Lifecycle ─────────────────────────────
   ngOnInit(): void {
+    this.paymentId = this.route.snapshot.queryParamMap.get('paymentId') || '';
     this.verify();
   }
 
@@ -59,91 +46,49 @@ export class PaymentReturnComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  // ── Public ────────────────────────────────
   retry(): void {
     this.resetState();
     this.verify();
   }
 
-  // ── Core Logic ────────────────────────────
   private verify(): void {
-    this.advanceStep(0);
+    if (!this.paymentId) {
+      this.phase = 'nothing';
+      return;
+    }
 
+    this.advanceStep(1);
+    // The browser never decides success from query parameters.  The backend
+    // performs NikPal Verify and returns the mapped local result.
     this.paymentService
-      .getUserPayments(1, 10)
-      .pipe(
-        takeUntil(this.destroy$),
-        switchMap((res: any) => {
-          this.advanceStep(1);
-          const payments: PaymentRecord[] = Array.isArray(res?.data)
-            ? res.data
-            : [];
-
-          const pending = payments.find(
-            (
-              p,
-            ): p is PaymentRecord & { gatewayAuthority: string } =>
-              !!p?.gatewayAuthority && p.status === 'pending',
-          );
-
-          if (pending) {
-            return this.paymentService
-              .verifyPayment(pending.gatewayAuthority)
-              .pipe(
-                switchMap(() => {
-                  this.advanceStep(2);
-                  return of({ action: 'redirect' as const, id: pending._id });
-                }),
-                catchError((err: any) =>
-                  of({
-                    action: 'error' as const,
-                    msg:
-                      err?.error?.message ||
-                      'تأیید پرداخت با خطا مواجه شد؛ لطفاً دوباره تلاش کنید.',
-                  }),
-                ),
-              );
-          }
-
-          // No pending — check if a recent success already exists
-          const latest = payments[0];
-          const isRecent =
-            latest?.createdAt &&
-            Date.now() - new Date(latest.createdAt).getTime() <
-              24 * 60 * 60 * 1000;
-
-          if (latest?.status === 'success' && isRecent) {
-            this.advanceStep(2);
-            return of({ action: 'redirect' as const, id: latest._id });
-          }
-
-          return of({ action: 'nothing' as const });
-        }),
-      )
+      .verifyPayment(this.paymentId)
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (result) => {
-          switch (result.action) {
-            case 'redirect':
-              this.onSuccess(result.id);
-              break;
-            case 'error':
-              this.phase = 'error';
-              this.message = result.msg;
-              break;
-            case 'nothing':
-              this.phase = 'nothing';
-              break;
+        next: (response) => {
+          const status = response.data?.status?.toLowerCase();
+          if (status === 'success' || status === 'paid') {
+            this.advanceStep(2);
+            this.onSuccess(response.data.paymentId || this.paymentId);
+            return;
           }
+          if (status === 'pending') {
+            this.router.navigate(['/payment/pending'], {
+              queryParams: { paymentId: this.paymentId },
+            });
+            return;
+          }
+          this.phase = 'error';
+          this.message = 'پرداخت توسط درگاه تأیید نشد.';
         },
-        error: () => {
+        error: (err: any) => {
           this.phase = 'error';
           this.message =
-            'دریافت تاریخچه پرداخت‌ها ممکن نشد؛ لطفاً دوباره تلاش کنید.';
+            err?.error?.message ||
+            'تأیید پرداخت با خطا مواجه شد؛ لطفاً چند لحظه دیگر دوباره تلاش کنید.';
         },
       });
   }
 
-  // ── Helpers ───────────────────────────────
   private onSuccess(paymentId: string): void {
     this.phase = 'success';
     this.countdown = 3;
@@ -153,16 +98,14 @@ export class PaymentReturnComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         this.countdown--;
         if (this.countdown <= 0) {
-          this.router.navigate(['/payment/success'], {
-            queryParams: { paymentId },
-          });
+          this.router.navigate(['/payment/success'], { queryParams: { paymentId } });
         }
       });
   }
 
   private advanceStep(index: number): void {
-    this.steps = this.steps.map((s, i) => ({
-      ...s,
+    this.steps = this.steps.map((step, i) => ({
+      ...step,
       state: i < index ? 'done' : i === index ? 'active' : 'pending',
     }));
   }
@@ -171,8 +114,8 @@ export class PaymentReturnComponent implements OnInit, OnDestroy {
     this.phase = 'working';
     this.message = '';
     this.countdown = 3;
-    this.steps = this.steps.map((s, i) => ({
-      ...s,
+    this.steps = this.steps.map((step, i) => ({
+      ...step,
       state: i === 0 ? 'active' : 'pending',
     }));
   }

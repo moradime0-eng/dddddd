@@ -12,7 +12,7 @@
     "seed:production": "ts-node src/scripts/seed-production.ts",
     "migrate:course-fields": "ts-node src/migrations/2024_add_new_course_fields.ts",
     "backfill:video-duration": "ts-node src/scripts/backfillVideoDuration.ts",
-    "lint": "eslint src/**/*.ts",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint \"src/**/*.ts\"",
     "format": "prettier --write src/**/*.ts",
     "test": "jest"
   },
@@ -88,6 +88,7 @@
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.7",
     "@types/uuid": "^10.0.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^9.18.0",
     "jest": "^29.7.0",
     "mongodb-memory-server": "^10.4.3",

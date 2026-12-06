@@ -1,241 +1,222 @@
 /**
- * 🔁 Job تطبیق پرداخت‌ها (Payment Reconciliation)
+ * NikPal reconciliation worker.
  *
- * ⚠️ FIX CRITICAL (رفع H4 — انقضای کورِ پرداخت‌ها):
- * کرونِ قدیمیِ `expirePendingPayments` در cleanupJob هر ۱۰ دقیقه پرداخت‌های
- * PENDING قدیم‌تر از ۳۰ دقیقه را «بدون استعلام از درگاه» EXPIRE می‌کرد.
- * اگر callback تأخیر/گم شده بود و کاربر واقعاً پرداخت کرده بود، پرداخت
- * منقضی می‌شد و دانشجو با وجود پرداخت، به دوره دسترسی نمی‌گرفت.
- *
- * این job جایگزین آن می‌شود:
- *  ۱. هر ۵ دقیقه، حداکثر ۲۰ تراکنش در هر چرخه (ضد rate-limit درگاه)
- *  ۲. PENDING های درگاهی (۵ دقیقه تا ۲۴ ساعت) را با خودِ درگاه استعلام می‌گیرد:
- *     - PAID → `finalizeGatewayPayment` (نهایی‌سازی؛ کاربر فوراً دسترسی می‌گیرد)
- *     - پرداخت‌نشده + قدیمی‌تر از ۳۰ دقیقه → EXPIRE امن (با مدرک درگاه)
- *     - هنوز در انتظار → چرخه‌ی بعد
- *  ۳. P2: پرداخت‌های FAILEDِ قابل‌بازیابی (کمتر از ۵ تلاش ناموفقِ verify و
- *     آخرین تلاش/ایجاد در ۲۴ ساعت اخیر) را هم استعلام می‌گیرد؛ اگر درگاه
- *     بگوید پرداخت شده → نهایی‌سازی (پولِ قفل‌شدهِ پرامپت ۲ نجات پیدا می‌کند)
- *  ۴. خطای درگاه/شبکه → پرداخت رد می‌شود (skip) و چرخه‌ی بعد دوباره — job هرگز نمی‌شکند
- *
- * محدودیت ۲۴ ساعت: تراکنش‌های بسیار قدیمی برای همیشه بررسی نمی‌شوند.
+ * Status is read with GET for discovery only.  Fulfillment always requires a
+ * subsequent Verify call and the same atomic finalizer used by callbacks.
+ * Leases prevent multiple workers in one deployment from repeatedly asking
+ * the provider for the same payment at the same time.
  */
 
 import cron from 'node-cron';
+import { randomUUID } from 'crypto';
 import Payment from '../models/Payment';
 import { PaymentStatus } from '../types';
 import { nikpalService } from '../services/nikpal.service';
 import { finalizeGatewayPayment, GatewayAmountMismatchError } from '../controllers/paymentController';
+import { rialMatchesToman } from '../utils/currency';
 
-// ==================== Constants ====================
-/** فقط بعد از این سن + تأیید درگاه، PENDING منقضی می‌شود */
-const EXPIRE_AFTER_MINUTES = 30;
-/** پرداخت‌های جوان‌تر از این بررسی نمی‌شوند (هنوز در حال پرداخت کاربر) */
 const MIN_AGE_MINUTES = 5;
-/** سقف سن بررسی (جلوگیری از استعلام بی‌پایانِ تراکنش‌های قدیمی) */
 const MAX_AGE_HOURS = 24;
-/** حداکثر تراکنش در هر چرخه برای هر نوع (ضد rate-limit) */
+const EXPIRE_AFTER_MINUTES = 30;
 const BATCH_SIZE = 20;
-/** هماهنگ با MAX_VERIFY_ATTEMPTS در paymentController */
-const MAX_VERIFY_ATTEMPTS = 5;
+const LEASE_MINUTES = 5;
 
-// ==================== Helpers ====================
-
-function log(action: string, data: Record<string, any>): void {
+function log(action: string, data: Record<string, unknown>): void {
   const parts = Object.entries(data)
-    .map(([k, v]) => `${k}=${v}`)
+    .map(([key, value]) => `${key}=${String(value).slice(0, 300)}`)
     .join(' | ');
   console.log(`[Reconciliation] ${action} | ${parts} | ${new Date().toISOString()}`);
 }
 
-// ==================== Job ====================
+function normalizeStatus(status: unknown): 'PAID' | 'FAILED' | 'CANCELED' | 'PENDING' {
+  const value = typeof status === 'string' ? status.toUpperCase() : '';
+  if (value === 'PAID') return 'PAID';
+  if (value === 'FAILED') return 'FAILED';
+  if (value === 'CANCELED' || value === 'CANCELLED') return 'CANCELED';
+  return 'PENDING';
+}
+
+async function acquireLease(paymentId: unknown, now: Date) {
+  const leaseId = randomUUID();
+  return Payment.findOneAndUpdate(
+    {
+      _id: paymentId,
+      status: PaymentStatus.PENDING,
+      $or: [
+        { reconciliationLeaseUntil: { $exists: false } },
+        { reconciliationLeaseUntil: null },
+        { reconciliationLeaseUntil: { $lt: now } },
+      ],
+    },
+    {
+      $set: {
+        reconciliationLeaseId: leaseId,
+        reconciliationLeaseUntil: new Date(now.getTime() + LEASE_MINUTES * 60 * 1000),
+      },
+      $inc: { reconciliationAttemptCount: 1 },
+    },
+    { new: true },
+  );
+}
+
+async function releaseLease(paymentId: unknown, leaseId: string): Promise<void> {
+  await Payment.updateOne(
+    { _id: paymentId, reconciliationLeaseId: leaseId },
+    { $unset: { reconciliationLeaseId: 1, reconciliationLeaseUntil: 1 } },
+  );
+}
+
+async function markGatewayFinalStatus(payment: any, status: 'FAILED' | 'CANCELED', reason: string) {
+  await Payment.updateOne(
+    { _id: payment._id, status: PaymentStatus.PENDING },
+    {
+      $set: {
+        status: status === 'CANCELED' ? PaymentStatus.CANCELED : PaymentStatus.FAILED,
+        gatewayStatus: status,
+        failureReason: reason,
+      },
+      $unset: { reconciliationLeaseId: 1, reconciliationLeaseUntil: 1 },
+    },
+  );
+}
+
+async function reconcilePayment(payment: any): Promise<void> {
+  const leaseId = String(payment.reconciliationLeaseId);
+  try {
+    const providerPaymentId = String(payment.gatewayPaymentId || payment.gatewayAuthority || '');
+    if (!providerPaymentId) {
+      const ageMinutes = (Date.now() - new Date(payment.createdAt).getTime()) / 60_000;
+      if (ageMinutes > MAX_AGE_HOURS * 60) {
+        await Payment.updateOne(
+          { _id: payment._id, status: PaymentStatus.PENDING },
+          {
+            $set: {
+              status: PaymentStatus.EXPIRED,
+              gatewayStatus: 'UNKNOWN',
+              failureReason: 'نتیجه ایجاد پرداخت از درگاه دریافت نشد و مهلت بازیابی پایان یافت',
+            },
+            $unset: { reconciliationLeaseId: 1, reconciliationLeaseUntil: 1 },
+          },
+        );
+        log('EXPIRED_WITHOUT_PROVIDER_ID', { paymentId: payment._id });
+      } else {
+        log('CREATE_OUTCOME_UNKNOWN', { paymentId: payment._id });
+      }
+      return;
+    }
+
+    const storedStatus = await nikpalService.getPaymentStatus(providerPaymentId);
+    const expectedOrderId = String(payment.gatewayOrderId || payment.metadata?.orderId || payment.orderNumber);
+    if (storedStatus.paymentId !== providerPaymentId || storedStatus.orderId !== expectedOrderId) {
+      await markGatewayFinalStatus(payment, 'FAILED', 'شناسه پرداخت یا سفارش در استعلام درگاه مطابقت ندارد');
+      log('ASSOCIATION_MISMATCH', { paymentId: payment._id, orderNumber: payment.orderNumber });
+      return;
+    }
+    if (!rialMatchesToman(storedStatus.amount, payment.finalAmount)) {
+      await markGatewayFinalStatus(payment, 'FAILED', 'مبلغ استعلام درگاه با سفارش مطابقت ندارد');
+      log('AMOUNT_MISMATCH', { paymentId: payment._id, orderNumber: payment.orderNumber });
+      return;
+    }
+
+    const storedStatusNormalized = normalizeStatus(storedStatus.status);
+    if (storedStatusNormalized === 'PAID') {
+      // GET status is not proof. Verify is mandatory before finalization.
+      const verified = await nikpalService.verifyPayment(providerPaymentId);
+      if (
+        verified.paymentId !== providerPaymentId ||
+        verified.orderId !== expectedOrderId ||
+        !rialMatchesToman(verified.amount, payment.finalAmount)
+      ) {
+        await markGatewayFinalStatus(payment, 'FAILED', 'پاسخ Verify با تراکنش محلی مطابقت ندارد');
+        log('VERIFY_ASSOCIATION_OR_AMOUNT_MISMATCH', { paymentId: payment._id });
+        return;
+      }
+
+      const verifiedStatus = normalizeStatus(verified.status);
+      if (verifiedStatus === 'PAID') {
+        await finalizeGatewayPayment(payment, verified.referenceId, verified.amount);
+        log('FINALIZED', { paymentId: payment._id, orderNumber: payment.orderNumber });
+        return;
+      }
+      if (verifiedStatus === 'CANCELED' || verifiedStatus === 'FAILED') {
+        await markGatewayFinalStatus(payment, verifiedStatus, `Verify status: ${verified.status}`);
+      }
+      return;
+    }
+
+    const ageMinutes = (Date.now() - new Date(payment.createdAt).getTime()) / 60_000;
+    if (storedStatusNormalized === 'FAILED' || storedStatusNormalized === 'CANCELED') {
+      await markGatewayFinalStatus(
+        payment,
+        storedStatusNormalized,
+        `وضعیت درگاه: ${storedStatus.status}`,
+      );
+      log('NON_PAID_FINALIZED', { paymentId: payment._id, status: storedStatusNormalized });
+    } else if (ageMinutes > MAX_AGE_HOURS * 60) {
+      // Unknown/PENDING is never treated as successful.  Only after the
+      // recovery horizon do we close it locally as expired.
+      await Payment.updateOne(
+        { _id: payment._id, status: PaymentStatus.PENDING },
+        {
+          $set: {
+            status: PaymentStatus.EXPIRED,
+            gatewayStatus: 'PENDING',
+            failureReason: 'پرداخت در مهلت بازیابی از درگاه تأیید نشد',
+          },
+          $unset: { reconciliationLeaseId: 1, reconciliationLeaseUntil: 1 },
+        },
+      );
+      log('EXPIRED_AFTER_RECOVERY_WINDOW', { paymentId: payment._id });
+    } else if (ageMinutes > EXPIRE_AFTER_MINUTES) {
+      log('STILL_PENDING', { paymentId: payment._id, gatewayStatus: storedStatus.status });
+    }
+  } catch (error) {
+    if (error instanceof GatewayAmountMismatchError) {
+      log('AMOUNT_MISMATCH_DURING_FINALIZE', { paymentId: payment._id });
+      return;
+    }
+    log('CHECK_FAILED', {
+      paymentId: payment._id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  } finally {
+    await releaseLease(payment._id, leaseId);
+  }
+}
+
+export async function reconcilePendingPayments(): Promise<void> {
+  const now = new Date();
+  const minimumAge = new Date(now.getTime() - MIN_AGE_MINUTES * 60 * 1000);
+  const candidates = await Payment.find({
+    status: PaymentStatus.PENDING,
+    paymentMethod: { $in: ['nikpal', 'wallet-topup'] },
+    // Keep records older than the recovery horizon in the batch so they can
+    // be closed as EXPIRED rather than becoming invisible forever.
+    createdAt: { $lt: minimumAge },
+    $or: [
+      { reconciliationLeaseUntil: { $exists: false } },
+      { reconciliationLeaseUntil: null },
+      { reconciliationLeaseUntil: { $lt: now } },
+    ],
+  }).limit(BATCH_SIZE);
+
+  for (const candidate of candidates) {
+    const leased = await acquireLease(candidate._id, now);
+    if (leased) await reconcilePayment(leased);
+  }
+
+  if (candidates.length > 0) {
+    log('CYCLE_DONE', { candidates: candidates.length });
+  }
+}
 
 export function startReconciliationJob(): void {
-  // هر ۵ دقیقه — پردازش دسته‌ای
   cron.schedule('*/5 * * * *', async () => {
     try {
-      const now = Date.now();
-      const fiveMinAgo = new Date(now - MIN_AGE_MINUTES * 60 * 1000);
-      const twentyFourHoursAgo = new Date(now - MAX_AGE_HOURS * 60 * 60 * 1000);
-
-      // ─── ۱. پرداخت‌های PENDING درگاهی ───
-      const pendingPayments = await Payment.find({
-        status: PaymentStatus.PENDING,
-        paymentMethod: { $in: ['nikpal', 'zarinpal', 'wallet-topup'] },
-        gatewayAuthority: { $exists: true, $ne: null },
-        createdAt: { $lt: fiveMinAgo, $gt: twentyFourHoursAgo },
-      }).limit(BATCH_SIZE);
-
-      for (const payment of pendingPayments) {
-        try {
-          const gatewayStatus = await nikpalService.getPaymentStatus(
-            payment.gatewayAuthority!,
-          );
-
-          if (gatewayStatus.status === 'PAID') {
-            // ⚠️ طبق مستندات NikPal: Status فقط وضعیت ذخیره‌شده را می‌خواند؛
-            // نتیجهٔ نهایی فقط با Verify قطعی می‌شود. Verify روی تراکنش
-            // نهایی‌شده idempotent است (وضعیت ذخیره‌شده برمی‌گردد) → بی‌خطر.
-            const verifyResult = await nikpalService.verifyPayment(
-              payment.gatewayAuthority!,
-            );
-            if (verifyResult.status !== 'PAID') {
-              // درگاه صریحاً verify را رد کرده → ردِ قطعی
-              payment.status = PaymentStatus.FAILED;
-              payment.failureReason = `Verify status: ${verifyResult.status}`;
-              await payment.save();
-              log('VERIFY_NOT_PAID', {
-                paymentId: payment._id,
-                orderNumber: payment.orderNumber,
-                verifyStatus: verifyResult.status,
-              });
-              continue;
-            }
-            // ✅ Verify موفق — نهایی‌سازی (idempotent)
-            // (اگر تراکنش DB شکست بخورد، finalize خودش PENDING را حفظ می‌کند
-            //  و چرخه‌ی بعد دوباره تلاش می‌شود)
-            log('PAID_AT_GATEWAY_FINALIZING', {
-              paymentId: payment._id,
-              orderNumber: payment.orderNumber,
-              refId: verifyResult.referenceId || gatewayStatus.referenceId,
-            });
-            try {
-              await finalizeGatewayPayment(
-                payment,
-                verifyResult.referenceId || gatewayStatus.referenceId,
-                verifyResult.amount,
-              );
-            } catch (finalizeError) {
-              // ✅ FIX H5: اختلاف مبلغ → FAILED قطعی (finalize خودش ثبت کرده)
-              if (finalizeError instanceof GatewayAmountMismatchError) {
-                log('AMOUNT_MISMATCH', {
-                  paymentId: payment._id,
-                  orderNumber: payment.orderNumber,
-                  expectedToman: finalizeError.expectedToman,
-                  actualRial: finalizeError.actualRial,
-                });
-              }
-              // خطای موقت DB → PENDING می‌ماند؛ چرخه بعد دوباره تلاش می‌شود
-              continue;
-            }
-            log('FINALIZED', {
-              paymentId: payment._id,
-              orderNumber: payment.orderNumber,
-            });
-          } else if (
-            now - new Date(payment.createdAt).getTime() >
-            EXPIRE_AFTER_MINUTES * 60 * 1000
-          ) {
-            // درگاه گفته پرداخت نشده + قدیمی‌تر از ۳۰ دقیقه → EXPIRE امن
-            payment.status = PaymentStatus.EXPIRED;
-            payment.failureReason = `پرداخت در مهلت مقرر انجام نشد (استعلام درگاه: ${gatewayStatus.status})`;
-            await payment.save();
-            log('EXPIRED', {
-              paymentId: payment._id,
-              orderNumber: payment.orderNumber,
-              gatewayStatus: gatewayStatus.status,
-            });
-          }
-          // در غیر این صورت: هنوز در درگاه در انتظار است → چرخه‌ی بعد
-        } catch (error) {
-          // درگاه در دسترس نیست (خطای شبکه/سرور) → رد کن؛ چرخه‌ی بعد دوباره
-          log('PENDING_CHECK_FAILED', {
-            paymentId: payment._id,
-            orderNumber: payment.orderNumber,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-
-      // ─── ۲. Step 4: پرداخت‌های FAILEDِ قابل‌بازیابی (خطای موقتِ verify قبلی) ───
-      // کمتر از ۵ تلاش ناموفق + آخرین تلاش (یا ایجاد، برای رکوردهای قدیمیِ
-      // بدون lastVerifyAttemptAt) در ۲۴ ساعت اخیر. اگر درگاه بگوید PAID → نهایی‌سازی.
-      const failedPayments = await Payment.find({
-        status: PaymentStatus.FAILED,
-        paymentMethod: { $in: ['nikpal', 'zarinpal', 'wallet-topup'] },
-        gatewayAuthority: { $exists: true, $ne: null },
-        $and: [
-          // $lt به فیلدِ غایب match نمی‌کند؛ با $not اسناد قدیمیِ بدون فیلد هم پوشش داده می‌شوند
-          { verifyAttemptCount: { $not: { $gte: MAX_VERIFY_ATTEMPTS } } },
-          {
-            $or: [
-              { lastVerifyAttemptAt: { $gte: twentyFourHoursAgo } },
-              // رکوردهای قدیمیِ FAILED (پیش از فیکس پرامپت ۲) بدون lastVerifyAttemptAt
-              { lastVerifyAttemptAt: null, createdAt: { $gte: twentyFourHoursAgo } },
-            ],
-          },
-        ],
-      }).limit(BATCH_SIZE);
-
-      for (const payment of failedPayments) {
-        try {
-          const gatewayStatus = await nikpalService.getPaymentStatus(
-            payment.gatewayAuthority!,
-          );
-          if (gatewayStatus.status === 'PAID') {
-            // ⚠️ طبق مستندات NikPal: نتیجهٔ نهایی فقط با Verify است (نه Status)
-            const verifyResult = await nikpalService.verifyPayment(
-              payment.gatewayAuthority!,
-            );
-            if (verifyResult.status !== 'PAID') {
-              payment.status = PaymentStatus.FAILED;
-              payment.failureReason = `Verify status: ${verifyResult.status}`;
-              await payment.save();
-              log('FAILED_VERIFY_NOT_PAID', {
-                paymentId: payment._id,
-                orderNumber: payment.orderNumber,
-                verifyStatus: verifyResult.status,
-              });
-              continue;
-            }
-            log('FAILED_BUT_PAID_FINALIZING', {
-              paymentId: payment._id,
-              orderNumber: payment.orderNumber,
-              refId: verifyResult.referenceId || gatewayStatus.referenceId,
-            });
-            try {
-              await finalizeGatewayPayment(
-                payment,
-                verifyResult.referenceId || gatewayStatus.referenceId,
-                verifyResult.amount,
-              );
-            } catch (finalizeError) {
-              if (finalizeError instanceof GatewayAmountMismatchError) {
-                log('FAILED_AMOUNT_MISMATCH', {
-                  paymentId: payment._id,
-                  orderNumber: payment.orderNumber,
-                  expectedToman: finalizeError.expectedToman,
-                  actualRial: finalizeError.actualRial,
-                });
-              }
-              continue;
-            }
-            log('FAILED_RESURRECTED', {
-              paymentId: payment._id,
-              orderNumber: payment.orderNumber,
-            });
-          }
-          // درگاه گفته پرداخت نشده → FAILED بماند (دست نزن)
-        } catch (error) {
-          log('FAILED_CHECK_FAILED', {
-            paymentId: payment._id,
-            orderNumber: payment.orderNumber,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-
-      if (pendingPayments.length > 0 || failedPayments.length > 0) {
-        log('CYCLE_DONE', {
-          pendingChecked: pendingPayments.length,
-          failedChecked: failedPayments.length,
-        });
-      }
+      await reconcilePendingPayments();
     } catch (error) {
-      // شکست کل چرخه (مثلاً قطعی دیتابیس) نباید job را بکشد
       console.error('[Reconciliation] Job failed:', error);
     }
   });
-
   log('CRON_STARTED', { schedule: '*/5 * * * *', batchSize: BATCH_SIZE });
 }

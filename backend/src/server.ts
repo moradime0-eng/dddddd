@@ -11,6 +11,7 @@ import database from './config/database';
 import { initializeSocket } from './config/socket';
 import { startCleanupJobs } from './jobs/cleanupJob';
 import { startReconciliationJob } from './jobs/reconciliationJob';
+import { validateNikpalConfig } from './config/nikpal';
 
 // Required environment variables for production
 const REQUIRED_ENV_VARS = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'CLIENT_URL'];
@@ -23,9 +24,10 @@ const RECOMMENDED_ENV_VARS = [
   'SMTP_PASS',
   'NIKPAL_API_KEY',
   'NIKPAL_BASE_URL',
-  'NIKPAL_SANDBOX',
+  'NIKPAL_TIMEOUT_MS',
   'FRONTEND_PAYMENT_SUCCESS_URL',
   'FRONTEND_PAYMENT_FAILURE_URL',
+  'FRONTEND_PAYMENT_PENDING_URL',
   'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY',
   'CLOUDINARY_API_SECRET',
@@ -61,6 +63,15 @@ function validateEnvironment(): void {
     console.warn('\n⚠️  Missing recommended environment variables for production:');
     missingRecommended.forEach((v) => console.warn(`   - ${v}`));
     console.warn('Some features may not work correctly.\n');
+  }
+
+  // NikPal is a required production dependency. Development may run with
+  // payments disabled, but every URL and timeout is still validated.
+  try {
+    validateNikpalConfig({ requireApiKey: process.env.NODE_ENV === 'production' });
+  } catch (error) {
+    console.error(`\n❌ Invalid NikPal configuration: ${(error as Error).message}`);
+    process.exit(1);
   }
 
   // Validate JWT secrets are not default values in production

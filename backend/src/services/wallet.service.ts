@@ -28,6 +28,8 @@ export interface WalletOperationOptions {
   relatedPayment?: WalletId;
   relatedCourse?: WalletId;
   relatedWithdrawal?: WalletId;
+  /** Stable idempotency key for one financial operation. */
+  operationKey?: string;
   createdBy?: WalletId;
   session?: ClientSession;
   /**
@@ -103,6 +105,7 @@ class WalletService {
           relatedPayment: options.relatedPayment,
           relatedCourse: options.relatedCourse,
           relatedWithdrawal: options.relatedWithdrawal,
+          operationKey: options.operationKey,
           createdBy: options.createdBy,
         },
       ],
@@ -165,6 +168,7 @@ class WalletService {
           relatedPayment: options.relatedPayment,
           relatedCourse: options.relatedCourse,
           relatedWithdrawal: options.relatedWithdrawal,
+          operationKey: options.operationKey,
           createdBy: options.createdBy,
         },
       ],

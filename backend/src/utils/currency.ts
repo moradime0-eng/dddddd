@@ -9,9 +9,11 @@
  *   - پیام‌ها/برچسب‌های UI: «تومان»
  *
  * ## قرارداد درگاه‌ها (در مرز adapter تبدیل می‌شود)
- *   - NikPal: **ریال** (IRR) — اثبات‌شده از کد خودِ NikPal:
- *       settings.model.ts defaultCurrency='IRR'، sandbox.controller «ریال»،
- *       payment.service اعلان «ریال»، مستندات API بدون تبدیل واحد.
+ *   - NikPal: the adapter currently submits **ریال (IRR)** and validates the
+ *       same unit on Verify/Status. This is an explicit integration policy,
+ *       not a value inferred from a frontend amount. It remains a deployment
+ *       gate until the merchant's authoritative NikPal contract confirms the
+ *       denomination; do not enable live payments without that confirmation.
  *   - Zarinpal: ریال (طبق مستندات رسمی) — کد فعلی پروژه مرده است؛
  *       تبدیل در صورت فعال‌سازی باید در adapter خودِ آن انجام شود.
  *

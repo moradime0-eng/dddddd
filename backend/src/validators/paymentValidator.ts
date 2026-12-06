@@ -12,7 +12,7 @@ export const createPaymentValidator = [
   body('paymentMethod')
     .notEmpty()
     .withMessage('روش پرداخت الزامی است')
-    .isIn(['nikpal', 'zarinpal', 'wallet', 'free'])
+    .isIn(['nikpal', 'wallet', 'free'])
     .withMessage('روش پرداخت معتبر نیست'),
 ];
 

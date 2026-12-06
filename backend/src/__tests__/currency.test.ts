@@ -17,18 +17,21 @@ import {
 
 // کانفیگ درگاه برای تست adapter واقعی (بدون env واقعی)
 jest.mock('../config/nikpal', () => {
+  const actual = jest.requireActual('../config/nikpal');
   const config = {
     apiKey: 'test-api-key',
     baseUrl: 'http://localhost:3000',
-    callbackUrl: 'http://localhost:5000/api/v1/payments/callback',
+    callbackUrl: 'http://localhost:5000/api/v1/payment/callback',
     frontendSuccessUrl: 'http://localhost:4200/payment/success',
     frontendFailureUrl: 'http://localhost:4200/payment/failure',
+    frontendPendingUrl: 'http://localhost:4200/payment/pending',
     isPaymentEnabled: true,
-    isSandbox: true,
+    isProduction: false,
+    timeoutMs: 15000,
     timeout: 15000,
     maxRetries: 2,
   };
-  return { nikpalConfig: config, default: config };
+  return { ...actual, nikpalConfig: config, default: config };
 });
 
 import { nikpalService } from '../services/nikpal.service';
@@ -110,12 +113,17 @@ describe('NikPal adapter — تبدیل واحد فقط یک بار در مرز 
     const captured: { body?: any } = {};
     global.fetch = jest.fn(async (_url: any, init?: any) => {
       captured.body = init?.body ? JSON.parse(init.body) : undefined;
+      const requestBody = captured.body;
       return {
         ok: true,
         status: 200,
         json: async () => ({
           success: true,
-          data: { paymentId: 'P1', orderId: 'ORD-1', paymentUrl: 'http://x/pay/P1' },
+          data: {
+            paymentId: 'P1',
+            orderId: requestBody.orderId,
+            paymentUrl: 'http://x/pay/P1',
+          },
         }),
       } as any;
     }) as any;
@@ -128,7 +136,7 @@ describe('NikPal adapter — تبدیل واحد فقط یک بار در مرز 
     await nikpalService.createPayment({
       amountToman: 10000,
       orderId: 'ORD-1',
-      callbackUrl: 'http://localhost:5000/api/v1/payments/callback',
+      callbackUrl: 'http://localhost:5000/api/v1/payment/callback',
     });
 
     // ۱۰,۰۰۰ تومان ← ۱۰۰,۰۰۰ ریال (نه ۱۰,۰۰۰ و نه ۱,۰۰۰,۰۰۰ = بدون تبدیل دوباره)
@@ -141,7 +149,7 @@ describe('NikPal adapter — تبدیل واحد فقط یک بار در مرز 
     await nikpalService.createPayment({
       amountToman: 1000000,
       orderId: 'ORD-2',
-      callbackUrl: 'http://localhost:5000/api/v1/payments/callback',
+      callbackUrl: 'http://localhost:5000/api/v1/payment/callback',
     });
 
     expect(captured.body.amount).toBe(10000000);
@@ -154,8 +162,8 @@ describe('NikPal adapter — تبدیل واحد فقط یک بار در مرز 
       nikpalService.createPayment({
         amountToman: 999.9,
         orderId: 'ORD-3',
-        callbackUrl: 'http://localhost:5000/api/v1/payments/callback',
+        callbackUrl: 'http://localhost:5000/api/v1/payment/callback',
       }),
-    ).rejects.toThrow(RangeError);
+    ).rejects.toMatchObject({ errorCode: 'INVALID_AMOUNT' });
   });
 });

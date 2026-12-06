@@ -31,10 +31,13 @@ jest.mock('../config/nikpal', () => {
   const config = {
     apiKey: 'test-api-key',
     baseUrl: 'http://localhost:3000',
-    callbackUrl: 'http://localhost:5000/api/v1/payments/callback',
+    callbackUrl: 'http://localhost:5000/api/v1/payment/callback',
     frontendSuccessUrl: 'http://localhost:4200/payment/success',
     frontendFailureUrl: 'http://localhost:4200/payment/failure',
+    frontendPendingUrl: 'http://localhost:4200/payment/pending',
     isPaymentEnabled: true,
+    isProduction: false,
+    timeoutMs: 15000,
     timeout: 15000,
     maxRetries: 2,
   };
@@ -456,7 +459,7 @@ describe('Payment System', () => {
       const course = await createCourse(instructor._id, { price: 20000 });
       currentUser = { _id: student._id, email: student.email, role: 'student' };
 
-      await Payment.create({
+      const pendingPayment = await Payment.create({
         user: student._id,
         orderNumber: uniqueOrder(),
         items: [
@@ -483,7 +486,10 @@ describe('Payment System', () => {
         referenceId: 'REF-1',
       });
 
-      const res = await request(app).post('/payments/verify').send({ paymentId: 'AUTH-OK' });
+      // The callback/pending UI uses the local payment ID when it retries Verify.
+      const res = await request(app)
+        .post('/payments/verify')
+        .send({ paymentId: pendingPayment._id.toString() });
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('PAID');

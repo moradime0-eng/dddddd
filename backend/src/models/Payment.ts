@@ -29,9 +29,17 @@ export interface IPayment extends Document {
 
   status: PaymentStatus;
   transactionId?: string;
-  /** شناسه پرداخت نکپال (NikPal paymentId) — برای رکوردهای قدیمی zarinpal authority */
+  /** شناسه پرداخت نکپال (NikPal paymentId) — gatewayAuthority is a legacy alias. */
   gatewayAuthority?: string;
+  gatewayPaymentId?: string;
+  gatewayOrderId?: string;
+  /** Amount submitted to NikPal, in Rial. Internal amounts remain Toman. */
+  gatewayAmount?: number;
+  gatewayPaymentUrl?: string;
+  gatewayStatus?: string;
+  gatewayCreatedAt?: Date;
   gatewayRefId?: string;
+  /** Only a provider response subset may be stored; never store credentials. */
   gatewayResponse?: object;
   paidAt?: Date;
 
@@ -41,9 +49,22 @@ export interface IPayment extends Document {
   fee?: number;
   feeType?: string;
   callbackStatus?: string; // مقدار Status برگشتی از درگاه: PAID/FAILED/CANCELED
+  callbackReceivedAt?: Date;
+  callbackMethod?: 'GET' | 'POST';
+  callbackIdentifiers?: {
+    paymentId?: string;
+    orderId?: string;
+    authority?: string;
+    refId?: string;
+    status?: string;
+  };
   verifiedAt?: Date;
+  finalizedAt?: Date;
   reversedAt?: Date;
   failureReason?: string;
+  reconciliationLeaseId?: string;
+  reconciliationLeaseUntil?: Date;
+  reconciliationAttemptCount?: number;
   // ⚠️ FIX CRITICAL: فیلدهای بازیابی verify — خطای موقتِ درگاه نباید پرداخت را برای همیشه FAILED کند
   /** آخرین خطای verify/استعلام (برای عیب‌یابی و تصمیم بازیابی) */
   lastVerifyError?: string;
@@ -55,7 +76,10 @@ export interface IPayment extends Document {
     mobile?: string;
     email?: string;
     orderId?: string;
+    requestFingerprint?: string;
   };
+  /** Client/request idempotency key; never trusted as a payment proof. */
+  idempotencyKey?: string;
 
   isRefunded: boolean;
   refundedAt?: Date;
@@ -124,6 +148,12 @@ const paymentSchema = new Schema<IPayment>(
     },
     transactionId: { type: String },
     gatewayAuthority: { type: String, index: true },
+    gatewayPaymentId: { type: String },
+    gatewayOrderId: { type: String, index: true },
+    gatewayAmount: { type: Number, min: 1 },
+    gatewayPaymentUrl: { type: String },
+    gatewayStatus: { type: String },
+    gatewayCreatedAt: { type: Date },
     gatewayRefId: { type: String },
     gatewayResponse: { type: Schema.Types.Mixed },
 
@@ -135,9 +165,23 @@ const paymentSchema = new Schema<IPayment>(
     fee: { type: Number },
     feeType: { type: String },
     callbackStatus: { type: String },
+    callbackReceivedAt: { type: Date },
+    callbackMethod: { type: String, enum: ['GET', 'POST'] },
+    callbackIdentifiers: {
+      paymentId: { type: String },
+      orderId: { type: String },
+      authority: { type: String },
+      refId: { type: String },
+      status: { type: String },
+    },
     verifiedAt: { type: Date },
+    finalizedAt: { type: Date },
     reversedAt: { type: Date },
     failureReason: { type: String },
+    reconciliationLeaseId: { type: String },
+    reconciliationLeaseUntil: { type: Date },
+    reconciliationAttemptCount: { type: Number, default: 0 },
+    idempotencyKey: { type: String },
     // ⚠️ فیلدهای بازیابی verify — قبلاً فقط در interface بودند و schema آن‌ها را
     // ذخیره نمی‌کرد (MongoDB strict → حذف بی‌صدا)؛ مکانیزم بازیابی عملاً کور بود
     lastVerifyError: { type: String },
@@ -147,6 +191,7 @@ const paymentSchema = new Schema<IPayment>(
       mobile: { type: String },
       email: { type: String },
       orderId: { type: String },
+      requestFingerprint: { type: String },
     },
 
     isRefunded: { type: Boolean, default: false },
@@ -176,6 +221,10 @@ paymentSchema.index({ user: 1, status: 1, createdAt: -1 });
 paymentSchema.index({ tenant: 1, user: 1, createdAt: -1 });
 paymentSchema.index({ tenant: 1, status: 1, createdAt: -1 });
 paymentSchema.index({ tenant: 1, orderNumber: 1 }, { unique: true });
+// A provider payment and a caller idempotency key may belong to only one
+// local transaction. Sparse keeps legacy records without these fields valid.
+paymentSchema.index({ gatewayPaymentId: 1 }, { unique: true, sparse: true });
+paymentSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 // Apply tenant isolation plugin
 paymentSchema.plugin(tenantPlugin);
 

@@ -206,9 +206,10 @@ export class CheckoutComponent implements OnInit {
               this.router.navigate(['/dashboard/my-courses'], {
                 queryParams: { success: 'true' },
               });
-            } else if (res.data?.gatewayUrl) {
-              // هدایت به درگاه NikPal
-              window.location.href = res.data.gatewayUrl;
+            } else if (res.data?.paymentUrl || res.data?.gatewayUrl) {
+              // Use the exact URL returned by NikPal; the gatewayUrl alias is
+              // retained only for older frontend callers.
+              window.location.href = res.data.paymentUrl || res.data.gatewayUrl;
             } else {
               this.isProcessing = false;
               this.errorMessage = 'خطا در دریافت آدرس درگاه پرداخت';

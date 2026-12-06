@@ -93,7 +93,13 @@ app.use(
     origin: process.env.CLIENT_URL || 'http://localhost:4200', // در production حتماً CLIENT_URL=https://homayoon.academy تنظیم شود
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Tenant-ID'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'X-Tenant-ID',
+      'Idempotency-Key',
+    ],
   }),
 );
 

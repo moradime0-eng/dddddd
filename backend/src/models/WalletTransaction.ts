@@ -35,6 +35,8 @@ export interface IWalletTransaction extends Document {
   relatedPayment?: mongoose.Types.ObjectId;
   relatedCourse?: mongoose.Types.ObjectId;
   relatedWithdrawal?: mongoose.Types.ObjectId;
+  /** Stable business-operation key used to make financial credits/debits idempotent. */
+  operationKey?: string;
   createdBy?: mongoose.Types.ObjectId;
   createdAt: Date;
 }
@@ -72,6 +74,7 @@ const walletTransactionSchema = new Schema<IWalletTransaction>(
     relatedPayment: { type: Schema.Types.ObjectId, ref: 'Payment' },
     relatedCourse: { type: Schema.Types.ObjectId, ref: 'Course' },
     relatedWithdrawal: { type: Schema.Types.ObjectId, ref: 'WithdrawalRequest' },
+    operationKey: { type: String, unique: true, sparse: true, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   // فقط createdAt — رکوردهای دفتر کل append-only هستند

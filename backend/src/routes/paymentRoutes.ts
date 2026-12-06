@@ -5,6 +5,7 @@ import {
   verifyPaymentEndpoint,
   paymentHistory,
   getPaymentDetails,
+  getPaymentStatusEndpoint,
   adminAllPayments,
   adminPaymentStats,
   adminRefund,
@@ -27,9 +28,9 @@ import { UserRole } from '../types';
 const router = Router();
 
 // ==================== Callback (بدون احراز هویت — توسط NikPal فراخوانی می‌شود) ====================
-// مستندات NikPal: GET/POST /api/v1/payment/callback — مسیر ما /payments/callback است
-// (callbackUrl را خودمان هنگام Create Payment اعلام می‌کنیم)؛ POST صرفاً تدافعی است
-// چون بازگشت بانک به‌صورت Redirect 303 مرورگر است و عملاً GET می‌آید.
+// Compatibility alias for older merchant configurations. New payment intents
+// advertise the official singular /api/v1/payment/callback path; POST is kept
+// because a provider callback may be delivered either way.
 router.get('/callback', callbackPayment);
 router.post('/callback', callbackPayment);
 
@@ -43,6 +44,8 @@ router.get('/history', paymentHistory);
 router.post('/calculate-fee', validate(calculateFeeValidator), calculateFee);
 
 // ==================== جزئیات و استعلام ====================
+// Must be registered before /:id.
+router.get('/:id/status', getPaymentStatusEndpoint);
 router.get('/:id', getPaymentDetails);
 router.post('/:id/inquiry', validate(inquiryPaymentValidator), inquiryPayment);
 

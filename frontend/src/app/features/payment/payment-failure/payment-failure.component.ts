@@ -65,6 +65,16 @@ export class PaymentFailureComponent implements OnInit {
       description: 'شما فرآیند پرداخت را لغو کردید.',
       suggestion: 'هر زمان که آماده بودید، می‌توانید دوباره اقدام به پرداخت کنید.',
     },
+    CANCELED: {
+      title: 'پرداخت لغو شد',
+      description: 'درگاه پرداخت، تراکنش را لغوشده اعلام کرد.',
+      suggestion: 'می‌توانید دوباره از صفحه سبد خرید اقدام کنید.',
+    },
+    NOT_SUCCESS: {
+      title: 'پرداخت نهایی نشد',
+      description: 'این تراکنش هنوز پرداخت موفقی ثبت نکرده است.',
+      suggestion: 'لطفاً وضعیت تراکنش را بررسی کنید یا دوباره تلاش نمایید.',
+    },
   };
 
   private readonly defaultError: Omit<ErrorInfo, 'code'> = {

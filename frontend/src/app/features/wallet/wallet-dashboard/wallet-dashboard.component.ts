@@ -138,9 +138,9 @@ export class WalletDashboardComponent implements OnInit {
     this.paymentService.topupWallet(amount).subscribe({
       next: (res) => {
         this.submitting = false;
-        if (res?.gatewayUrl) {
-          // هدایت به درگاه NikPal (بازگشت به همین اپ بعد از پرداخت)
-          window.location.href = res.gatewayUrl;
+        if (res?.paymentUrl || res?.gatewayUrl) {
+          // Use the exact provider-returned URL; gatewayUrl is a legacy alias.
+          window.location.href = res.paymentUrl || res.gatewayUrl;
         } else {
           this.errorMessage = 'خطا در دریافت آدرس درگاه پرداخت';
         }

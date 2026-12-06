@@ -10,6 +10,7 @@ import categoryRoutes from './categoryRoutes';
 import cartRoutes from './cartRoutes';
 import wishlistRoutes from './wishlistRoutes';
 import paymentRoutes from './paymentRoutes';
+import paymentCallbackRoutes from './paymentCallbackRoutes';
 import walletRoutes from './walletRoutes';
 import couponRoutes from './couponRoutes';
 import campaignRoutes from './campaignRoutes';
@@ -58,6 +59,8 @@ router.use(`${apiVersion}/categories`, categoryRoutes);
 router.use(`${apiVersion}/cart`, cartRoutes);
 router.use(`${apiVersion}/wishlist`, wishlistRoutes);
 router.use(`${apiVersion}/payments`, paymentRoutes);
+// Official NikPal documentation also names the singular callback path.
+router.use(`${apiVersion}/payment`, paymentCallbackRoutes);
 router.use(`${apiVersion}/wallet`, walletRoutes);
 router.use(`${apiVersion}/coupons`, couponRoutes);
 router.use(`${apiVersion}/campaigns`, campaignRoutes);

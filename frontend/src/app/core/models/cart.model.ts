@@ -1,6 +1,7 @@
 import { Course } from './course.model';
 
 export interface CartItem {
+  _id?: string;
   course: Course | string;
   priceAtAdd: number;
   addedAt: string;

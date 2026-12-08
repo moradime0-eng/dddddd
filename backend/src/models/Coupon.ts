@@ -1,6 +1,20 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { tenantPlugin } from '../plugins/tenantPlugin';
 
+export interface ICouponReservation {
+  user: mongoose.Types.ObjectId;
+  payment: mongoose.Types.ObjectId;
+  reservedAt: Date;
+  expiresAt: Date;
+}
+
+export interface ICouponLateHonoredUsage {
+  user: mongoose.Types.ObjectId;
+  payment: mongoose.Types.ObjectId;
+  honoredAt: Date;
+  reason: string;
+}
+
 export interface ICoupon extends Document {
   _id: mongoose.Types.ObjectId;
   code: string;
@@ -16,12 +30,17 @@ export interface ICoupon extends Document {
 
   usageLimit?: number;
   usedCount: number;
+  /** تعداد رزروهای فعال درگاه پرداخت (برای جلوگیری از مصرف بیش از ظرفیت در پرداخت‌های همزمان) */
+  reservedCount: number;
   usageLimitPerUser: number;
   usedBy: {
     user: mongoose.Types.ObjectId;
     usedAt: Date;
     payment: mongoose.Types.ObjectId;
   }[];
+  reservations: ICouponReservation[];
+  /** مصارف دیرهنگام مجازشده طبق سیاست کسب‌وکار پس از آزاد شدن رزرو و پر شدن ظرفیت */
+  lateHonoredUsages: ICouponLateHonoredUsage[];
 
   validFrom: Date;
   validUntil: Date;
@@ -67,13 +86,30 @@ const couponSchema = new Schema<ICoupon>(
     excludedCourses: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
 
     usageLimit: { type: Number, min: 0 },
-    usedCount: { type: Number, default: 0 },
-    usageLimitPerUser: { type: Number, default: 1 },
+    usedCount: { type: Number, default: 0, min: 0 },
+    reservedCount: { type: Number, default: 0, min: 0 },
+    usageLimitPerUser: { type: Number, default: 1, min: 1 },
     usedBy: [
       {
         user: { type: Schema.Types.ObjectId, ref: 'User' },
         usedAt: { type: Date, default: Date.now },
         payment: { type: Schema.Types.ObjectId, ref: 'Payment' },
+      },
+    ],
+    reservations: [
+      {
+        user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        payment: { type: Schema.Types.ObjectId, ref: 'Payment', required: true },
+        reservedAt: { type: Date, default: Date.now },
+        expiresAt: { type: Date, required: true },
+      },
+    ],
+    lateHonoredUsages: [
+      {
+        user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        payment: { type: Schema.Types.ObjectId, ref: 'Payment', required: true },
+        honoredAt: { type: Date, default: Date.now },
+        reason: { type: String, required: true },
       },
     ],
 
@@ -97,6 +133,7 @@ const couponSchema = new Schema<ICoupon>(
 
 couponSchema.index({ code: 1, isActive: 1 });
 couponSchema.index({ validUntil: 1 });
+couponSchema.index({ 'reservations.payment': 1 });
 // Tenant-scoped indexes
 couponSchema.index({ tenant: 1, code: 1 }, { unique: true });
 couponSchema.index({ tenant: 1, isActive: 1, validUntil: 1 });
@@ -106,5 +143,3 @@ couponSchema.plugin(tenantPlugin);
 
 const Coupon: Model<ICoupon> = mongoose.model<ICoupon>('Coupon', couponSchema);
 export default Coupon;
-
-

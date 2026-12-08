@@ -20,6 +20,8 @@ export class PaymentFailureComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   rawErrorCode = '';
+  paymentId = '';
+  orderNumber = '';
   errorInfo: ErrorInfo | null = null;
   copiedField: string | null = null;
   showDetails = false;
@@ -65,6 +67,46 @@ export class PaymentFailureComponent implements OnInit {
       description: 'شما فرآیند پرداخت را لغو کردید.',
       suggestion: 'هر زمان که آماده بودید، می‌توانید دوباره اقدام به پرداخت کنید.',
     },
+    CANCELED: {
+      title: 'لغو توسط کاربر',
+      description: 'شما فرآیند پرداخت را لغو کردید.',
+      suggestion: 'هر زمان که آماده بودید، می‌توانید دوباره اقدام به پرداخت کنید.',
+    },
+    VERIFICATION_FAILED: {
+      title: 'عدم تأیید پرداخت در درگاه',
+      description: 'تراکنش توسط درگاه پرداخت تأیید نشد.',
+      suggestion: 'اگر وجهی از حساب شما کسر شده باشد، طبق ضوابط بانکی بازگردانده می‌شود.',
+    },
+    PENDING_VERIFICATION: {
+      title: 'در انتظار تأیید نهایی درگاه',
+      description: 'پاسخ نهایی تأیید تراکنش هنوز از درگاه دریافت نشده است.',
+      suggestion: 'سیستم به‌صورت خودکار وضعیت سفارش شما را بررسی و به‌روزرسانی می‌کند.',
+    },
+    PENDING_CHECK: {
+      title: 'در حال بررسی وضعیت پرداخت',
+      description: 'وضعیت تراکنش شما در صف استعلام خودکار قرار دارد.',
+      suggestion: 'لطفاً چند دقیقه دیگر وضعیت سفارش خود را در داشبورد بررسی نمایید.',
+    },
+    UNDER_REVIEW: {
+      title: 'تراکنش در دست بررسی پشتیبانی',
+      description: 'این تراکنش جهت بررسی دقیق‌تر مالی در صف بررسی پشتیبانی ثبت شده است.',
+      suggestion: 'کد سفارش را نزد خود نگه دارید؛ نتیجه بررسی به شما اطلاع‌رسانی خواهد شد.',
+    },
+    AMOUNT_MISMATCH: {
+      title: 'مغایرت اطلاعات تراکنش',
+      description: 'اطلاعات بازگشتی از درگاه با سفارش ثبت‌شده همخوانی نداشت.',
+      suggestion: 'تراکنش برای بررسی امنیتی ثبت شد. لطفاً با پشتیبانی تماس بگیرید.',
+    },
+    NOT_FOUND: {
+      title: 'تراکنش یافت نشد',
+      description: 'سفارشی متناظر با شناسه بازگشتی از درگاه یافت نشد.',
+      suggestion: 'لطفاً فهرست سفارش‌های خود را در داشبورد بررسی کنید.',
+    },
+    INVALID_PARAMS: {
+      title: 'پارامترهای بازگشت نامعتبر',
+      description: 'اطلاعات ارسالی در بازگشت از درگاه ناقص یا نامعتبر است.',
+      suggestion: 'لطفاً از بخش سفارش‌های من وضعیت خرید خود را بررسی کنید.',
+    },
   };
 
   private readonly defaultError: Omit<ErrorInfo, 'code'> = {
@@ -74,8 +116,10 @@ export class PaymentFailureComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    this.rawErrorCode =
-      this.route.snapshot.queryParamMap.get('error') ?? '';
+    const qp = this.route.snapshot.queryParamMap;
+    this.paymentId = qp.get('paymentId') ?? '';
+    this.orderNumber = qp.get('order') ?? '';
+    this.rawErrorCode = qp.get('error') ?? qp.get('reason') ?? '';
 
     const mapped = this.errorMap[this.rawErrorCode.toUpperCase()];
     this.errorInfo = {

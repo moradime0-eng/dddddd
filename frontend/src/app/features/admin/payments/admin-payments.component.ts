@@ -47,6 +47,7 @@ export class AdminPaymentsComponent implements OnInit {
   showDetailModal = signal<boolean>(false);
   copiedCode = signal<string | null>(null);
   refundingId = signal<string | null>(null);
+  resolvingFlaggedId = signal<string | null>(null);
 
   // Pagination
   currentPage = signal<number>(1);
@@ -57,6 +58,7 @@ export class AdminPaymentsComponent implements OnInit {
     { value: 'all', label: 'همه تراکنش‌ها', icon: 'receipt_long', color: 'indigo' },
     { value: 'success', label: 'موفق', icon: 'check_circle', color: 'green' },
     { value: 'pending', label: 'در انتظار', icon: 'schedule', color: 'amber' },
+    { value: 'flagged', label: 'نیازمند بررسی (قرنطینه)', icon: 'gpp_maybe', color: 'amber' },
     { value: 'failed', label: 'ناموفق', icon: 'cancel', color: 'red' },
     { value: 'reversed', label: 'برگشت خورده', icon: 'replay', color: 'purple' },
     { value: 'refunded', label: 'بازپرداخت‌شده', icon: 'assignment_return', color: 'purple' },
@@ -141,12 +143,14 @@ export class AdminPaymentsComponent implements OnInit {
     const successCount = items.filter((p) => p.status === 'success').length;
     const pendingCount = items.filter((p) => p.status === 'pending').length;
     const failedCount = items.filter((p) => p.status === 'failed').length;
+    const flaggedCount = items.filter((p) => p.status === 'flagged').length;
 
     return {
       totalAmount,
       successCount,
       pendingCount,
       failedCount,
+      flaggedCount,
     };
   });
 
@@ -198,6 +202,62 @@ export class AdminPaymentsComponent implements OnInit {
         window.alert(err?.error?.message || 'خطا در بازپرداخت');
       },
     });
+  }
+
+  resolveFlaggedPayment(payment: any, action: 'approve' | 'reject'): void {
+    if (!payment?._id) return;
+    let gatewayPaymentId: string | undefined;
+    if (action === 'approve' && !payment.gatewayAuthority) {
+      const entered = window.prompt(
+        'این تراکنش فاقد شناسه درگاه است. شناسه پرداخت NikPal (paymentId) را از پنل پذیرنده وارد کنید:',
+        payment?.flaggedDetails?.observedCallbackPaymentId || '',
+      );
+      if (entered === null) return;
+      if (!entered.trim()) {
+        window.alert('وارد کردن شناسه پرداخت درگاه الزامی است');
+        return;
+      }
+      gatewayPaymentId = entered.trim();
+    }
+
+    const note = window.prompt(
+      action === 'approve'
+        ? 'توضیح ممیزی جهت استعلام سرور-به-سرور درگاه و نهایی‌سازی (حداقل ۵ کاراکتر):'
+        : 'دلیل بستن تراکنش قرنطینه‌شده به‌عنوان ناموفق (حداقل ۵ کاراکتر):',
+    );
+    if (note === null) return;
+    if (note.trim().length < 5) {
+      window.alert('توضیح بررسی مدیریتی باید حداقل ۵ کاراکتر باشد');
+      return;
+    }
+
+    this.resolvingFlaggedId.set(payment._id);
+    this.paymentService
+      .adminResolveFlagged(payment._id, {
+        action,
+        note: note.trim(),
+        ...(gatewayPaymentId ? { gatewayPaymentId } : {}),
+      })
+      .subscribe({
+        next: (res) => {
+          this.resolvingFlaggedId.set(null);
+          window.alert(
+            action === 'approve'
+              ? 'تراکنش پس از تأیید معتبر سرور درگاه با موفقیت نهایی شد'
+              : 'تراکنش قرنطینه‌شده به‌عنوان ناموفق بسته شد',
+          );
+          if (res?.payment) {
+            this.selectedPayment.set(res.payment);
+          } else {
+            this.closeDetail();
+          }
+          this.loadPayments();
+        },
+        error: (err) => {
+          this.resolvingFlaggedId.set(null);
+          window.alert(err?.error?.message || 'خطا در تعیین تکلیف تراکنش قرنطینه‌شده');
+        },
+      });
   }
 
   getStatusLabel(status: string): string {

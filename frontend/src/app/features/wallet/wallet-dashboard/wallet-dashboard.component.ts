@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import {
   PaymentService,
@@ -30,6 +31,7 @@ const MIN_WITHDRAWAL = 50000;
 export class WalletDashboardComponent implements OnInit {
   private paymentService = inject(PaymentService);
   private authService = inject(AuthService);
+  private route = inject(ActivatedRoute);
 
   // State
   wallet: WalletSummary | null = null;
@@ -64,6 +66,14 @@ export class WalletDashboardComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const topupState = qp.get('topup');
+    if (topupState === 'success') {
+      this.successMessage = 'عملیات شارژ کیف پول ثبت شد؛ موجودی به‌روز شما از سرور دریافت می‌گردد.';
+    } else if (topupState === 'cancelled' || topupState === 'failed') {
+      this.errorMessage = 'عملیات شارژ کیف پول لغو یا ناموفق بود.';
+    }
+
     this.loadWallet();
     this.loadTransactions(1);
   }

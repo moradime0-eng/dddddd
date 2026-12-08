@@ -33,6 +33,7 @@ export enum PaymentStatus {
   REFUNDED = 'refunded',
   REVERSED = 'reversed',
   EXPIRED = 'expired',
+  FLAGGED = 'flagged',
 }
 
 export enum NotificationType {

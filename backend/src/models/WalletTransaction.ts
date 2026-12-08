@@ -21,6 +21,7 @@ export type WalletTransactionReason =
   | 'purchase'
   | 'topup'
   | 'refund'
+  | 'duplicate_enrollment_credit'
   | 'withdrawal'
   | 'admin_adjust'
   | 'rollback';
@@ -32,6 +33,8 @@ export interface IWalletTransaction extends Document {
   balanceAfter: number;
   reason: WalletTransactionReason;
   description?: string;
+  /** کلید یکتای ایدمپوتنسی برای جلوگیری قطعی از ثبت/شارژ/سهم تکراری در سطح دیتابیس */
+  idempotencyKey?: string;
   relatedPayment?: mongoose.Types.ObjectId;
   relatedCourse?: mongoose.Types.ObjectId;
   relatedWithdrawal?: mongoose.Types.ObjectId;
@@ -62,6 +65,7 @@ const walletTransactionSchema = new Schema<IWalletTransaction>(
         'purchase',
         'topup',
         'refund',
+        'duplicate_enrollment_credit',
         'withdrawal',
         'admin_adjust',
         'rollback',
@@ -69,6 +73,7 @@ const walletTransactionSchema = new Schema<IWalletTransaction>(
       required: true,
     },
     description: { type: String, maxlength: 500 },
+    idempotencyKey: { type: String, trim: true },
     relatedPayment: { type: Schema.Types.ObjectId, ref: 'Payment' },
     relatedCourse: { type: Schema.Types.ObjectId, ref: 'Course' },
     relatedWithdrawal: { type: Schema.Types.ObjectId, ref: 'WithdrawalRequest' },
@@ -81,6 +86,13 @@ const walletTransactionSchema = new Schema<IWalletTransaction>(
 // ایندکس‌های ترکیبی برای صورت حساب کاربر
 walletTransactionSchema.index({ user: 1, createdAt: -1 });
 walletTransactionSchema.index({ user: 1, type: 1, createdAt: -1 });
+walletTransactionSchema.index(
+  { idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  },
+);
 
 const WalletTransaction = mongoose.model<IWalletTransaction>(
   'WalletTransaction',

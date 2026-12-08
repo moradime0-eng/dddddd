@@ -456,7 +456,7 @@ describe('Payment System', () => {
       const course = await createCourse(instructor._id, { price: 20000 });
       currentUser = { _id: student._id, email: student.email, role: 'student' };
 
-      await Payment.create({
+      const createdOk = await Payment.create({
         user: student._id,
         orderNumber: uniqueOrder(),
         items: [
@@ -477,7 +477,7 @@ describe('Payment System', () => {
 
       mockNikpalVerify.mockResolvedValue({
         paymentId: 'AUTH-OK',
-        orderId: 'ORD-X',
+        orderId: createdOk.orderNumber,
         status: 'PAID',
         amount: 200000, // 20,000 تومان × 10 = 200,000 ریال (قرارداد NikPal)
         referenceId: 'REF-1',
@@ -503,15 +503,15 @@ describe('Payment System', () => {
       expect(refreshedInstructor!.wallet.balance).toBe(14000);
     });
 
-    it('should REJECT verify when gateway amount mismatches order amount (H5 fixed)', async () => {
-      // ✅ FIX H5: مبلغ تأییدشده درگاه (ریال) باید با مبلغ سفارش (تومان) تطبیق داده شود.
-      // 30,000 تومان = 300,000 ریال؛ درگاه 999 ریال برگردانده → ردِ قطعی.
+    it('should REJECT verify and quarantine as FLAGGED when gateway amount mismatches order amount (H5 fixed)', async () => {
+      // ✅ FIX H5 + Phase 3 Quarantine: مبلغ تأییدشده درگاه (ریال) باید با مبلغ سفارش (تومان) تطبیق داده شود.
+      // 30,000 تومان = 300,000 ریال؛ درگاه 999 ریال برگردانده → قرنطینه FLAGGED + عدم تحویل دوره.
       const instructor = await createInstructor();
       const student = await createStudent();
       const course = await createCourse(instructor._id, { price: 30000 });
       currentUser = { _id: student._id, email: student.email, role: 'student' };
 
-      await Payment.create({
+      const createdAmt = await Payment.create({
         user: student._id,
         orderNumber: uniqueOrder(),
         items: [
@@ -532,7 +532,7 @@ describe('Payment System', () => {
 
       mockNikpalVerify.mockResolvedValue({
         paymentId: 'AUTH-AMT',
-        orderId: 'ORD-Y',
+        orderId: createdAmt.orderNumber,
         status: 'PAID',
         amount: 999, // مبلغ مغایر از درگاه (ریال)
         referenceId: 'REF-2',
@@ -540,12 +540,13 @@ describe('Payment System', () => {
 
       const res = await request(app).post('/payments/verify').send({ paymentId: 'AUTH-AMT' });
 
-      // ❌ رگرسیون: مبلغ مغایر نباید پذیرفته شود
+      // ❌ رگرسیون: مبلغ مغایر نباید پذیرفته شود و چون پول در درگاه PAID شده باید FLAGGED شود
       expect(res.status).toBe(400);
       expect(res.body.message).toContain('مطابقت ندارد');
 
       const payment = await Payment.findOne({ gatewayAuthority: 'AUTH-AMT' });
-      expect(payment!.status).toBe(PaymentStatus.FAILED);
+      expect(payment!.status).toBe(PaymentStatus.FLAGGED);
+      expect(payment!.flaggedCode).toBe('GATEWAY_DISCREPANCY_AMOUNT');
       expect(payment!.failureReason).toContain('مطابقت ندارد');
       // دسترسی به دوره صادر نشده + سهم مدرس واریز نشده
       expect(await Enrollment.findOne({ student: student._id })).toBeNull();
@@ -560,7 +561,7 @@ describe('Payment System', () => {
       const course = await createCourse(instructor._id, { price: 30000 });
       currentUser = { _id: student._id, email: student.email, role: 'student' };
 
-      await Payment.create({
+      const createdAmtOk = await Payment.create({
         user: student._id,
         orderNumber: uniqueOrder(),
         items: [
@@ -581,7 +582,7 @@ describe('Payment System', () => {
 
       mockNikpalVerify.mockResolvedValue({
         paymentId: 'AUTH-AMT-OK',
-        orderId: 'ORD-OK',
+        orderId: createdAmtOk.orderNumber,
         status: 'PAID',
         amount: 300000, // 30,000 تومان × 10 = 300,000 ریال ✅
         referenceId: 'REF-OK',

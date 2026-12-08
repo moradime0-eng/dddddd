@@ -268,10 +268,23 @@ export class ActivitySnackbarComponent implements OnInit, OnDestroy {
   private lastChecked = 0;
   private initialCheckDone = false;
 
-  // ⚠️ FIX: نگه‌داشتن مرجع لیسنرها تا در ngOnDestroy فقط لیسنر خودمان حذف شود
-  // (قبلاً off(event) بدون callback لیسنرهای سایر کامپوننت‌ها را هم پاک می‌کرد)
+  private seenNotificationIds = new Set<string>();
+
+  // ⚠️ FIX: نگه‌داشتن مرجع لیسنرها + حذف تکراری بر اساس `notification._id` در برابر ارسال مجدد Outbox
   private readonly onNewMessageNotification = () => this.checkUnread();
-  private readonly onNewNotification = () => this.checkUnread();
+  private readonly onNewNotification = (payload?: { _id?: string }) => {
+    if (payload?._id) {
+      if (this.seenNotificationIds.has(payload._id)) {
+        return;
+      }
+      this.seenNotificationIds.add(payload._id);
+      if (this.seenNotificationIds.size > 500) {
+        const oldest = this.seenNotificationIds.values().next().value;
+        if (oldest) this.seenNotificationIds.delete(oldest);
+      }
+    }
+    this.checkUnread();
+  };
 
   constructor(
     private api: ApiService,

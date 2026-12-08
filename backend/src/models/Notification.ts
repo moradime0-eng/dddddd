@@ -11,6 +11,8 @@ export interface INotification extends Document {
   message: string;
   data?: object;
   link?: string;
+  /** کلید یکتای جلوگیری از ثبت اعلان تکراری در معماری At-Least-Once Outbox */
+  dedupeKey?: string;
   isRead: boolean;
   readAt?: Date;
 
@@ -39,6 +41,7 @@ const notificationSchema = new Schema<INotification>(
     message: { type: String, required: true, maxlength: 1000 },
     data: { type: Schema.Types.Mixed },
     link: { type: String },
+    dedupeKey: { type: String, trim: true },
     isRead: { type: Boolean, default: false, index: true },
     readAt: { type: Date },
     // Multi-tenancy
@@ -53,6 +56,13 @@ const notificationSchema = new Schema<INotification>(
 );
 
 notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index(
+  { dedupeKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { dedupeKey: { $type: 'string' } },
+  },
+);
 // Tenant-scoped indexes
 notificationSchema.index({ tenant: 1, recipient: 1, isRead: 1, createdAt: -1 });
 notificationSchema.index({ tenant: 1, sender: 1, createdAt: -1 });

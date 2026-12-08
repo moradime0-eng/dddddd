@@ -32,13 +32,26 @@ export const createNotification = async (data: {
   message: string;
   data?: object;
   link?: string;
+  dedupeKey?: string;
   tenant?: string;
 }): Promise<INotification | null> => {
   let notification: INotification | null = null;
 
   try {
+    if (data.dedupeKey) {
+      const existing = await Notification.findOne({ dedupeKey: data.dedupeKey });
+      if (existing) {
+        return existing;
+      }
+    }
     notification = await Notification.create(data);
-  } catch (error) {
+  } catch (error: any) {
+    if (
+      data.dedupeKey &&
+      (error?.code === 11000 || String(error?.message || '').includes('E11000'))
+    ) {
+      return await Notification.findOne({ dedupeKey: data.dedupeKey });
+    }
     console.error('❌ خطا در ایجاد نوتیفیکیشن:', error);
     return null;
   }

@@ -7,6 +7,22 @@ export const createPaymentValidator = [
 
   body('courseIds.*').optional().isMongoId().withMessage('شناسه دوره معتبر نیست'),
 
+  body('cartItemIds')
+    .optional()
+    .isArray()
+    .withMessage('شناسه‌های اقلام سبد خرید باید آرایه باشد'),
+
+  body('cartItemIds.*').optional().isMongoId().withMessage('شناسه قلم سبد خرید معتبر نیست'),
+
+  body('fromCart').optional().isBoolean().withMessage('مقدار fromCart باید بولین باشد'),
+
+  body('idempotencyKey')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('کلید یکتایی باید رشته‌ای بین ۱ تا ۱۲۸ کاراکتر باشد'),
+
   body('couponCode').optional().isString().withMessage('کد تخفیف باید متنی باشد'),
 
   body('paymentMethod')
@@ -22,14 +38,14 @@ export const verifyPaymentValidator = [
 
   body('authority').optional().isString().withMessage('شناسه تراکنش باید متنی باشد'),
 
-  body().custom((body) => {
-    if (!body.paymentId && !body.authority) {
+  body().custom((reqBody) => {
+    if (!reqBody.paymentId && !reqBody.authority) {
       throw new Error('شناسه تراکنش (paymentId) الزامی است');
     }
     return true;
   }),
 
-  // وضعیت اختیاری است: در صورت ارسال باید PAID باشد
+  // وضعیت ارسال‌شده از مرورگر غیرقابل‌اعتماد است و صرفاً جنبه اطلاعی دارد
   body('status').optional().isString().withMessage('وضعیت پرداخت باید متنی باشد'),
 ];
 
@@ -40,10 +56,42 @@ export const refundPaymentValidator = [
     .isString()
     .isLength({ min: 3 })
     .withMessage('دلیل بازپرداخت باید حداقل 3 کاراکتر باشد'),
+
+  body('courseIds')
+    .optional()
+    .isArray({ min: 1 })
+    .withMessage('لیست دوره‌های بازپرداخت جزئی باید آرایه غیرخالی باشد'),
+
+  body('courseIds.*').optional().isMongoId().withMessage('شناسه دوره معتبر نیست'),
 ];
 
 export const inquiryPaymentValidator = [
   param('id').isMongoId().withMessage('شناسه تراکنش معتبر نیست'),
+];
+
+export const resolveFlaggedPaymentValidator = [
+  param('id').isMongoId().withMessage('شناسه تراکنش معتبر نیست'),
+
+  body('action')
+    .notEmpty()
+    .withMessage('نوع عملیات تعیین تکلیف الزامی است')
+    .isIn(['approve', 'reject'])
+    .withMessage('عملیات تعیین تکلیف باید approve یا reject باشد'),
+
+  body('note')
+    .notEmpty()
+    .withMessage('توضیح بررسی مدیریتی الزامی است')
+    .isString()
+    .trim()
+    .isLength({ min: 5, max: 1000 })
+    .withMessage('توضیح بررسی مدیریتی باید بین ۵ تا ۱۰۰۰ کاراکتر باشد'),
+
+  body('gatewayPaymentId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('شناسه پرداخت درگاه معتبر نیست'),
 ];
 
 export const calculateFeeValidator = [

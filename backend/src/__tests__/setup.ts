@@ -12,22 +12,27 @@
  *
  * اجرای تست‌ها: `npx jest --forceExit`
  */
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 
-let mongod: MongoMemoryServer;
+let replSet: MongoMemoryReplSet;
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  replSet = await MongoMemoryReplSet.create({
+    replSet: {
+      count: 1,
+      storageEngine: 'wiredTiger',
+    },
+  });
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }
-  await mongoose.connect(mongod.getUri());
+  await mongoose.connect(replSet.getUri());
 }, 120000);
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await mongod?.stop();
+  await replSet?.stop();
 }, 60000);
 
 afterEach(async () => {

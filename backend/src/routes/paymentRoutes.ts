@@ -5,9 +5,12 @@ import {
   verifyPaymentEndpoint,
   paymentHistory,
   getPaymentDetails,
+  getPaymentPollingStatus,
   adminAllPayments,
   adminPaymentStats,
   adminRefund,
+  adminInspectFlaggedPayment,
+  adminResolveFlaggedPayment,
   calculateFee,
   inquiryPayment,
   reversePaymentEndpoint,
@@ -20,35 +23,35 @@ import {
   verifyPaymentValidator,
   refundPaymentValidator,
   inquiryPaymentValidator,
+  resolveFlaggedPaymentValidator,
   calculateFeeValidator,
 } from '../validators/paymentValidator';
 import { UserRole } from '../types';
 
 const router = Router();
 
-// ==================== Callback (بدون احراز هویت — توسط NikPal فراخوانی می‌شود) ====================
-// مستندات NikPal: GET/POST /api/v1/payment/callback — مسیر ما /payments/callback است
-// (callbackUrl را خودمان هنگام Create Payment اعلام می‌کنیم)؛ POST صرفاً تدافعی است
-// چون بازگشت بانک به‌صورت Redirect 303 مرورگر است و عملاً GET می‌آید.
+// ==================== Callback (بدون احراز هویت — پارامترها کاملاً غیرقابل‌اعتماد) ====================
 router.get('/callback', callbackPayment);
 router.post('/callback', callbackPayment);
 
 // ==================== احراز هویت برای سایر endpointها ====================
 router.use(authenticate);
 
-// ==================== پرداخت کاربر ====================
-router.post('/', validate(createPaymentValidator), createPayment);
-router.post('/verify', validate(verifyPaymentValidator), verifyPaymentEndpoint);
-router.get('/history', paymentHistory);
-router.post('/calculate-fee', validate(calculateFeeValidator), calculateFee);
-
-// ==================== جزئیات و استعلام ====================
-router.get('/:id', getPaymentDetails);
-router.post('/:id/inquiry', validate(inquiryPaymentValidator), inquiryPayment);
-
 // ==================== ادمین ====================
 router.get('/admin/all', authorize(UserRole.ADMIN), adminAllPayments);
 router.get('/admin/stats', authorize(UserRole.ADMIN), adminPaymentStats);
+router.get(
+  '/admin/:id/flagged-inspect',
+  authorize(UserRole.ADMIN),
+  validate(inquiryPaymentValidator),
+  adminInspectFlaggedPayment,
+);
+router.post(
+  '/admin/:id/resolve-flagged',
+  authorize(UserRole.ADMIN),
+  validate(resolveFlaggedPaymentValidator),
+  adminResolveFlaggedPayment,
+);
 router.post(
   '/admin/:id/refund',
   authorize(UserRole.ADMIN),
@@ -56,5 +59,16 @@ router.post(
   adminRefund,
 );
 router.post('/admin/:id/reverse', authorize(UserRole.ADMIN), reversePaymentEndpoint);
+
+// ==================== پرداخت کاربر ====================
+router.post('/', validate(createPaymentValidator), createPayment);
+router.post('/verify', validate(verifyPaymentValidator), verifyPaymentEndpoint);
+router.get('/history', paymentHistory);
+router.post('/calculate-fee', validate(calculateFeeValidator), calculateFee);
+
+// ==================== جزئیات، وضعیت Polling و استعلام ====================
+router.get('/:id/status', validate(inquiryPaymentValidator), getPaymentPollingStatus);
+router.get('/:id', validate(inquiryPaymentValidator), getPaymentDetails);
+router.post('/:id/inquiry', validate(inquiryPaymentValidator), inquiryPayment);
 
 export default router;

@@ -11,6 +11,7 @@ import database from './config/database';
 import { initializeSocket } from './config/socket';
 import { startCleanupJobs } from './jobs/cleanupJob';
 import { startReconciliationJob } from './jobs/reconciliationJob';
+import { startNotificationOutboxWorker } from './services/notificationOutbox.service';
 
 // Required environment variables for production
 const REQUIRED_ENV_VARS = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'CLIENT_URL'];
@@ -23,7 +24,7 @@ const RECOMMENDED_ENV_VARS = [
   'SMTP_PASS',
   'NIKPAL_API_KEY',
   'NIKPAL_BASE_URL',
-  'NIKPAL_SANDBOX',
+  'NIKPAL_ALLOWED_REDIRECT_HOSTS',
   'FRONTEND_PAYMENT_SUCCESS_URL',
   'FRONTEND_PAYMENT_FAILURE_URL',
   'CLOUDINARY_CLOUD_NAME',
@@ -118,10 +119,10 @@ const startServer = async () => {
     // 3. Initialize Socket.IO
     initializeSocket(httpServer);
 
-    // 4. Start Cleanup Cron Jobs
+    // 4. Start Cleanup, Reconciliation & Transactional Outbox Workers
     startCleanupJobs();
-
     startReconciliationJob();
+    startNotificationOutboxWorker();
 
     // 5. Start Server
     httpServer.listen(PORT, () => {

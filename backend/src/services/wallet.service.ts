@@ -25,6 +25,8 @@ export type WalletId = string | mongoose.Types.ObjectId;
 export interface WalletOperationOptions {
   reason: WalletTransactionReason;
   description?: string;
+  /** کلید یکتای ایدمپوتنسی برای ممانعت از اعمال دوباره تراکنش مالی یکسان */
+  idempotencyKey?: string;
   relatedPayment?: WalletId;
   relatedCourse?: WalletId;
   relatedWithdrawal?: WalletId;
@@ -69,7 +71,22 @@ class WalletService {
     amount: number,
     options: WalletOperationOptions,
   ): Promise<{ balance: number; totalDeposited: number; totalWithdrawn: number; totalSpent?: number }> {
-    if (amount <= 0) throw new Error('Credit amount must be positive');
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new Error('Credit amount must be positive (safe integer)');
+    }
+
+    if (options.idempotencyKey) {
+      const existing = await WalletTransaction.findOne({
+        idempotencyKey: options.idempotencyKey,
+      }).session(options.session || null);
+      if (existing) {
+        const currentUser = await User.findById(userId)
+          .select('wallet')
+          .session(options.session || null);
+        if (!currentUser) throw new Error('User not found');
+        return currentUser.wallet;
+      }
+    }
 
     const counter = options.secondaryCounter ?? 'totalDeposited';
     const inc: Record<string, number> = { 'wallet.balance': amount };
@@ -100,6 +117,7 @@ class WalletService {
           balanceAfter: user.wallet.balance,
           reason: options.reason,
           description: options.description,
+          ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
           relatedPayment: options.relatedPayment,
           relatedCourse: options.relatedCourse,
           relatedWithdrawal: options.relatedWithdrawal,
@@ -122,16 +140,31 @@ class WalletService {
     amount: number,
     options: WalletOperationOptions,
   ): Promise<{ balance: number; totalDeposited: number; totalWithdrawn: number; totalSpent?: number }> {
-    if (amount <= 0) throw new Error('Debit amount must be positive');
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new Error('Debit amount must be positive (safe integer)');
+    }
+
+    if (options.idempotencyKey) {
+      const existing = await WalletTransaction.findOne({
+        idempotencyKey: options.idempotencyKey,
+      }).session(options.session || null);
+      if (existing) {
+        const currentUser = await User.findById(userId)
+          .select('wallet')
+          .session(options.session || null);
+        if (!currentUser) throw new Error('User not found');
+        return currentUser.wallet;
+      }
+    }
 
     const counter = options.secondaryCounter ?? 'totalSpent';
     const inc: Record<string, number> = { 'wallet.balance': -amount };
 
-    if (counter === 'totalSpent') {
-      inc['wallet.totalSpent'] = amount;
-    } else if (counter === 'totalDeposited') {
+    if (counter === 'totalDeposited') {
       // کسر واریزی (بازپرداخت سهم مدرس) — از totalDeposited کم می‌شود
       inc['wallet.totalDeposited'] = -amount;
+    } else if (counter === 'totalSpent') {
+      inc['wallet.totalSpent'] = amount;
     }
     if (options.deltaInstructorEarnings) {
       inc['instructorProfile.totalEarnings'] = -amount;
@@ -162,6 +195,7 @@ class WalletService {
           balanceAfter: user.wallet.balance,
           reason: options.reason,
           description: options.description,
+          ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
           relatedPayment: options.relatedPayment,
           relatedCourse: options.relatedCourse,
           relatedWithdrawal: options.relatedWithdrawal,

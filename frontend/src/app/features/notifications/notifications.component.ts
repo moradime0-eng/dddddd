@@ -201,11 +201,9 @@ export class NotificationsComponent implements OnInit, OnDestroy {
     return name ? name.trim().charAt(0) : 'ن';
   }
 
-  /** اعلان لحظه‌ای از سوکت */
+  /** اعلان لحظه‌ای از سوکت (حذف تکراری بر اساس `_id` برای تحویل at-least-once) */
   private handleIncoming(payload: any): void {
     if (!payload?._id) return;
-    const exists = this.notificationService.notifications().some((n) => n._id === payload._id);
-    if (exists) return;
-    this.notificationService.notifications.update((list) => [payload, ...list]);
+    this.notificationService.upsertIncomingNotification(payload);
   }
 }

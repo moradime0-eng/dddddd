@@ -12,6 +12,29 @@ export class NotificationService {
 
   constructor(private api: ApiService) {}
 
+  private dedupeById(items: Notification[]): Notification[] {
+    const seen = new Set<string>();
+    const out: Notification[] = [];
+    for (const item of items) {
+      if (!item?._id || seen.has(item._id)) continue;
+      seen.add(item._id);
+      out.push(item);
+    }
+    return out;
+  }
+
+  /**
+   * ثبت ایدمپوتنت اعلان لحظه‌ای دریافت‌شده از Socket.IO بر اساس `notification._id`
+   * (سازگار با تحویل at-least-once در الگوی Transactional Outbox)
+   */
+  upsertIncomingNotification(payload: Notification): boolean {
+    if (!payload?._id) return false;
+    const alreadyExists = this.notifications().some((n) => n._id === payload._id);
+    if (alreadyExists) return false;
+    this.notifications.update((list) => this.dedupeById([payload, ...list]));
+    return true;
+  }
+
   /**
    * دریافت لیست اعلان‌ها
    * @param append در صورت true به لیست فعلی اضافه می‌شود (صفحه‌بندی «بارگذاری بیشتر»)
@@ -25,7 +48,9 @@ export class NotificationService {
     return this.api.getPaginated<Notification>('/notifications', { page, limit }).pipe(
       tap((res) => {
         if (res.data) {
-          this.notifications.update((list) => (append ? [...list, ...res.data] : res.data));
+          this.notifications.update((list) =>
+            this.dedupeById(append ? [...list, ...res.data] : res.data),
+          );
         }
         // ⚠️ FIX: شمارنده از پاسخ سرور پر می‌شود (قبلاً هرگز ست نمی‌شد)
         if (typeof (res as any).unreadCount === 'number') {

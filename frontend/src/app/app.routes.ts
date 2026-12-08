@@ -114,6 +114,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'payment/failed',
+    redirectTo: 'payment/failure',
+    pathMatch: 'full',
+  },
+  {
     path: 'transactions',
     canActivate: [authGuard],
     loadComponent: () =>

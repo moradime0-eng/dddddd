@@ -16,5 +16,5 @@ export const MAX_TOTAL_DISCOUNT_PERCENT = 80;
  * given an original price in Toman.
  */
 export function getMinimumAllowedPrice(originalPrice: number): number {
-  return Math.floor(originalPrice * (1 - MAX_TOTAL_DISCOUNT_PERCENT / 100));
+  return Math.ceil((originalPrice * (100 - MAX_TOTAL_DISCOUNT_PERCENT)) / 100);
 }

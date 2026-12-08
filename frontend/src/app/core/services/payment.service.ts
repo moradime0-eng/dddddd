@@ -6,6 +6,9 @@ import { environment } from '../../../environments/environment.development';
 
 export interface CreatePaymentRequest {
   courseIds: string[];
+  cartItemIds?: string[];
+  fromCart?: boolean;
+  idempotencyKey?: string;
   paymentMethod: 'nikpal' | 'zarinpal' | 'wallet' | 'free';
   couponCode?: string;
 }
@@ -42,7 +45,8 @@ export type WalletTransactionReason =
   | 'refund'
   | 'withdrawal'
   | 'admin_adjust'
-  | 'rollback';
+  | 'rollback'
+  | 'duplicate_enrollment_credit';
 
 export interface WalletBalances {
   balance: number;
@@ -113,8 +117,15 @@ export class PaymentService {
     return this.http.get(`${this.apiUrl}/payments/${id}`);
   }
 
-  validateCoupon(code: string): Observable<any> {
-    return this.http.post(`${this.apiUrl}/coupons/validate`, { code });
+  getPaymentPollingStatus(id: string): Observable<any> {
+    return this.http.get(`${this.apiUrl}/payments/${id}/status`);
+  }
+
+  validateCoupon(code: string, courseIds?: string[]): Observable<any> {
+    return this.http.post(`${this.apiUrl}/coupons/validate`, {
+      code,
+      ...(Array.isArray(courseIds) && courseIds.length > 0 ? { courseIds } : {}),
+    });
   }
 
   // ==================== کیف پول (Wallet) ====================
@@ -164,6 +175,29 @@ export class PaymentService {
   adminRefund(paymentId: string, reason: string): Observable<any> {
     return this.http
       .post<ApiResponse<any>>(`${this.apiUrl}/payments/admin/${paymentId}/refund`, { reason })
+      .pipe(map((res) => res.data));
+  }
+
+  /** بررسی زنده تراکنش قرنطینه‌شده (FLAGGED) برای ادمین */
+  adminInspectFlagged(paymentId: string, gatewayPaymentId?: string): Observable<any> {
+    const qs = gatewayPaymentId
+      ? `?gatewayPaymentId=${encodeURIComponent(gatewayPaymentId)}`
+      : '';
+    return this.http
+      .get<ApiResponse<any>>(`${this.apiUrl}/payments/admin/${paymentId}/flagged-inspect${qs}`)
+      .pipe(map((res) => res.data));
+  }
+
+  /** تعیین تکلیف مدیریتی تراکنش FLAGGED (تأیید منحصراً با Verify سرور یا بستن به‌عنوان ناموفق) */
+  adminResolveFlagged(
+    paymentId: string,
+    payload: { action: 'approve' | 'reject'; note: string; gatewayPaymentId?: string },
+  ): Observable<any> {
+    return this.http
+      .post<ApiResponse<any>>(
+        `${this.apiUrl}/payments/admin/${paymentId}/resolve-flagged`,
+        payload,
+      )
       .pipe(map((res) => res.data));
   }
 }

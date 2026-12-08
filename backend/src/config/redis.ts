@@ -45,10 +45,12 @@ class RedisClient {
       attachListeners(this.subscriber, 'Subscriber');
       attachListeners(this.publisher, 'Publisher');
 
-      // تلاش برای اتصال اولیه
-      this.client.connect().catch(() => {});
-      this.subscriber.connect().catch(() => {});
-      this.publisher.connect().catch(() => {});
+      // تلاش برای اتصال اولیه (در محیط تست غیرفعال تا هندل باز ایجاد نشود)
+      if (process.env.NODE_ENV !== 'test' || process.env.REDIS_ENABLE_IN_TEST === 'true') {
+        this.client.connect().catch(() => {});
+        this.subscriber.connect().catch(() => {});
+        this.publisher.connect().catch(() => {});
+      }
     } catch {
       this.isConnected = false;
     }

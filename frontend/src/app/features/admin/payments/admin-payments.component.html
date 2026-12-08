@@ -358,6 +358,11 @@
                 >تراکنش در انتظار تایید نهایی درگاه می‌باشد.</span
               >
               <span *ngIf="p.status === 'failed'">پرداخت توسط کاربر یا بانک ناموفق بود.</span>
+              <span *ngIf="p.status === 'flagged'">{{
+                p.flaggedReason ||
+                  p.failureReason ||
+                  'تراکنش به دلیل مغایرت مالی در صف بررسی ادمین قرار دارد.'
+              }}</span>
               <span *ngIf="p.status === 'refunded'">مبلغ پرداختی به حساب کاربر مسترد گردید.</span>
             </div>
           </div>
@@ -456,6 +461,24 @@
 
       <!-- Modal Footer -->
       <div class="modal-footer">
+        <ng-container *ngIf="p.status === 'flagged'">
+          <button
+            class="btn-action-primary"
+            [disabled]="resolvingFlaggedId() === p._id"
+            (click)="resolveFlaggedPayment(p, 'approve')"
+          >
+            <mat-icon>verified</mat-icon>
+            <span>استعلام Verify سرور و تأیید نهایی</span>
+          </button>
+          <button
+            class="btn-refund"
+            [disabled]="resolvingFlaggedId() === p._id"
+            (click)="resolveFlaggedPayment(p, 'reject')"
+          >
+            <mat-icon>gpp_bad</mat-icon>
+            <span>بستن به‌عنوان ناموفق</span>
+          </button>
+        </ng-container>
         <button class="btn-secondary" (click)="closeDetail()">بستن</button>
       </div>
     </div>

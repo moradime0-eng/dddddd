@@ -1,7 +1,8 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { tenantPlugin } from '../plugins/tenantPlugin';
 
-interface ICartItem {
+export interface ICartItem {
+  _id?: mongoose.Types.ObjectId;
   course: mongoose.Types.ObjectId;
   priceAtAdd: number;
   addedAt: Date;

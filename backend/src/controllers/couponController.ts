@@ -1,11 +1,21 @@
 import { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import Coupon from '../models/Coupon';
 import Cart from '../models/Cart';
+import Course from '../models/Course';
 import { ApiError } from '../utils/ApiError';
 import { ApiResponse } from '../utils/ApiResponse';
 import { asyncHandler } from '../middlewares/asyncHandler';
 import { getPaginationOptions } from '../utils/paginationHelper';
-import { validateCouponScope } from '../services/coupon.service';
+import {
+  validateCouponScope,
+  checkCouponCapacityPrecheck,
+  normalizeUsageLimitPerUser,
+} from '../services/coupon.service';
+import { recalculateCartState } from '../services/cart.service';
+import { getActiveCampaign } from '../services/campaign.service';
+import { calculateCoursePricing } from '../services/pricing.service';
+import { getMinimumAllowedPrice } from '../config/discount.config';
 
 /**
  * ⚠️ FIX SECURITY: ویلست فیلدهای مجاز کوپون.
@@ -33,7 +43,12 @@ const COUPON_WRITABLE_FIELDS = [
 function pickCouponFields(body: any): Record<string, any> {
   const out: Record<string, any> = {};
   for (const key of COUPON_WRITABLE_FIELDS) {
-    if (body[key] !== undefined) out[key] = body[key];
+    if (body[key] !== undefined) {
+      out[key] =
+        key === 'usageLimitPerUser'
+          ? normalizeUsageLimitPerUser(body[key])
+          : body[key];
+    }
   }
   return out;
 }
@@ -115,7 +130,7 @@ export const deleteCoupon = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const validateCoupon = asyncHandler(async (req: Request, res: Response) => {
-  const { code } = req.body;
+  const { code, courseId, courseIds: bodyCourseIds } = req.body;
   if (!req.user) throw ApiError.unauthorized();
 
   const coupon = await Coupon.findOne({
@@ -129,22 +144,117 @@ export const validateCoupon = asyncHandler(async (req: Request, res: Response) =
     throw ApiError.badRequest('کد تخفیف نامعتبر یا منقضی شده است');
   }
 
-  if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-    throw ApiError.badRequest('ظرفیت استفاده از این کد تکمیل شده است');
+  const capacityCheck = checkCouponCapacityPrecheck(coupon, req.user._id);
+  if (!capacityCheck.allowed) {
+    throw ApiError.badRequest(
+      capacityCheck.reason || 'ظرفیت استفاده از این کد تخفیف تکمیل شده است',
+    );
   }
 
-  const userUsage = coupon.usedBy.filter(
-    (u) => u.user.toString() === req.user!._id.toString(),
-  ).length;
-  if (userUsage >= coupon.usageLimitPerUser) {
-    throw ApiError.badRequest('شما قبلاً از این کد استفاده کرده‌اید');
+  // پشتیبانی از خرید مستقیم دوره (بدون تداخل با اقلام سبد خرید کاربر)
+  const directCourseIds: string[] = Array.isArray(bodyCourseIds)
+    ? bodyCourseIds.filter((id: unknown): id is string => typeof id === 'string' && mongoose.Types.ObjectId.isValid(id))
+    : typeof courseId === 'string' && mongoose.Types.ObjectId.isValid(courseId)
+      ? [courseId]
+      : [];
+
+  if (directCourseIds.length > 0) {
+    const courses = await Course.find({ _id: { $in: directCourseIds } }).select(
+      'category price discountPrice discountType countdownDiscount countdownEndsAt isFree',
+    );
+    if (courses.length === 0) {
+      throw ApiError.notFound('دوره مورد نظر یافت نشد');
+    }
+
+    const categoryIds = [
+      ...new Set(courses.map((c: any) => c.category?.toString()).filter((v): v is string => !!v)),
+    ];
+    const scopeCheck = await validateCouponScope(
+      coupon,
+      courses.map((c) => c._id.toString()),
+      categoryIds,
+      req.user._id.toString(),
+    );
+    if (!scopeCheck.valid) {
+      throw ApiError.badRequest(
+        scopeCheck.reason || 'کد تخفیف برای این دوره قابل استفاده نیست',
+      );
+    }
+
+    const { campaign: activeCampaign } = await getActiveCampaign();
+    const now = new Date();
+    const pricedItems: Array<{ originalPrice: number; basePrice: number }> = [];
+    for (const c of courses) {
+      const eff = calculateCoursePricing(c as any, now, activeCampaign);
+      pricedItems.push({
+        originalPrice: c.isFree ? 0 : c.price,
+        basePrice: eff.currentPrice,
+      });
+    }
+
+    const totalPrice = pricedItems.reduce((sum, it) => sum + it.basePrice, 0);
+    if (coupon.minPurchase && totalPrice < coupon.minPurchase) {
+      throw ApiError.badRequest(
+        `حداقل مبلغ خرید برای این کد تخفیف ${coupon.minPurchase.toLocaleString('fa-IR')} تومان است`,
+      );
+    }
+
+    let rawDiscount = 0;
+    if (coupon.discountType === 'percentage') {
+      rawDiscount = Math.round((totalPrice * coupon.discountValue) / 100);
+      if (coupon.maxDiscount && rawDiscount > coupon.maxDiscount) {
+        rawDiscount = coupon.maxDiscount;
+      }
+    } else {
+      rawDiscount = Math.min(coupon.discountValue, totalPrice);
+    }
+    rawDiscount = Math.max(0, Math.min(rawDiscount, totalPrice));
+
+    const targetFinal = Math.max(0, totalPrice - rawDiscount);
+    const isExplicitHundredPercentFree =
+      coupon.discountType === 'percentage' && coupon.discountValue === 100;
+
+    let runningTarget = 0;
+    let boundedFinalSum = 0;
+    pricedItems.forEach((it, idx) => {
+      const isLast = idx === pricedItems.length - 1;
+      const ratio = totalPrice > 0 ? it.basePrice / totalPrice : 0;
+      const rawItemTarget = isLast
+        ? targetFinal - runningTarget
+        : Math.round(targetFinal * ratio);
+      runningTarget += rawItemTarget;
+
+      const minAllowed = it.originalPrice > 0 ? getMinimumAllowedPrice(it.originalPrice) : 0;
+      const boundedItem =
+        it.originalPrice === 0 || (targetFinal === 0 && isExplicitHundredPercentFree)
+          ? 0
+          : Math.max(minAllowed, Math.max(0, rawItemTarget));
+      boundedFinalSum += boundedItem;
+    });
+
+    const finalPrice = Math.min(totalPrice, Math.max(0, boundedFinalSum));
+    const calculatedDiscount = Math.max(0, totalPrice - finalPrice);
+
+    return ApiResponse.success(
+      res,
+      {
+        valid: true,
+        code: coupon.code,
+        discountType: coupon.discountType,
+        discountValue: coupon.discountValue,
+        maxDiscount: coupon.maxDiscount,
+        minPurchase: coupon.minPurchase,
+        totalPrice,
+        calculatedDiscount,
+        finalPrice,
+      },
+      'کد تخفیف معتبر است',
+    );
   }
 
-  // ⚠️ FIX M1: بررسی دامنه‌ی کوپن با «سبد خرید فعلی» کاربر — تا فرانت قبل از
-  // پرداخت خطای دامنه را بگیرد (پیش‌تر فقط زمان/سقف مصرف چک می‌شد)
   const cart = await Cart.findOne({ user: req.user._id }).populate(
     'items.course',
-    'category',
+    'category price discountPrice discountType countdownDiscount discountEndsAt isFree',
   );
   const cartItems = (cart?.items ?? []) as any[];
   const courseIds = cartItems
@@ -176,43 +286,35 @@ export const validateCoupon = asyncHandler(async (req: Request, res: Response) =
     );
   }
 
-  // ⚠️ FIX C + L4: محاسبه‌ی مبلغ واقعی تخفیف + قیمت نهایی سبد + چک minPurchase
-  // (قبلاً validateCoupon نه تخفیف محاسبه‌شده را برمی‌گرداند و نه minPurchase
-  //  را چک می‌کرد → فرانت تخفیفی نشان می‌داد که سرور موقع پرداخت رد می‌کرد)
   const totalPrice = cart?.totalPrice ?? 0;
   let calculatedDiscount = 0;
-  if ((cart?.items?.length ?? 0) > 0) {
+  let finalCartPrice = totalPrice;
+
+  if (cart && cart.items.length > 0) {
     if (coupon.minPurchase && totalPrice < coupon.minPurchase) {
       throw ApiError.badRequest(
         `حداقل مبلغ خرید برای این کد تخفیف ${coupon.minPurchase.toLocaleString('fa-IR')} تومان است`,
       );
     }
-    if (coupon.discountType === 'percentage') {
-      calculatedDiscount = Math.round((totalPrice * coupon.discountValue) / 100);
-      if (coupon.maxDiscount && calculatedDiscount > coupon.maxDiscount) {
-        calculatedDiscount = coupon.maxDiscount;
-      }
-    } else {
-      calculatedDiscount = Math.min(coupon.discountValue, totalPrice);
-    }
-    // تخفیف هرگز از کل سبد بیشتر نمی‌شود
-    calculatedDiscount = Math.min(calculatedDiscount, totalPrice);
+    cart.coupon = coupon._id;
+    await recalculateCartState(cart, { userId: req.user._id.toString() });
+    await cart.save();
+    calculatedDiscount = cart.discountAmount;
+    finalCartPrice = cart.finalPrice;
   }
 
   return ApiResponse.success(
     res,
     {
-      // فیلدهای تخت + valid: سازگاری عقب‌رو — checkout فعلی از data.discountType می‌خواند؛
-      // ساختار تو در تو (coupon: {...}) الگوی فرانتِ موجود را می‌شکست
       valid: true,
       code: coupon.code,
       discountType: coupon.discountType,
       discountValue: coupon.discountValue,
       maxDiscount: coupon.maxDiscount,
       minPurchase: coupon.minPurchase,
-      // ⚠️ FIX C: مبلغ تخفیف واقعیِ سبد + قیمت نهایی
+      totalPrice: cart?.totalPrice ?? totalPrice,
       calculatedDiscount,
-      finalPrice: Math.max(0, totalPrice - calculatedDiscount),
+      finalPrice: finalCartPrice,
     },
     'کد تخفیف معتبر است',
   );

@@ -5,6 +5,7 @@ export enum PaymentStatus {
   REFUNDED = 'refunded',
   REVERSED = 'reversed',
   EXPIRED = 'expired',
+  FLAGGED = 'flagged',
 }
 
 export interface Payment {
@@ -15,15 +16,20 @@ export interface Payment {
   totalAmount: number;
   discountAmount: number;
   finalAmount: number;
-  paymentMethod: 'nikpal' | 'zarinpal' | 'wallet' | 'free';
+  paymentMethod: 'nikpal' | 'zarinpal' | 'wallet' | 'free' | 'wallet-topup';
   status: PaymentStatus;
+  flaggedCode?: string;
+  flaggedReason?: string;
   paidAt?: string;
   createdAt: string;
 }
 
 export interface PaymentItem {
   course: string;
+  sourceCartItemId?: string;
   price: number;
+  adjustedPrice?: number;
   instructorShare: number;
   platformShare: number;
+  isItemRefunded?: boolean;
 }

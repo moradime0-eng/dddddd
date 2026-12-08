@@ -107,15 +107,20 @@ describe('NikPal adapter — تبدیل واحد فقط یک بار در مرز 
   });
 
   function mockFetchCapture() {
-    const captured: { body?: any } = {};
+    const captured: { body?: any; calls: number } = { calls: 0 };
     global.fetch = jest.fn(async (_url: any, init?: any) => {
+      captured.calls += 1;
       captured.body = init?.body ? JSON.parse(init.body) : undefined;
       return {
         ok: true,
         status: 200,
         json: async () => ({
           success: true,
-          data: { paymentId: 'P1', orderId: 'ORD-1', paymentUrl: 'http://x/pay/P1' },
+          data: {
+            paymentId: 'P1',
+            orderId: captured.body?.orderId || 'ORD-1',
+            paymentUrl: 'http://localhost:3000/pay/P1',
+          },
         }),
       } as any;
     }) as any;

@@ -31,22 +31,54 @@ export class PaymentSuccessComponent implements OnInit, OnDestroy {
   copiedField: string | null = null;
 
   ngOnInit(): void {
-    const paymentId = this.route.snapshot.queryParamMap.get('paymentId');
+    this.loadVerifiedPaymentDetails();
+  }
+
+  private loadVerifiedPaymentDetails(): void {
+    const paymentId = this.route.snapshot.queryParamMap.get('paymentId')?.trim() || '';
 
     if (!paymentId) {
       this.viewState = 'no-data';
       return;
     }
 
+    if (!/^[0-9a-fA-F]{24}$/.test(paymentId)) {
+      this.viewState = 'error';
+      return;
+    }
+
+    this.viewState = 'loading';
     this.paymentService
       .getPaymentDetails(paymentId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res: any) => {
-          this.paymentDetails = res.data ?? res;
+          const details = res?.data ?? res;
+          if (!details || String(details.status || '').toLowerCase() !== 'success') {
+            this.paymentDetails = null;
+            this.viewState = 'error';
+            return;
+          }
+
+          const courses =
+            Array.isArray(details.courses) && details.courses.length > 0
+              ? details.courses
+              : Array.isArray(details.items)
+                ? details.items
+                    .map((it: any) =>
+                      it?.course?.title ? { title: String(it.course.title) } : null,
+                    )
+                    .filter(Boolean)
+                : [];
+
+          this.paymentDetails = {
+            ...details,
+            courses,
+          };
           this.viewState = 'success';
         },
         error: () => {
+          this.paymentDetails = null;
           this.viewState = 'error';
         },
       });
@@ -65,23 +97,6 @@ export class PaymentSuccessComponent implements OnInit, OnDestroy {
   }
 
   retry(): void {
-    this.viewState = 'loading';
-    const paymentId = this.route.snapshot.queryParamMap.get('paymentId');
-    if (!paymentId) {
-      this.viewState = 'no-data';
-      return;
-    }
-    this.paymentService
-      .getPaymentDetails(paymentId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (res: any) => {
-          this.paymentDetails = res.data ?? res;
-          this.viewState = 'success';
-        },
-        error: () => {
-          this.viewState = 'error';
-        },
-      });
+    this.loadVerifiedPaymentDetails();
   }
 }

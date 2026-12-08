@@ -26,9 +26,10 @@ export class CheckoutComponent implements OnInit {
   paymentMethod: 'nikpal' | 'wallet' = 'nikpal';
   isProcessing = false;
 
-  // Coupon state
+  // Coupon state (منبع حقیقت: مقادیر محاسبه‌شده سمت سرور)
   couponCode = '';
   discount = signal(0);
+  serverFinalPrice = signal<number | null>(null);
   couponApplied = signal(false);
   errorMessage = '';
 
@@ -41,6 +42,16 @@ export class CheckoutComponent implements OnInit {
     if (this.cartService.cartCount() === 0) {
       this.router.navigate(['/cart']);
       return;
+    }
+
+    const existingCart = this.cartService.cart();
+    if (existingCart && existingCart.coupon && existingCart.discountAmount > 0) {
+      this.discount.set(existingCart.discountAmount);
+      this.serverFinalPrice.set(existingCart.finalPrice);
+      this.couponApplied.set(true);
+      if (typeof existingCart.coupon === 'object' && (existingCart.coupon as any)?.code) {
+        this.couponCode = (existingCart.coupon as any).code;
+      }
     }
 
     // بارگذاری موجودی کیف پول (اختیاری)
@@ -66,7 +77,7 @@ export class CheckoutComponent implements OnInit {
   }
 
   /**
-   * اعمال کد تخفیف
+   * اعمال کد تخفیف — مبلغ تخفیف و مبلغ نهایی منحصراً از پاسخ اعتبارسنجی سرور دریافت می‌شود
    */
   applyCoupon(): void {
     const code = this.couponCode?.trim();
@@ -77,22 +88,27 @@ export class CheckoutComponent implements OnInit {
     this.paymentService.validateCoupon(code).subscribe({
       next: (res) => {
         if (res.success && res.data) {
-          const discountVal = res.data.discountValue;
           this.couponApplied.set(true);
           this.errorMessage = '';
 
-          if (res.data.discountType === 'percentage') {
-            const calculated = Math.round(
-              (this.cartService.totalPrice() * discountVal) / 100
-            );
-            this.discount.set(
-              res.data.maxDiscount
-                ? Math.min(calculated, res.data.maxDiscount)
-                : calculated
-            );
-          } else {
-            this.discount.set(discountVal);
-          }
+          const total =
+            typeof res.data.totalPrice === 'number'
+              ? res.data.totalPrice
+              : this.cartService.totalPrice();
+
+          const serverDiscount =
+            typeof res.data.calculatedDiscount === 'number'
+              ? res.data.calculatedDiscount
+              : 0;
+          const serverFinal =
+            typeof res.data.finalPrice === 'number'
+              ? res.data.finalPrice
+              : Math.max(0, total - serverDiscount);
+
+          this.discount.set(Math.max(0, serverDiscount));
+          this.serverFinalPrice.set(Math.max(0, serverFinal));
+          this.hasWalletBalance = this.walletBalance >= this.getCalculatedPrice();
+          this.cartService.loadCart().subscribe({ error: () => {} });
         } else {
           this.errorMessage = 'کد تخفیف نامعتبر است.';
         }
@@ -112,8 +128,10 @@ export class CheckoutComponent implements OnInit {
   removeCoupon(): void {
     this.couponCode = '';
     this.discount.set(0);
+    this.serverFinalPrice.set(null);
     this.couponApplied.set(false);
     this.errorMessage = '';
+    this.hasWalletBalance = this.walletBalance >= this.getCalculatedPrice();
   }
 
   /**
@@ -124,9 +142,12 @@ export class CheckoutComponent implements OnInit {
   }
 
   /**
-   * محاسبه مبلغ نهایی قابل پرداخت
+   * محاسبه مبلغ نهایی قابل پرداخت (مبتنی بر پاسخ معتبر سرور)
    */
   getCalculatedPrice(): number {
+    if (this.couponApplied() && this.serverFinalPrice() !== null) {
+      return this.serverFinalPrice()!;
+    }
     return Math.max(0, this.cartService.totalPrice() - this.discount());
   }
 
@@ -185,10 +206,15 @@ export class CheckoutComponent implements OnInit {
     const courseIds = cart.items.map(
       (item: any) => item.course._id || item.course
     );
+    const cartItemIds = cart.items
+      .map((item: any) => item._id)
+      .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0);
 
     this.paymentService
       .createPayment({
         courseIds,
+        ...(cartItemIds.length === cart.items.length ? { cartItemIds } : {}),
+        fromCart: true,
         paymentMethod:
           this.getCalculatedPrice() === 0 ? 'free' : this.paymentMethod,
         couponCode: this.couponApplied() ? this.couponCode : undefined,
@@ -201,7 +227,7 @@ export class CheckoutComponent implements OnInit {
               this.getCalculatedPrice() === 0
             ) {
               // پرداخت با کیف پول یا رایگان
-              this.cartService.loadCart();
+              this.cartService.loadCart().subscribe({ error: () => {} });
               this.isProcessing = false;
               this.router.navigate(['/dashboard/my-courses'], {
                 queryParams: { success: 'true' },
